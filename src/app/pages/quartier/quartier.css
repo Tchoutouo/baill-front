@@ -1,0 +1,194 @@
+.quartier {
+  display: block;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+}
+h1 {
+  margin: 4px 0 10px;
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.intro {
+  max-width: 720px;
+  color: var(--slate);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.intro p {
+  margin: 0 0 8px;
+}
+.intro a {
+  color: var(--green-deep);
+  font-weight: 700;
+}
+.annonces {
+  margin-top: 14px;
+}
+.onglets {
+  display: flex;
+  gap: 6px;
+  max-width: 430px;
+  padding: 8px 0 14px;
+}
+.onglets a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--slate);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.onglets a[aria-current='page'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.nombre-onglet {
+  padding: 1px 7px;
+  border-radius: var(--r-pilule);
+  background: var(--bg);
+  color: var(--slate);
+  font-size: 12px;
+}
+.onglets a[aria-current='page'] .nombre-onglet {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.cartes {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.2s;
+}
+.annonces[aria-busy='true'] .cartes {
+  opacity: 0.55;
+}
+.vide {
+  margin: 6px 2px 4px;
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+.etat {
+  color: var(--slate);
+  font-size: 14px;
+}
+.panne {
+  margin-top: 8px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-carte);
+  background: #fff;
+}
+.panne p {
+  margin: 0 0 14px;
+}
+.panne button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chercher {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 0 18px;
+  border: 1px solid var(--green);
+  border-radius: 12px;
+  color: var(--green-deep);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.chercher:hover {
+  background: var(--green-soft);
+}
+.voisins {
+  margin-top: 30px;
+}
+.voisins h2 {
+  margin: 0 0 10px;
+  font-family: var(--f-display);
+  font-size: 18px;
+}
+.voisins ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voisins a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pilule);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.voisins a:hover {
+  border-color: var(--green);
+  color: var(--green-deep);
+}
+.intro a:focus-visible,
+.onglets a:focus-visible,
+.panne button:focus-visible,
+.chercher:focus-visible,
+.voisins a:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+@media (min-width: 640px) {
+  .cartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .quartier {
+    padding: 28px 32px 56px;
+  }
+  h1 {
+    font-size: 34px;
+  }
+  .intro {
+    font-size: 16px;
+  }
+  .cartes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px 20px;
+  }
+  .chercher {
+    display: inline-flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartes {
+    transition: none;
+  }
+}

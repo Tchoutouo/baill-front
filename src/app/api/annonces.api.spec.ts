@@ -33,6 +33,16 @@ describe('AnnoncesApi', () => {
     expect(requete.request.urlWithParams).toBe(`${BASE}/annonces?periode=nuit&meuble=0&min=0&arrivee=2027-01-10&depart=2027-01-12&page=1&par_page=50`);
   });
 
+  it('quartier : GET /villes/yaounde/quartiers/{slug}', () => {
+    const { api, ctrl } = monter();
+    let nom = '';
+    api.quartier('ngoa-ekelle').subscribe((q) => (nom = q.name));
+    const requete = ctrl.expectOne(`${BASE}/villes/yaounde/quartiers/ngoa-ekelle`);
+    expect(requete.request.method).toBe('GET');
+    requete.flush({ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé', map: null, parent: null, neighbors: [], stats: null });
+    expect(nom).toBe('Ngoa-Ekellé');
+  });
+
   it('lot vide : aucun appel', () => {
     const { api, ctrl } = monter();
     let resultat: unknown;

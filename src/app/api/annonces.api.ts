@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
 import { API_BASE } from '../config';
-import { Carte, Fiche, Filtres, Motif, PageRecherche, Periode } from './modeles';
+import { Carte, Fiche, Filtres, Motif, PageRecherche, Periode, Quartier } from './modeles';
 
 /** Au plus 50 références par appel à /annonces/lot. */
 const LOT_MAX = 50;
@@ -50,6 +50,11 @@ export class AnnoncesApi {
     }
     const params = new HttpParams().set('refs', refs.slice(0, LOT_MAX).join(','));
     return this.http.get<{ data: Carte[] }>(`${this.base}/annonces/lot`, { params }).pipe(map((r) => r.data));
+  }
+
+  /** Un quartier de Yaoundé, ses voisins et ses chiffres. */
+  quartier(slug: string): Observable<Quartier> {
+    return this.http.get<Quartier>(`${this.base}/villes/yaounde/quartiers/${encodeURIComponent(slug)}`);
   }
 
   fiche(ref: string, dates?: { arrivee: string; depart: string }): Observable<Fiche> {

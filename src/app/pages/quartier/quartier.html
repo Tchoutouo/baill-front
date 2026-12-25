@@ -1,0 +1,86 @@
+@if (q(); as q) {
+  <article class="quartier">
+    <header class="tete">
+      <h1>{{ titre() }}</h1>
+      <div class="intro">
+        <p>
+          {{ phraseTypes() }}
+          @if (phraseNombres(); as nombres) {
+            &ngsp;{{ nombres }}
+            @if (mediane(); as m) {
+              &ngsp;<span i18n="@@quartier.mediane">Loyer médian&nbsp;: {{ m }} par mois.</span>
+            }
+          } @else if (nomParent(); as parent) {
+            &ngsp;<span i18n="@@quartier.rattache">Ce quartier est compté avec <a [routerLink]="['/yaounde', q.parent]">{{ parent }}</a> sur la carte.</span>
+          }
+        </p>
+        <p i18n="@@quartier.relues">Les annonces sont relues par notre équipe, et la visite est toujours gratuite.</p>
+      </div>
+    </header>
+
+    <section class="annonces" [attr.aria-busy]="annonces.isLoading()">
+      <nav class="onglets" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
+        <a [routerLink]="['/yaounde', q.slug]" [attr.aria-current]="periodeAffichee() === 'mois' ? 'page' : null"
+          ><span i18n="@@recherche.ongletMois">Au mois</span>
+          @if (nombreOnglet('mois'); as n) {
+            &ngsp;<span class="nombre-onglet">{{ n }}</span>
+          }
+        </a>
+        <a [routerLink]="['/yaounde', q.slug]" [queryParams]="{ periode: 'nuit' }" [attr.aria-current]="periodeAffichee() === 'nuit' ? 'page' : null"
+          ><span i18n="@@recherche.ongletNuit">À la nuit</span>
+          @if (nombreOnglet('nuit'); as n) {
+            &ngsp;<span class="nombre-onglet">{{ n }}</span>
+          }
+        </a>
+      </nav>
+
+      @if (annoncesEnPanne()) {
+        <div class="panne" role="alert">
+          <p i18n="@@recherche.erreur">Les annonces ne peuvent pas s'afficher pour l'instant. Vérifiez votre connexion, puis réessayez.</p>
+          <button type="button" (click)="annonces.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+        </div>
+      } @else if (resultats(); as r) {
+        @if (r.meta.total > 0) {
+          <ul class="cartes">
+            @for (c of r.data; track c.reference; let i = $index) {
+              <li><bn-carte-annonce [annonce]="c" [periode]="periodeAffichee()" [prioritaire]="i < 2" [sizes]="tailles" /></li>
+            }
+          </ul>
+          <bn-pagination [page]="numeroPage()" [derniere]="r.meta.last_page" />
+        } @else if (periodeAffichee() === 'nuit') {
+          <p class="vide" i18n="@@quartier.videNuit">Pas encore d'annonce à la nuit à {{ q.name }}.</p>
+        } @else {
+          <p class="vide" i18n="@@quartier.videMois">Pas encore d'annonce au mois à {{ q.name }}.</p>
+        }
+      } @else {
+        <p class="etat" aria-live="polite" i18n="@@quartier.chargementAnnonces">Chargement des annonces…</p>
+      }
+
+      <a class="chercher" routerLink="/recherche" [queryParams]="{ periode: periodeAffichee(), quartier: q.slug }" i18n="@@quartier.chercher">Chercher à {{ q.name }} avec d'autres critères</a>
+    </section>
+
+    @if (q.neighbors.length > 0) {
+      <section class="voisins">
+        <h2 i18n="@@quartier.voisins">Quartiers voisins</h2>
+        <ul>
+          @for (v of q.neighbors; track v.slug) {
+            <li><a [routerLink]="['/yaounde', v.slug]">{{ v.name }}</a></li>
+          }
+        </ul>
+      </section>
+    }
+  </article>
+} @else if (introuvable()) {
+  <bn-introuvable />
+} @else if (erreur()) {
+  <div class="quartier">
+    <section class="panne" role="alert">
+      <p i18n="@@quartier.panne">Ce quartier ne peut pas s'afficher pour l'instant. Réessayez dans un moment.</p>
+      <button type="button" (click)="ressource.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+    </section>
+  </div>
+} @else {
+  <div class="quartier">
+    <p class="etat" aria-live="polite" i18n="@@quartier.chargement">Chargement du quartier…</p>
+  </div>
+}
