@@ -1,4 +1,4 @@
-import { lienWhatsapp, messageWhatsapp, questionsContact, titreCourt } from './whatsapp';
+import { lienAide, lienWhatsapp, messageWhatsapp, questionsContact, titreCourt } from './whatsapp';
 
 describe('titreCourt', () => {
   it("jusqu'à la première virgule", () => {
@@ -66,5 +66,13 @@ describe('messageWhatsapp', () => {
 describe('lienWhatsapp', () => {
   it('le numéro sans « + » et le message encodé', () => {
     expect(lienWhatsapp('+237699123456', 'Bonjour à vous')).toBe('https://wa.me/237699123456?text=Bonjour%20%C3%A0%20vous');
+  });
+});
+
+describe('lienAide', () => {
+  it("le numéro de l'aide réglé, écrit n'importe comment ; sinon pas de lien", () => {
+    expect(lienAide('+237 699 00 00 00')).toBe('https://wa.me/237699000000');
+    expect(lienAide('')).toBeNull();
+    expect(lienAide('  ')).toBeNull();
   });
 });

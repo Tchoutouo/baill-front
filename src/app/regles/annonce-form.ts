@@ -1,8 +1,8 @@
-import { FieldContext, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
-import { Carte, ChampsAnnonce, PhotoCarte, Publieur, TypeLogement } from '../api/modeles';
+import { FieldContext, FieldTree, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
+import { AnnonceBailleur, Carte, ChampsAnnonce, PhotoCarte, Publieur, TypeLogement } from '../api/modeles';
 import { calculerEntree } from './calcul';
 import { nomTypeMeuble } from './etiquettes';
-import { normaliserTelephone, validerTelephone } from './telephone';
+import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
 
 /** Comment se loue un meublé ; un logement non meublé se loue au mois. Ce choix n'existe que dans le front. */
 export type Location = 'mois' | 'nuit' | 'les_deux';
@@ -219,6 +219,20 @@ function telephone(v: string): string | null {
   return t === null ? null : (normaliserTelephone(t) ?? t);
 }
 
+/** Le champ du formulaire pour un nom du back (« photos.0 » → null : les photos ne sont pas dans le modèle). */
+export function champDuModele(f: FieldTree<ModeleAnnonce>, nom: string): FieldTree<unknown> | null {
+  const cle = nom.split('.')[0];
+  return Object.hasOwn(MODELE_VIDE, cle) ? (f as unknown as Record<string, FieldTree<unknown>>)[cle] : null;
+}
+
+/** Les champs affichés d'une étape, dans l'ordre : ceux qui ne s'appliquent pas sont cachés. */
+export function champsVisibles(f: FieldTree<ModeleAnnonce>, etape: Etape): FieldTree<unknown>[] {
+  return CHAMPS_ETAPES[etape].flatMap((nom) => {
+    const c = champDuModele(f, nom);
+    return c && !c().hidden() ? [c] : [];
+  });
+}
+
 /**
  * Ce qui part à l'API. Les champs sans objet pour ce logement (les prix de l'autre façon de louer, la commission d'un
  * propriétaire) et les facultatifs vides valent null : le back les traite comme absents.
@@ -247,6 +261,64 @@ export function champsDepuisModele(m: ModeleAnnonce, tokens: string[]): ChampsAn
     call_phone: telephone(m.call_phone),
     consent: true,
   };
+}
+
+/**
+ * Le formulaire rempli avec une annonce existante (sa version proposée). La façon de louer d'un meublé se déduit de
+ * ses prix ; les numéros s'écrivent comme dans le champ ; l'accord a été donné à la création.
+ */
+export function modeleDepuisAnnonce(a: AnnonceBailleur): ModeleAnnonce {
+  let location: Location | null = null;
+  if (a.furnished) {
+    location = a.price_night === null ? 'mois' : a.price_month === null ? 'nuit' : 'les_deux';
+  }
+  return {
+    publisher: a.publisher,
+    furnished: a.furnished,
+    location,
+    type: a.type,
+    quartier: a.quartier,
+    landmark: a.landmark ?? '',
+    price_month: a.price_month,
+    advance_months: a.advance_months,
+    deposit_months: a.deposit_months,
+    agent_commission: a.agent_commission,
+    price_night: a.price_night,
+    price_week: a.price_week,
+    stay_deposit: a.stay_deposit,
+    equipments: [...a.equipments],
+    title: a.title,
+    description: a.description,
+    whatsapp_phone: pourSaisie(a.whatsapp_phone),
+    call_phone: pourSaisie(a.call_phone),
+    consent: true,
+  };
+}
+
+function memeValeur(cle: string, x: unknown, y: unknown): boolean {
+  if (Array.isArray(x) && Array.isArray(y)) {
+    // L'ordre des photos compte (la première est la couverture) ; celui des équipements, non.
+    const [p, q] = cle === 'equipments' ? [[...x].sort(), [...y].sort()] : [x, y];
+    return p.length === q.length && p.every((v, i) => v === q[i]);
+  }
+  return x === y;
+}
+
+/**
+ * Ce qui part à l'API pour une modification : seulement les champs qui changent, comparés tels que le back les
+ * recevrait (espaces du bord retirés, numéros normalisés). Les champs devenus sans objet passent à null, comme à la
+ * création : un meublé qui ne se loue plus à la nuit envoie price_night, price_week et stay_deposit à null.
+ */
+export function champsModifies(avant: ModeleAnnonce, apres: ModeleAnnonce, tokensAvant: string[], tokensApres: string[]): Partial<ChampsAnnonce> {
+  const { consent: _a, ...ancien } = champsDepuisModele(avant, tokensAvant);
+  const { consent: _b, ...nouveau } = champsDepuisModele(apres, tokensApres);
+  const modifies: Partial<Record<keyof ChampsAnnonce, unknown>> = {};
+  for (const cle of Object.keys(nouveau) as (keyof ChampsAnnonce)[]) {
+    if (!memeValeur(cle, ancien[cle], nouveau[cle])) {
+      modifies[cle] = nouveau[cle];
+    }
+  }
+  return modifies as Partial<ChampsAnnonce>;
 }
 
 /** « Studio meublé à Bastos », « Chambre à Melen » ; vide tant que le type ou le quartier manque. */

@@ -15,7 +15,11 @@ export const serverRoutes: ServerRoute[] = [
   // Connexion et compte dépendent du cookie de session, que seul le navigateur envoie à l'API.
   { path: 'connexion', renderMode: RenderMode.Client },
   { path: 'compte', renderMode: RenderMode.Client },
+  { path: 'compte/annonces', renderMode: RenderMode.Client },
+  { path: 'compte/annonces/:ref', renderMode: RenderMode.Client },
   // Le brouillon est sur le téléphone : le serveur n'a rien à rendre.
   { path: 'publier', renderMode: RenderMode.Client },
+  // Le lien de confirmation agit sur l'annonce : jamais pendant un rendu serveur, qu'un robot pourrait déclencher.
+  { path: 'c/:token', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];

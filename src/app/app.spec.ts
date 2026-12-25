@@ -59,6 +59,19 @@ describe('App', () => {
     expect(element.classList.contains('sans-barre')).toBe(true);
   });
 
+  it("pendant la modification d'une annonce aussi, mais pas sur la liste", async () => {
+    const element = await monter([
+      { path: 'compte/annonces', component: Vide },
+      { path: 'compte/annonces/:ref', component: Vide },
+    ]);
+    await TestBed.inject(Router).navigateByUrl('/compte/annonces/BN-4821');
+    await fixture.whenStable();
+    expect(element.classList.contains('sans-barre')).toBe(true);
+    await TestBed.inject(Router).navigateByUrl('/compte/annonces');
+    await fixture.whenStable();
+    expect(element.classList.contains('sans-barre')).toBe(false);
+  });
+
   it('vérifie la session une fois, après le premier rendu', async () => {
     await monter();
     expect(verifierSession).toHaveBeenCalledTimes(1);

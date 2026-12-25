@@ -58,3 +58,9 @@ export function messageWhatsapp(m: MessageContact, locale: string): string {
 export function lienWhatsapp(e164: string, message: string): string {
   return `https://wa.me/${e164.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
 }
+
+/** Le lien vers l'aide sur WhatsApp, ou null tant qu'aucun numéro n'est réglé. */
+export function lienAide(numero: string): string | null {
+  const chiffres = numero.replace(/\D/g, '');
+  return chiffres ? `https://wa.me/${chiffres}` : null;
+}

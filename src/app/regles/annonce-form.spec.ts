@@ -2,7 +2,18 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { carteApercu, champsDepuisModele, etapeDe, MODELE_VIDE, ModeleAnnonce, schemaAnnonce, titrePropose } from './annonce-form';
+import { AnnonceBailleur } from '../api/modeles';
+import {
+  carteApercu,
+  champsDepuisModele,
+  champsModifies,
+  etapeDe,
+  MODELE_VIDE,
+  ModeleAnnonce,
+  modeleDepuisAnnonce,
+  schemaAnnonce,
+  titrePropose,
+} from './annonce-form';
 
 /** Un studio meublé loué à la nuit, avec des champs du mois restés d'un premier choix. */
 const nuit: ModeleAnnonce = {
@@ -29,6 +40,43 @@ const nuit: ModeleAnnonce = {
 };
 
 const propre = (s: string | undefined) => s?.replace(/\s+/g, ' ') ?? null;
+
+/** Un studio meublé de propriétaire, loué au mois et à la nuit, tel que l'API le rend au bailleur. */
+function annonce(changements: Partial<AnnonceBailleur> = {}): AnnonceBailleur {
+  return {
+    publisher: 'proprietaire',
+    furnished: true,
+    type: 'studio',
+    quartier: 'bastos',
+    landmark: null,
+    price_month: 25000,
+    advance_months: 2,
+    deposit_months: 1,
+    agent_commission: null,
+    price_night: 15000,
+    price_week: 90000,
+    stay_deposit: 20000,
+    equipments: ['wifi', 'forage'],
+    title: 'Studio meublé à Bastos',
+    description: 'Un studio clair et calme, près du marché.',
+    whatsapp_phone: '+237699123456',
+    call_phone: '+237677000000',
+    photos: [],
+    reference: 'BN-4821',
+    slug: 'studio-meuble-a-bastos',
+    status: 'en_ligne',
+    hidden_reason: null,
+    refusal: null,
+    pending: null,
+    counters: { views: 0, whatsapp: 0, calls: 0 },
+    entry: null,
+    submitted_at: null,
+    published_at: null,
+    confirmed_at: null,
+    confirm_before: null,
+    ...changements,
+  };
+}
 
 function formulaire(changements: Partial<ModeleAnnonce>) {
   return TestBed.runInInjectionContext(() => form(signal<ModeleAnnonce>({ ...nuit, ...changements }), schemaAnnonce));
@@ -178,5 +226,68 @@ describe('annonce-form', () => {
     });
     const n = carteApercu(nuit, 'Bastos', null);
     expect(n).toMatchObject({ price_month: null, entry_total: null, price_night: 15000, price_week: 90000 });
+  });
+
+  it('modèle depuis une annonce', () => {
+    const m = modeleDepuisAnnonce(annonce());
+    expect(m).toEqual({
+      publisher: 'proprietaire',
+      furnished: true,
+      location: 'les_deux',
+      type: 'studio',
+      quartier: 'bastos',
+      landmark: '',
+      price_month: 25000,
+      advance_months: 2,
+      deposit_months: 1,
+      agent_commission: null,
+      price_night: 15000,
+      price_week: 90000,
+      stay_deposit: 20000,
+      equipments: ['wifi', 'forage'],
+      title: 'Studio meublé à Bastos',
+      description: 'Un studio clair et calme, près du marché.',
+      whatsapp_phone: '6 99 12 34 56',
+      call_phone: '6 77 00 00 00',
+      consent: true,
+    });
+    expect(modeleDepuisAnnonce(annonce({ price_month: null, advance_months: null, deposit_months: null })).location).toBe('nuit');
+    expect(modeleDepuisAnnonce(annonce({ price_night: null, price_week: null, stay_deposit: null })).location).toBe('mois');
+    expect(modeleDepuisAnnonce(annonce({ furnished: false, price_night: null, price_week: null, stay_deposit: null })).location).toBeNull();
+    // Le formulaire rempli ainsi est valide : on peut enregistrer sans rien toucher.
+    expect(TestBed.runInInjectionContext(() => form(signal(modeleDepuisAnnonce(annonce())), schemaAnnonce))().valid()).toBe(true);
+  });
+
+  it('seulement les champs modifiés', () => {
+    const avant = modeleDepuisAnnonce(annonce());
+    expect(champsModifies(avant, { ...avant, price_month: 30000 }, ['t1'], ['t1'])).toEqual({ price_month: 30000 });
+    expect(champsModifies(avant, { ...avant }, ['t1'], ['t1'])).toEqual({});
+    // Écrit autrement, mais la même chose pour le back : rien ne part.
+    expect(
+      champsModifies(avant, { ...avant, title: ' Studio meublé à Bastos  ', whatsapp_phone: '699123456', equipments: ['forage', 'wifi'] }, ['t1'], ['t1']),
+    ).toEqual({});
+    expect(champsModifies(avant, { ...avant, call_phone: '6 55 44 33 22', landmark: ' Près du lycée ' }, ['t1'], ['t1'])).toEqual({
+      call_phone: '+237655443322',
+      landmark: 'Près du lycée',
+    });
+    expect(champsModifies(avant, { ...avant, equipments: ['wifi'] }, ['t1'], ['t1'])).toEqual({ equipments: ['wifi'] });
+  });
+
+  it("les photos si l'ordre change", () => {
+    const avant = modeleDepuisAnnonce(annonce());
+    expect(champsModifies(avant, avant, ['t1', 't2'], ['t2', 't1'])).toEqual({ photos: ['t2', 't1'] });
+    expect(champsModifies(avant, avant, ['t1', 't2'], ['t1', 't2', 't3'])).toEqual({ photos: ['t1', 't2', 't3'] });
+    expect(champsModifies(avant, avant, ['t1', 't2'], ['t1', 't2'])).toEqual({});
+  });
+
+  it('passer de les deux au mois vide les champs de la nuit', () => {
+    const avant = modeleDepuisAnnonce(annonce());
+    expect(champsModifies(avant, { ...avant, location: 'mois' }, [], [])).toEqual({ price_night: null, price_week: null, stay_deposit: null });
+    expect(champsModifies(avant, { ...avant, location: 'nuit' }, [], [])).toEqual({ price_month: null, advance_months: null, deposit_months: null });
+    // Un propriétaire devenu agent : sa commission part avec le reste.
+    expect(champsModifies(avant, { ...avant, publisher: 'agent', agent_commission: 10000 }, [], [])).toEqual({
+      publisher: 'agent',
+      agent_commission: 10000,
+    });
   });
 });

@@ -1,0 +1,271 @@
+:host {
+  display: block;
+  padding: 16px 16px 40px;
+}
+.mes-annonces {
+  max-width: 560px;
+  margin: 0 auto;
+}
+.mtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+h1:focus {
+  outline: none;
+}
+.pub {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pub bn-icone {
+  width: 15px;
+  height: 15px;
+}
+.envoyee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.envoyee bn-icone {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.vide {
+  margin: 24px 0;
+  color: var(--slate);
+  font-size: 15px;
+  text-align: center;
+}
+.vide p {
+  margin: 0 0 12px;
+}
+.reessayer {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--green-deep);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--green-deep);
+  font: inherit;
+  font-weight: 700;
+}
+.liste {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.annonce {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.annonce[aria-busy='true'] {
+  opacity: 0.6;
+}
+.haut {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.vignette {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+}
+.txt {
+  flex: 1;
+  min-width: 0;
+}
+.ttl {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.meta {
+  margin: 2px 0 0;
+  color: var(--slate);
+  font-size: 12.5px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill.on {
+  background: var(--green-soft);
+  color: var(--green-deep);
+}
+.pill.wait {
+  background: #eceeec;
+  color: var(--slate);
+}
+.pill.ko {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.etat {
+  margin-top: 8px;
+  color: #2b3d32;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.etat p {
+  margin: 4px 0 0;
+}
+.etat a {
+  color: var(--green-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.motif {
+  color: var(--red);
+  font-weight: 600;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: #2b3d32;
+  font-size: 12.5px;
+}
+.stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.stats bn-icone {
+  width: 15px;
+  height: 15px;
+  color: var(--green-deep);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.row button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.row .y {
+  border: 0;
+  background: var(--green);
+  color: #fff;
+}
+.row .n {
+  border: 1.5px solid var(--green-deep);
+  background: #fff;
+  color: var(--green-deep);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+.acts a,
+.acts button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.acts .retirer {
+  color: var(--red);
+}
+button[aria-disabled='true'] {
+  cursor: progress;
+}
+.dans-feuille {
+  padding: 4px 20px 24px;
+}
+.dans-feuille p {
+  margin: 0 0 16px;
+  color: #2b3d32;
+  font-size: 15px;
+}
+.choix {
+  display: grid;
+  gap: 8px;
+}
+.choix button {
+  min-height: 48px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+}
+.danger {
+  border: 0;
+  background: var(--red);
+  color: #fff;
+}
+.annuler {
+  border: 1.5px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}

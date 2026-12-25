@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, input, LOCALE_ID, output, signal, WritableSignal } from '@angular/core';
+import { LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -7,88 +7,19 @@ import { Observable, of, throwError } from 'rxjs';
 import type { MockInstance } from 'vitest';
 import { BailleurApi } from '../../api/bailleur.api';
 import { ErreurApi } from '../../api/erreurs';
-import { AnnonceBailleur, ChampsAnnonce, Equipement, Photo, Quartier, User } from '../../api/modeles';
+import { AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SessionService } from '../../commun/session.service';
 import { MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
 import { CodeSms } from '../../ui/code-sms/code-sms';
-import { ElementPhoto, EtatPhoto, FilePhotos } from './file-photos';
+import { brice, CodeSmsFactice } from '../../../testing/code-sms';
+import { element, filePhotos, photoServeur } from '../../../testing/file-photos';
+import { referentielFactice } from '../../../testing/referentiel';
+import { FilePhotos } from './file-photos';
 import { Publier } from './publier';
 
 const tic = () => new Promise((r) => setTimeout(r));
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-const brice: User = {
-  id: 7,
-  phone: '+237677001122',
-  first_name: 'Brice',
-  last_name: 'Talla',
-  email: null,
-  role: 'annonceur',
-  locale: 'fr',
-  created_at: null,
-};
-
-/** À la place de la vraie connexion par SMS : un bouton qui émet « connecte ». */
-@Component({
-  selector: 'bn-code-sms',
-  template: `<button type="button" (click)="connecte.emit(compte)">Code bon</button>`,
-})
-class CodeSmsFactice {
-  readonly telephone = input<string | null>(null);
-  readonly titreVerification = input(true);
-  readonly connecte = output<User>();
-  protected readonly compte = brice;
-}
-
-function quartier(slug: string, name: string): Quartier {
-  return { slug, name, map: null, parent: null, neighbors: [], stats: null };
-}
-const QUARTIERS = [quartier('bastos', 'Bastos'), quartier('melen', 'Melen'), quartier('etoa-meki', 'Étoa-Méki')];
-const EQUIPEMENTS: Equipement[] = [
-  { code: 'wifi', label_fr: 'Wi-Fi', label_en: 'Wi-Fi' },
-  { code: 'forage', label_fr: 'Forage', label_en: 'Borehole' },
-];
-
-function photoServeur(token: string): Photo {
-  return { token, status: 'prete', color: '#7a8b6c', width: 800, height: 600, sizes: [{ w: 400, url: `https://exemple.cm/${token}-400.jpg` }] };
-}
-
-function element(token: string, etat: EtatPhoto = 'prete'): ElementPhoto {
-  const envoyee = etat === 'prete' || etat === 'traitement' || etat === 'disparue';
-  return {
-    id: `id-${token}`,
-    apercu: '',
-    etat,
-    pourcentage: etat === 'envoi' ? 40 : 100,
-    photo: envoyee ? photoServeur(token) : null,
-    erreur: etat === 'echec' ? 'Envoi interrompu. Touchez pour réessayer.' : null,
-    reessayable: etat === 'echec',
-  };
-}
-
-/** Une file de photos simulée : l'état se règle par `elements`, le reste en découle comme dans la vraie. */
-function filePhotos() {
-  const elements = signal<ElementPhoto[]>([]);
-  const envoyees = computed(() => elements().filter((e) => (e.etat === 'prete' || e.etat === 'traitement') && e.photo));
-  return {
-    elements,
-    erreurFile: signal<string | null>(null),
-    tokens: computed(() => envoyees().map((e) => e.photo!.token)),
-    pretesAEnvoyer: computed(() => elements().length > 0 && envoyees().length === elements().length),
-    enCours: computed(() => elements().filter((e) => e.etat === 'reduction' || e.etat === 'envoi').length),
-    enErreur: computed(() => elements().some((e) => e.etat === 'echec' || e.etat === 'disparue')),
-    photos: () => envoyees().map((e) => e.photo!),
-    ajouter: vi.fn(),
-    reessayer: vi.fn(),
-    retirer: vi.fn(),
-    mettreEnPremier: vi.fn(),
-    deplacer: vi.fn(),
-    restaurer: vi.fn(),
-    marquerDisparues: vi.fn(),
-    ngOnDestroy: vi.fn(),
-  };
-}
 
 /** Une chambre non meublée d'un agent, complète : elle peut partir. */
 const complet: ModeleAnnonce = {
@@ -147,17 +78,7 @@ describe('Publier', () => {
           provide: SessionService,
           useValue: { utilisateur, verifierSession: vi.fn(async () => utilisateur()), expiree, connecte: (u: User) => utilisateur.set(u) },
         },
-        {
-          provide: ReferentielService,
-          useValue: {
-            quartiers: signal(QUARTIERS),
-            nomQuartier: (slug: string) => QUARTIERS.find((q) => q.slug === slug)?.name ?? null,
-            chargerEquipements: vi.fn(),
-            equipements: signal(EQUIPEMENTS),
-            erreur: signal(false),
-            libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
-          },
-        },
+        { provide: ReferentielService, useValue: referentielFactice() },
       ],
     });
     // La file de photos est fournie par la page elle-même : overrideProvider ne l'atteint pas.

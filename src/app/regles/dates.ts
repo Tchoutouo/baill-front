@@ -56,6 +56,11 @@ export function dateCourte(jour: string, locale: string): string {
   return texte.charAt(0).toLocaleUpperCase(locale) + texte.slice(1);
 }
 
+/** « 20 décembre 2026 » ou « 20 December 2026 », pour un jour (AAAA-MM-JJ) ou un instant. */
+export function dateLongue(jour: string, locale: string): string {
+  return formatDate(instant(jour), 'd MMMM y', locale, FUSEAU);
+}
+
 /** « Du 8 au 11 janv. », « Du 30 janv. au 2 févr. » ; en anglais « 8–11 Jan », « 30 Jan – 2 Feb ». */
 export function plageDates(arrivee: string, depart: string, locale: string): string {
   const { j1, m1, j2, m2, memeMois } = bornes(arrivee, depart, 'MMM', locale);

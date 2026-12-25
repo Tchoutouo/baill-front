@@ -1,4 +1,4 @@
-import { anciennete, dateCourte, datesLongues, ilYA, joursEntre, jourYaounde, plageDates } from './dates';
+import { anciennete, dateCourte, dateLongue, datesLongues, ilYA, joursEntre, jourYaounde, plageDates } from './dates';
 
 // 9 h à Yaoundé. Les tests tournent sur des postes réglés sur d'autres fuseaux (le Vietnam, par exemple) :
 // chaque résultat doit rester celui du calendrier de Yaoundé.
@@ -49,6 +49,15 @@ describe('dateCourte', () => {
 
   it("un instant donne son jour à Yaoundé", () => {
     expect(dateCourte('2027-01-07T23:30:00Z', 'fr')).toBe('Ven. 8 janv.');
+  });
+});
+
+describe('dateLongue', () => {
+  it('jour, mois en toutes lettres et année, au calendrier de Yaoundé', () => {
+    expect(dateLongue('2026-12-20T09:00:00+01:00', 'fr')).toBe('20 décembre 2026');
+    expect(dateLongue('2026-12-20T09:00:00+01:00', 'en')).toBe('20 December 2026');
+    // 23 h 30 à Greenwich, déjà le lendemain à Yaoundé.
+    expect(dateLongue('2026-12-31T23:30:00Z', 'fr')).toBe('1 janvier 2027');
   });
 });
 

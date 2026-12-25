@@ -1,0 +1,137 @@
+<section class="mes-annonces">
+  <header class="mtop">
+    <h1 tabindex="-1" i18n="@@compte.annonces">Mes annonces</h1>
+    <a class="pub" routerLink="/publier"><bn-icone nom="i-plus" /><span i18n="@@entete.publier">Publier une annonce</span></a>
+  </header>
+
+  @if (envoyee()) {
+    <p class="envoyee" role="status"><bn-icone nom="i-check" /><span i18n="@@mesAnnonces.envoyee">Annonce envoyée. Elle est en attente de relecture.</span></p>
+  }
+
+  @if (erreur()) {
+    <div class="vide">
+      <p i18n="@@mesAnnonces.erreur">Vos annonces n'ont pas pu être chargées.</p>
+      <button type="button" class="reessayer" (click)="charger()" i18n="@@recherche.reessayer">Réessayer</button>
+    </div>
+  } @else if (annonces(); as liste) {
+    @if (liste.length === 0) {
+      <p class="vide" i18n="@@mesAnnonces.aucune">Vous n'avez pas encore d'annonce.</p>
+    } @else {
+      <ul class="liste">
+        @for (a of liste; track a.reference) {
+          @let possibles = actions(a);
+          <li>
+            <article class="annonce" [attr.aria-labelledby]="'annonce-' + a.reference" [attr.aria-busy]="enCours() === a.reference ? 'true' : null">
+              <div class="haut">
+                <bn-photo class="vignette" [photo]="a.photos[0] ?? null" alt="" sizes="54px" />
+                <div class="txt">
+                  <h2 class="ttl" [id]="'annonce-' + a.reference">{{ a.title }}</h2>
+                  <p class="meta">{{ a.reference }}</p>
+                  @switch (a.status) {
+                    @case ('en_ligne') {
+                      <span class="pill on" i18n="@@mesAnnonces.enLigne">En ligne</span>
+                    }
+                    @case ('en_attente') {
+                      <span class="pill wait" i18n="@@mesAnnonces.enAttente">En attente de relecture</span>
+                    }
+                    @case ('refusee') {
+                      <span class="pill ko" i18n="@@mesAnnonces.refusee">Refusée</span>
+                    }
+                    @case ('masquee') {
+                      <span class="pill ko" i18n="@@mesAnnonces.masquee">Masquée</span>
+                    }
+                    @case ('louee') {
+                      <span class="pill wait" i18n="@@mesAnnonces.louee">Louée</span>
+                    }
+                  }
+                </div>
+              </div>
+
+              <div class="etat">
+                @switch (a.status) {
+                  @case ('en_attente') {
+                    @if (a.submitted_at; as d) {
+                      <p i18n="@@mesAnnonces.envoyeeLe">Envoyée le {{ jour(d) }}. Notre équipe la relit avant sa mise en ligne.</p>
+                    }
+                  }
+                  @case ('en_ligne') {
+                    @if (a.published_at; as d) {
+                      <p i18n="@@mesAnnonces.enLigneDepuis">En ligne depuis le {{ jour(d) }}.</p>
+                    }
+                    @if (a.confirm_before; as d) {
+                      <p i18n="@@mesAnnonces.aConfirmer">À confirmer avant le {{ avantLe(d) }}.</p>
+                    }
+                    <p><a [routerLink]="['/annonce', a.reference, a.slug]" i18n="@@mesAnnonces.voir">Voir l'annonce</a></p>
+                  }
+                  @case ('refusee') {
+                    @if (a.refusal?.label; as motif) {
+                      <p class="motif" i18n="@@mesAnnonces.refuseeMotif">Refusée&nbsp;: {{ motif }}.</p>
+                    }
+                    @if (a.refusal?.text; as texte) {
+                      <p>{{ texte }}</p>
+                    }
+                  }
+                  @case ('masquee') {
+                    @if (a.hidden_reason === 'equipe') {
+                      <p i18n="@@mesAnnonces.masqueeEquipe">Masquée par notre équipe.</p>
+                      @if (lienAide; as aide) {
+                        <p><a [href]="aide" target="_blank" rel="noopener" i18n="@@pied.whatsapp">Aide sur WhatsApp</a></p>
+                      }
+                    } @else {
+                      <p i18n="@@mesAnnonces.masqueeDisponibilite">Masquée&nbsp;: confirmez qu'elle est toujours libre pour la remettre en ligne.</p>
+                    }
+                  }
+                  @case ('louee') {
+                    <p i18n="@@mesAnnonces.loueeTexte">Louée&nbsp;: elle ne s'affiche plus dans les résultats.</p>
+                  }
+                }
+                @if (a.pending?.since; as depuis) {
+                  <p class="relecture" i18n="@@mesAnnonces.enRelecture">Modifications en relecture depuis le {{ jour(depuis) }}&nbsp;: la version précédente reste en ligne.</p>
+                }
+              </div>
+
+              <p class="stats">
+                <span><bn-icone nom="i-eye" /><span i18n="@@mesAnnonces.vues">{a.counters.views, plural, =1 {1 vue} other {{{ a.counters.views }} vues}}</span></span>
+                <span><bn-icone nom="i-chat" /><span i18n="@@mesAnnonces.contacts">{a.counters.whatsapp, plural, =1 {1 contact WhatsApp} other {{{ a.counters.whatsapp }} contacts WhatsApp}}</span></span>
+                <span><bn-icone nom="i-phone" /><span i18n="@@mesAnnonces.appels">{a.counters.calls, plural, =1 {1 appel} other {{{ a.counters.calls }} appels}}</span></span>
+              </p>
+
+              @if (possibles.libre || possibles.louee) {
+                <div class="row">
+                  @if (possibles.libre) {
+                    <button type="button" class="y" [attr.aria-disabled]="enCours() ? 'true' : null" (click)="agir(a, 'libre')" i18n="@@mesAnnonces.toujoursLibre">Toujours libre</button>
+                  }
+                  @if (possibles.louee) {
+                    <button type="button" class="n" [attr.aria-disabled]="enCours() ? 'true' : null" (click)="agir(a, 'louee')" i18n="@@mesAnnonces.cestLoue">C'est loué</button>
+                  }
+                </div>
+              }
+              <div class="acts">
+                @if (possibles.modifier === 'modifier') {
+                  <a [routerLink]="['/compte/annonces', a.reference]" i18n="@@mesAnnonces.modifier">Modifier</a>
+                } @else if (possibles.modifier === 'renvoyer') {
+                  <a [routerLink]="['/compte/annonces', a.reference]" i18n="@@mesAnnonces.modifierRenvoyer">Modifier et renvoyer</a>
+                }
+                <button type="button" class="retirer" [attr.aria-disabled]="enCours() ? 'true' : null" (click)="demanderRetrait(a)" i18n="@@mesAnnonces.retirerAnnonce">Retirer l'annonce</button>
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="vide" aria-busy="true" i18n="@@mesAnnonces.chargement">Chargement de vos annonces…</p>
+  }
+</section>
+
+<bn-feuille #feuilleRetrait titre="Retirer cette annonce&nbsp;?" i18n-titre="@@mesAnnonces.retirerTitre" (fermee)="retraitFerme()">
+  <div class="dans-feuille">
+    <p i18n="@@mesAnnonces.retirerTexte">Elle disparaîtra du site et de cette liste.</p>
+    <div class="choix">
+      <button type="button" class="danger" (click)="confirmerRetrait()" i18n="@@mesAnnonces.retirer">Retirer</button>
+      <button type="button" class="annuler" (click)="annulerRetrait()" i18n="@@mesAnnonces.annuler">Annuler</button>
+    </div>
+  </div>
+</bn-feuille>
+
+<bn-feuille-code />

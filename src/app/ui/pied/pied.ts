@@ -4,6 +4,7 @@ import { ReferentielService } from '../../api/referentiel.service';
 import { AIDE_WHATSAPP } from '../../config';
 import { urlCourante } from '../../commun/url-courante';
 import { estAnglais, urlAutreLangue } from '../../regles/langue';
+import { lienAide } from '../../regles/whatsapp';
 
 /** Le pied de page : les quartiers de la carte, les pages de BailleurNet, la langue. */
 @Component({
@@ -25,7 +26,7 @@ import { estAnglais, urlAutreLangue } from '../../regles/langue';
           <h2>BailleurNet</h2>
           <ul>
             <li><a routerLink="/comment-ca-marche" i18n="@@pied.apropos">À propos</a></li>
-            @if (lienWhatsapp(); as lien) {
+            @if (lienWhatsapp; as lien) {
               <li><a [href]="lien" target="_blank" rel="noopener" i18n="@@pied.whatsapp">Aide sur WhatsApp</a></li>
             }
             <li><a routerLink="/comment-ca-marche" fragment="signaler" i18n="@@pied.signaler">Comment signaler une annonce</a></li>
@@ -129,8 +130,5 @@ export class Pied {
   protected readonly anglais = estAnglais(this.locale);
   protected readonly quartiers = this.referentiel.quartiersCarte;
   protected readonly lienLangue = computed(() => urlAutreLangue(this.url(), this.locale));
-  protected readonly lienWhatsapp = computed(() => {
-    const numero = this.aide.replace(/\D/g, '');
-    return numero ? `https://wa.me/${numero}` : null;
-  });
+  protected readonly lienWhatsapp = lienAide(this.aide);
 }

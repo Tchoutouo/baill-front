@@ -9,7 +9,17 @@ class Vide {}
 async function surLaPage(url: string): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(['', 'recherche', 'yaounde/:quartier', 'favoris', 'publier', 'compte', 'annonce/:ref/:slug'].map((path) => ({ path, component: Vide }))),
+      provideRouter([
+        '',
+        'recherche',
+        'yaounde/:quartier',
+        'favoris',
+        'publier',
+        'compte',
+        'compte/annonces',
+        'compte/annonces/:ref',
+        'annonce/:ref/:slug',
+      ].map((path) => ({ path, component: Vide }))),
     ],
   });
   const fixture = TestBed.createComponent(BarreMobile);
@@ -48,6 +58,14 @@ describe('BarreMobile', () => {
 
   it('se cache pendant la publication, où la page a sa propre barre', async () => {
     expect((await surLaPage('/publier')).classList.contains('cachee')).toBe(true);
+  });
+
+  it("se cache pendant la modification d'une annonce, où la page a sa propre barre", async () => {
+    expect((await surLaPage('/compte/annonces/BN-4821')).classList.contains('cachee')).toBe(true);
+  });
+
+  it('reste visible sur la liste de Mes annonces', async () => {
+    expect((await surLaPage('/compte/annonces')).classList.contains('cachee')).toBe(false);
   });
 
   it('reste visible hors des fiches', async () => {

@@ -24,8 +24,9 @@ import { Photo } from '../../api/modeles';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import {
-  CHAMPS_ETAPES,
+  champDuModele,
   champsDepuisModele,
+  champsVisibles,
   Etape,
   ETAPES,
   etapeDe,
@@ -403,17 +404,12 @@ export class Publier {
     );
   }
 
-  /** Le champ du formulaire pour un nom du back (« photos.0 » → null : les photos ne sont pas dans le modèle). */
   private champ(nom: string): FieldTree<unknown> | null {
-    const cle = nom.split('.')[0];
-    return Object.hasOwn(MODELE_VIDE, cle) ? (this.f as unknown as Record<string, FieldTree<unknown>>)[cle] : null;
+    return champDuModele(this.f, nom);
   }
 
   private champsVisibles(etape: Etape): FieldTree<unknown>[] {
-    return CHAMPS_ETAPES[etape].flatMap((nom) => {
-      const c = this.champ(nom);
-      return c && !c().hidden() ? [c] : [];
-    });
+    return champsVisibles(this.f, etape);
   }
 
   private programmer(etat: EtatBrouillon): void {

@@ -13,7 +13,19 @@ export const routes: Routes = [
   { path: 'confidentialite', loadComponent: () => import('./pages/simples/confidentialite').then((m) => m.Confidentialite) },
   { path: 'connexion', loadComponent: () => import('./pages/connexion/connexion').then((m) => m.Connexion) },
   { path: 'compte', canActivate: [connecteGuard], loadComponent: () => import('./pages/compte/compte').then((m) => m.Compte) },
+  {
+    path: 'compte/annonces',
+    canActivate: [connecteGuard],
+    loadComponent: () => import('./pages/mes-annonces/mes-annonces').then((m) => m.MesAnnonces),
+  },
+  {
+    path: 'compte/annonces/:ref',
+    canActivate: [connecteGuard],
+    loadComponent: () => import('./pages/mes-annonces/modifier').then((m) => m.ModifierAnnonce),
+  },
   // Sans garde : on remplit l'annonce avant d'avoir un compte, le numéro est vérifié à l'envoi.
   { path: 'publier', loadComponent: () => import('./pages/publier/publier').then((m) => m.Publier) },
+  // Le lien du SMS de confirmation : le jeton suffit, sans compte.
+  { path: 'c/:token', loadComponent: () => import('./pages/confirmation/confirmation').then((m) => m.Confirmation) },
   { path: '**', loadComponent: () => import('./pages/introuvable/introuvable').then((m) => m.Introuvable) },
 ];

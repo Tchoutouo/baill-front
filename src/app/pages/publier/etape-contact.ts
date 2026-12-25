@@ -10,7 +10,7 @@ import { messageDe } from './choix';
 
 /**
  * Étape 5 : les numéros (celui du compte par défaut), l'accord pour les donner, et l'annonce telle que les visiteurs la
- * verront dans les résultats.
+ * verront dans les résultats. En modification, l'accord a déjà été donné : ni case, ni numéro du compte par défaut.
  */
 @Component({
   selector: 'bn-etape-contact',
@@ -18,7 +18,11 @@ import { messageDe } from './choix';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = champs();
-    <h2 class="ph2" tabindex="-1" i18n="@@publier.etape5">Contact et envoi</h2>
+    @if (edition()) {
+      <h2 class="ph2" tabindex="-1" i18n="@@modifier.contact">Contact</h2>
+    } @else {
+      <h2 class="ph2" tabindex="-1" i18n="@@publier.etape5">Contact et envoi</h2>
+    }
     <p class="plead" i18n="@@publier.contactConseil">Les visiteurs vous écrivent directement sur WhatsApp.</p>
 
     <label for="pub-whatsapp" i18n="@@publier.whatsapp">Numéro WhatsApp</label>
@@ -55,17 +59,19 @@ import { messageDe } from './choix';
       <p class="erreur" id="pub-erreur-appels">{{ m }}</p>
     }
 
-    <label class="case">
-      <input
-        type="checkbox"
-        [formField]="c.consent"
-        [attr.aria-invalid]="message(c.consent) ? true : null"
-        [attr.aria-describedby]="message(c.consent) ? 'pub-erreur-accord' : null"
-      />
-      <span i18n="@@publier.accord">J'accepte que ces numéros soient donnés aux personnes qui veulent me contacter pour cette annonce.</span>
-    </label>
-    @if (message(c.consent); as m) {
-      <p class="erreur" id="pub-erreur-accord">{{ m }}</p>
+    @if (!edition()) {
+      <label class="case">
+        <input
+          type="checkbox"
+          [formField]="c.consent"
+          [attr.aria-invalid]="message(c.consent) ? true : null"
+          [attr.aria-describedby]="message(c.consent) ? 'pub-erreur-accord' : null"
+        />
+        <span i18n="@@publier.accord">J'accepte que ces numéros soient donnés aux personnes qui veulent me contacter pour cette annonce.</span>
+      </label>
+      @if (message(c.consent); as m) {
+        <p class="erreur" id="pub-erreur-accord">{{ m }}</p>
+      }
     }
 
     <h3 class="apercu-titre" i18n="@@publier.apercu">Aperçu</h3>
@@ -73,7 +79,9 @@ import { messageDe } from './choix';
     <div class="apercu" inert>
       <bn-carte-annonce [annonce]="carte()" [periode]="periode()" sizes="320px" />
     </div>
-    <p class="note" i18n="@@publier.relecture">Notre équipe relit chaque annonce avant sa mise en ligne. Vous recevrez un SMS.</p>
+    @if (!edition()) {
+      <p class="note" i18n="@@publier.relecture">Notre équipe relit chaque annonce avant sa mise en ligne. Vous recevrez un SMS.</p>
+    }
   `,
   styleUrls: ['./formulaire.css'],
   styles: `
@@ -131,6 +139,8 @@ export class EtapeContact {
   readonly champs = input.required<FieldTree<ModeleAnnonce>>();
   /** La photo de couverture une fois envoyée ; sans elle, la carte montre un appareil photo. */
   readonly couverture = input<PhotoCarte | null>(null);
+  /** La page de modification : les numéros sont ceux de l'annonce, l'accord est acquis. */
+  readonly edition = input(false);
   protected readonly message = messageDe;
 
   private readonly referentiel = inject(ReferentielService);
@@ -147,7 +157,8 @@ export class EtapeContact {
     const session = inject(SessionService);
     effect(() => {
       const u = session.utilisateur();
-      if (u === null) {
+      // En modification, un numéro d'appel vide est celui de l'annonce : le remplir serait une modification.
+      if (u === null || this.edition()) {
         return;
       }
       untracked(() => {
