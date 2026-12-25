@@ -1,13 +1,15 @@
-import { LOCALE_ID, signal } from '@angular/core';
+import { LOCALE_ID, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { ErreurApi } from '../../api/erreurs';
-import { Carte, Filtres, PageRecherche, Quartier } from '../../api/modeles';
+import { Carte, Fiche, Filtres, PageRecherche, Quartier } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
 import { ReferentielService } from '../../api/referentiel.service';
+import { EcranService } from '../../commun/ecran';
+import { InstallationService } from '../../commun/installation.service';
 import { SITE_URL } from '../../config';
 import { Accueil } from './accueil';
 
@@ -49,7 +51,29 @@ interface Options {
   nuit?: () => Observable<PageRecherche>;
   mois?: () => Observable<PageRecherche>;
   quartiers?: Quartier[];
+  autres?: Provider[];
 }
+
+/** Une fiche telle que la garde HorsLigneService. */
+function fiche(reference: string, periode: 'mois' | 'nuit'): Fiche {
+  const { quartier, ...reste } = carte(1, periode);
+  return {
+    ...reste,
+    reference,
+    title: `Annonce ${reference}`,
+    quartier: { ...quartier, map: null },
+    stay: null,
+    description: 'Vue sur la ville.',
+    landmark: null,
+    photos: [],
+    equipments: [],
+    entry: null,
+    stay_deposit: null,
+    publisher_info: { kind: 'proprietaire', first_name: null, initial: null, member_since: null },
+  };
+}
+
+const coupure = () => throwError(() => new ErreurApi(0, 'reseau', "L'API est injoignable."));
 
 async function monter(options: Options = {}): Promise<{ fixture: ComponentFixture<Accueil>; e: HTMLElement; rechercher: ReturnType<typeof vi.fn> }> {
   const rechercher = vi.fn((f: Filtres) => (f.periode === 'nuit' ? (options.nuit ?? (() => of(page(4, 'nuit'))))() : (options.mois ?? (() => of(page(5, 'mois'))))()));
@@ -61,6 +85,7 @@ async function monter(options: Options = {}): Promise<{ fixture: ComponentFixtur
       { provide: AnnoncesApi, useValue: { rechercher } },
       { provide: RechercheApi, useValue: { comprendre: vi.fn() } },
       { provide: ReferentielService, useValue: { quartiers: signal(options.quartiers ?? QUARTIERS) } },
+      ...(options.autres ?? []),
     ],
   });
   const fixture = TestBed.createComponent(Accueil);
@@ -71,7 +96,11 @@ async function monter(options: Options = {}): Promise<{ fixture: ComponentFixtur
 const NBSP = '\u00a0';
 
 describe('Accueil', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   it("les sections suivent l'ordre de la conception", async () => {
     const { e } = await monter();
@@ -204,5 +233,40 @@ describe('Accueil', () => {
 
     fixture.destroy();
     expect(deconnecter).toHaveBeenCalled();
+  });
+
+  it('hors connexion : dernières annonces consultées', async () => {
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([fiche('BN-0002', 'nuit'), fiche('BN-0001', 'mois')]));
+    const { e } = await monter({ nuit: coupure, mois: coupure });
+    const rangees = [...e.querySelectorAll('bn-rangee')].filter((r) => r.querySelector('h2'));
+    expect(rangees.map((r) => r.querySelector('h2')?.textContent?.trim())).toEqual(['Dernières annonces consultées']);
+    const cartes = rangees[0].querySelectorAll('bn-carte-annonce');
+    expect(cartes.length).toBe(2);
+    expect(cartes[0].querySelector('a')?.getAttribute('href')).toBe('/annonce/BN-0002/annonce-1');
+    expect(cartes[0].textContent).toContain('par nuit');
+    expect(cartes[1].textContent).toContain('par mois');
+    // Sans connexion, « Tout voir » ne mènerait nulle part.
+    expect(rangees[0].querySelector('.tout-voir')).toBeNull();
+  });
+
+  it('une seule rangée en panne : pas de « Dernières annonces consultées »', async () => {
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([fiche('BN-0002', 'nuit'), fiche('BN-0001', 'mois')]));
+    const { e } = await monter({ nuit: coupure });
+    expect(e.textContent).not.toContain('Dernières annonces consultées');
+    expect([...e.querySelectorAll('bn-rangee h2')].map((h) => h.textContent?.trim())).toEqual(['Logements au mois']);
+  });
+
+  it("la carte « Installer BailleurNet » vient après l'encadré des bailleurs", async () => {
+    const installation = { invite: signal(true), estIos: false, estInstallee: false, masquee: signal(false), installer: vi.fn(), masquer: vi.fn() };
+    // Le test tourne sur 1024 px : on simule un téléphone.
+    const { e } = await monter({
+      autres: [
+        { provide: InstallationService, useValue: installation },
+        { provide: EcranService, useValue: { large: signal(false) } },
+      ],
+    });
+    const carte = e.querySelector('bn-carte-installer')!;
+    expect(carte.textContent).toContain('Installer BailleurNet');
+    expect(e.querySelector('.bailleurs')!.compareDocumentPosition(carte) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

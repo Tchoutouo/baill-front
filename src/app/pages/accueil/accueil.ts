@@ -1,21 +1,27 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Signal, signal, viewChild } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, PLATFORM_ID, Signal, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { Carte, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
+import { HorsLigneService } from '../../commun/hors-ligne.service';
 import { Seo } from '../../commun/seo.service';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
 import { quartiersPopulaires } from '../../regles/quartiers';
+import { CarteInstaller } from '../../ui/carte-installer/carte-installer';
 import { Icone } from '../../ui/icone/icone';
 import { Rangee } from '../../ui/rangee/rangee';
 import { ChampRecherche } from '../recherche/champ-recherche';
 
-/** L'accueil : la recherche, les quartiers, les deux rangées, le bandeau de la visite gratuite et l'encadré des bailleurs. */
+/**
+ * L'accueil : la recherche, les quartiers, les deux rangées, le bandeau de la visite gratuite, l'encadré des bailleurs
+ * et, sur téléphone, la carte « Installer ». Sans connexion, les dernières annonces consultées remplacent les rangées.
+ */
 @Component({
   selector: 'bn-accueil',
-  imports: [RouterLink, ChampRecherche, Rangee, Icone],
+  imports: [RouterLink, ChampRecherche, Rangee, CarteInstaller, Icone],
   templateUrl: './accueil.html',
   styleUrl: './accueil.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,10 +29,14 @@ import { ChampRecherche } from '../recherche/champ-recherche';
 export class Accueil {
   private readonly api = inject(AnnoncesApi);
   private readonly referentiel = inject(ReferentielService);
+  private readonly horsLigne = inject(HorsLigneService);
+  private readonly navigateur = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiers()));
   protected readonly nuit = this.rangee('nuit');
   protected readonly mois = this.rangee('mois');
+  /** Dans le navigateur, quand les deux rangées échouent : les fiches gardées pour être relues sans connexion. */
+  protected readonly consultees = computed<Carte[]>(() => (this.navigateur && this.nuit() === null && this.mois() === null ? this.horsLigne.liste() : []));
   protected readonly barreVisible = signal(false);
 
   private readonly champ = viewChild.required(ChampRecherche);
@@ -60,12 +70,12 @@ export class Accueil {
     this.champ().focaliser();
   }
 
-  /** Les 10 annonces les plus récentes d'une période ; une rangée qui ne se charge pas reste vide, donc masquée. */
-  private rangee(periode: Periode): Signal<Carte[]> {
+  /** Les 10 annonces les plus récentes d'une période ; null si elles ne se chargent pas (la rangée est alors masquée). */
+  private rangee(periode: Periode): Signal<Carte[] | null> {
     return toSignal(
       this.api.rechercher({ ...FILTRES_VIDES, periode }, 1, 10).pipe(
         map((p) => (Array.isArray(p?.data) ? p.data : [])),
-        catchError(() => of<Carte[]>([])),
+        catchError(() => of(null)),
       ),
       { initialValue: [] },
     );

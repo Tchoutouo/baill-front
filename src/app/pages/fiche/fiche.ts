@@ -23,6 +23,7 @@ import { erreurDepuis, estIndisponible, estIntrouvable } from '../../api/erreurs
 import { Fiche as DonneesFiche, Equipement, Periode, TypeLogement } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
 import { FavorisService } from '../../commun/favoris.service';
+import { HorsLigneService } from '../../commun/hors-ligne.service';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SITE_URL } from '../../config';
@@ -111,6 +112,7 @@ export class Fiche {
   /** Fourni seulement par le serveur de rendu. */
   private readonly reponse = inject(RESPONSE_INIT, { optional: true });
   protected readonly favoris = inject(FavorisService);
+  private readonly horsLigne = inject(HorsLigneService);
 
   /** Chargée une fois par référence : changer de dates ou de période ne la recharge pas. */
   protected readonly annonce = rxResource({
@@ -118,12 +120,19 @@ export class Fiche {
     stream: ({ params }) => this.api.fiche(params).pipe(tap({ error: (e: unknown) => this.signalerPanne(e) })),
   });
 
-  protected readonly fiche = computed(() => (this.annonce.hasValue() ? this.annonce.value() : null));
+  /** L'annonce chargée ; sans connexion, la copie gardée lors d'une visite précédente. */
+  protected readonly fiche = computed(() => (this.annonce.hasValue() ? this.annonce.value() : this.copie()));
   protected readonly erreur = computed(() => (this.annonce.status() === 'error' ? erreurDepuis(this.annonce.error()) : null));
   protected readonly introuvable = computed(() => {
     const e = this.erreur();
     return e !== null && estIntrouvable(e);
   });
+  /** Pour une API injoignable seulement : une annonce retirée (404) ne revient pas par sa copie. Sur le serveur, rien n'est gardé. */
+  protected readonly copie = computed(() => {
+    const e = this.erreur();
+    return e !== null && estIndisponible(e) ? this.horsLigne.lire(this.ref()) : null;
+  });
+  protected readonly enCopie = computed(() => !this.annonce.hasValue() && this.copie() !== null);
 
   private readonly periodeChoisie = linkedSignal<Periode | null>(() => {
     const p = this.periode();
@@ -240,9 +249,17 @@ export class Fiche {
       });
     });
 
-    // Une vue par session, comptée dans le navigateur seulement.
+    // Dans le navigateur : chaque fiche chargée est gardée, pour être relue sans connexion.
     effect(() => {
-      const ref = this.fiche()?.reference;
+      if (this.navigateur && this.annonce.hasValue()) {
+        const f = this.annonce.value();
+        untracked(() => this.horsLigne.garder(f));
+      }
+    });
+
+    // Une vue par session, comptée dans le navigateur seulement, et jamais pour une copie.
+    effect(() => {
+      const ref = this.annonce.hasValue() ? this.annonce.value().reference : undefined;
       if (ref && this.navigateur) {
         untracked(() => afterNextRender(() => this.compterVue(ref), { injector: this.injector }));
       }

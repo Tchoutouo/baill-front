@@ -3,7 +3,7 @@ import { Params, RouterLink } from '@angular/router';
 import { Carte, Periode } from '../../api/modeles';
 import { CarteAnnonce } from '../carte-annonce/carte-annonce';
 
-/** Une rangée d'annonces qui défile à l'horizontale, avec « Tout voir ». Rien sous `minimum` annonces. */
+/** Une rangée d'annonces qui défile à l'horizontale, avec « Tout voir » si elle a un lien. Rien sous `minimum` annonces. */
 @Component({
   selector: 'bn-rangee',
   imports: [RouterLink, CarteAnnonce],
@@ -13,9 +13,11 @@ import { CarteAnnonce } from '../carte-annonce/carte-annonce';
       <section>
         <div class="tete">
           <h2>{{ titre() }}</h2>
-          <a class="tout-voir" [routerLink]="lien()" [queryParams]="parametres()" i18n="@@rangee.toutVoir"
-            >Tout voir<span class="visuellement-cache">&nbsp;: {{ titre() }}</span></a
-          >
+          @if (lien(); as l) {
+            <a class="tout-voir" [routerLink]="l" [queryParams]="parametres()" i18n="@@rangee.toutVoir"
+              >Tout voir<span class="visuellement-cache">&nbsp;: {{ titre() }}</span></a
+            >
+          }
         </div>
         <ul class="liste">
           @for (annonce of annonces(); track annonce.reference) {
@@ -101,7 +103,8 @@ import { CarteAnnonce } from '../carte-annonce/carte-annonce';
 export class Rangee {
   readonly titre = input.required<string>();
   /** Le chemin de « Tout voir », et ses paramètres de requête. */
-  readonly lien = input.required<string>();
+  /** Sans lien, pas de « Tout voir ». */
+  readonly lien = input<string | null>(null);
   readonly parametres = input<Params>({});
   readonly annonces = input.required<Carte[]>();
   readonly periode = input.required<Periode>();

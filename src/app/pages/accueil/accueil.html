@@ -29,13 +29,15 @@
 </div>
 
 <div class="suite">
+  <bn-rangee class="rangee" titre="Dernières annonces consultées" i18n-titre="@@accueil.consultees" [annonces]="consultees()" [minimum]="1" periode="mois" />
+
   <bn-rangee
     class="rangee"
     titre="Meublés à la nuit"
     i18n-titre="@@accueil.nuit"
     lien="/recherche"
     [parametres]="{ periode: 'nuit' }"
-    [annonces]="nuit()"
+    [annonces]="nuit() ?? []"
     periode="nuit"
   />
 
@@ -57,7 +59,7 @@
     i18n-titre="@@accueil.mois"
     lien="/recherche"
     [parametres]="{ periode: 'mois' }"
-    [annonces]="mois()"
+    [annonces]="mois() ?? []"
     periode="mois"
   />
 
@@ -77,5 +79,5 @@
     </div>
   </section>
 
-  <!-- Tâche 14 : ici, la carte « Installer BailleurNet », sur téléphone seulement. -->
+  <bn-carte-installer />
 </div>

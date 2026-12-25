@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="512" height="512">
+  <!--
+    La marque de BailleurNet, comme dans l'en-tête : carré vert aux coins arrondis, clé blanche (le symbole i-key du sprite),
+    pastille jaune cerclée de blanc qui déborde en haut à droite. Les mesures sont celles de .brand-mark dans styles.css :
+    carré de 30 px aux coins de 9 px, clé de 17 px, pastille de 11 px (bordure blanche de 2 px) décalée de 4 px.
+    Avec la classe « masquable » sur la balise svg (icône masquable, apple-touch-icon) : le vert remplit tout, et la clé
+    et la pastille, réduites à 80 %, tiennent dans le cercle central que les écrans d'accueil ne rognent jamais.
+  -->
+  <style>
+    svg.masquable .marque,
+    svg:not(.masquable) .pleine {
+      display: none;
+    }
+  </style>
+  <defs>
+    <svg id="cle" x="6.5" y="10.5" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l9-9M16 7l3 3M14 9l2 2" />
+    </svg>
+    <g id="pastille">
+      <circle cx="28.5" cy="5.5" r="5.5" fill="#fff" />
+      <circle cx="28.5" cy="5.5" r="3.5" fill="#F4C20D" />
+    </g>
+  </defs>
+  <g class="marque">
+    <rect y="4" width="30" height="30" rx="9" fill="#177245" />
+    <use href="#cle" />
+    <use href="#pastille" />
+  </g>
+  <g class="pleine">
+    <rect width="34" height="34" fill="#177245" />
+    <!-- Le centre de la clé et de la pastille réunies (21.3, 12.35) ramené au centre de l'icône. -->
+    <g transform="translate(17 17) scale(0.8) translate(-21.3 -12.35)">
+      <use href="#cle" />
+      <use href="#pastille" />
+    </g>
+  </g>
+</svg>

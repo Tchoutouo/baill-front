@@ -445,4 +445,42 @@ describe('Fiche', () => {
     el.querySelector<HTMLAnchorElement>('a.retour')!.click();
     expect(back).toHaveBeenCalledTimes(1);
   });
+
+  it('chaque fiche chargée est gardée pour la consulter hors connexion', async () => {
+    configurer();
+    await ouvrir(CHEMIN);
+    const gardees = JSON.parse(localStorage.getItem('bn.hors-ligne') ?? '[]') as DonneesFiche[];
+    expect(gardees.map((f) => f.reference)).toEqual(['BN-2317']);
+    expect(gardees[0].description).toBe("Studio lumineux au deuxième étage d'une résidence calme.");
+  });
+
+  it('hors connexion : la fiche gardée', async () => {
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([donnees()]));
+    configurer({ erreur: new ErreurApi(0, 'reseau', "L'API est injoignable.") });
+    const el = await ouvrir('/annonce/BN-2317');
+    expect(texte(el, 'h1')).toBe('Studio meublé lumineux');
+    expect(texte(el, '.copie')).toBe(`Vous êtes hors connexion${NBSP}: voici l'annonce telle que vous l'avez vue. Pour contacter, il faut une connexion.`);
+    expect(el.querySelector('.copie')?.getAttribute('role')).toBe('status');
+    expect(el.querySelector('.panne')).toBeNull();
+    // Rien n'est compté ni regardé de nouveau pour une copie.
+    expect(vue).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem('bn.vues') ?? '[]')).toEqual([]);
+  });
+
+  it('annonce retirée : la page introuvable, même avec une copie gardée', async () => {
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([donnees()]));
+    configurer({ erreur: new ErreurApi(404, 'introuvable', 'Annonce introuvable.') });
+    const el = await ouvrir(CHEMIN);
+    expect(texte(el, 'h1')).toBe("Cette page n'existe pas");
+    expect(el.querySelector('.copie')).toBeNull();
+  });
+
+  it('sur le serveur : jamais de copie, la panne et un 503', async () => {
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([donnees()]));
+    configurer({ serveur: true, avecReponse: true, erreur: new ErreurApi(0, 'delai', "L'API n'a pas répondu à temps.") });
+    const el = await ouvrir(CHEMIN);
+    expect(el.querySelector('.panne')).not.toBeNull();
+    expect(el.querySelector('.copie')).toBeNull();
+    expect(init.status).toBe(503);
+  });
 });

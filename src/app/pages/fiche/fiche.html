@@ -1,4 +1,7 @@
 @if (fiche(); as f) {
+  @if (enCopie()) {
+    <p class="copie" role="status" i18n="@@fiche.copie">Vous êtes hors connexion&nbsp;: voici l'annonce telle que vous l'avez vue. Pour contacter, il faut une connexion.</p>
+  }
   <article class="fiche">
     <a class="retour" [href]="lienRetour()" (click)="retour($event)">
       <bn-icone nom="i-back" /><span class="texte" i18n="@@fiche.retour">Retour</span>
