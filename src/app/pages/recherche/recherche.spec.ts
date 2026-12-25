@@ -6,11 +6,12 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { ErreurApi } from '../../api/erreurs';
-import { Carte, Filtres, PageRecherche, Quartier } from '../../api/modeles';
+import { Carte, Filtres, PageRecherche, Quartier, StatsOnglet } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SITE_URL } from '../../config';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
+import { EcranService } from '../../commun/ecran';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 import { Recherche } from './recherche';
 
@@ -29,6 +30,11 @@ function quartier(slug: string, name: string, n: number): Quartier {
 }
 
 const QUARTIERS = [quartier('melen', 'Melen', 9), quartier('obili', 'Obili', 5), quartier('bastos', 'Bastos', 7)];
+
+/** Melen sur la carte, à sa vraie place, avec 14 annonces au mois et une médiane. */
+function melenSurLaCarte(mois: StatsOnglet = { count: 14, median: 38000 }): Quartier {
+  return { ...quartier('melen', 'Melen', 0), map: { x: 180, y: 304 }, stats: { mois, nuit: { count: 0, median: null } } };
+}
 
 function carte(n: number): Carte {
   return {
@@ -73,8 +79,12 @@ describe('Recherche', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
   let harness: RouterTestingHarness;
   let init: { status?: number };
+  let ecranLarge: ReturnType<typeof signal<boolean>>;
 
-  function configurer(avecReponse = false): void {
+  /** large : la largeur que voit EcranService (la fenêtre de jsdom, 1024 px, applique toujours le CSS d'ordinateur). */
+  function configurer(options: { avecReponse?: boolean; large?: boolean; carte?: Quartier[] } = {}): void {
+    const avecReponse = options.avecReponse ?? false;
+    ecranLarge = signal(options.large ?? true);
     rechercher = vi.fn((_f: Filtres, _p: number) => of(resultat([carte(1), carte(2), carte(3)], { total: 14, tabs: { mois: 14, nuit: 2 } })));
     init = {};
     const quartiers = signal(QUARTIERS);
@@ -87,6 +97,7 @@ describe('Recherche', () => {
           provide: ReferentielService,
           useValue: {
             quartiers,
+            quartiersCarte: signal(options.carte ?? QUARTIERS),
             equipements: signal([]),
             nomQuartier: (slug: string) => quartiers().find((q) => q.slug === slug)?.name ?? null,
             libelleEquipement: () => null,
@@ -95,6 +106,7 @@ describe('Recherche', () => {
         },
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
         { provide: LOCALE_ID, useValue: 'fr' },
+        { provide: EcranService, useValue: { large: ecranLarge } },
         ...(avecReponse ? [{ provide: RESPONSE_INIT, useValue: init }] : []),
       ],
     });
@@ -226,7 +238,7 @@ describe('Recherche', () => {
   });
 
   it('API arrêtée : message, Réessayer et 503', async () => {
-    configurer(true);
+    configurer({ avecReponse: true });
     rechercher.mockReturnValue(throwError(() => new ErreurApi(0, 'delai', "L'API n'a pas répondu à temps.")));
 
     const el = await ouvrir('/recherche?periode=mois');
@@ -243,7 +255,7 @@ describe('Recherche', () => {
   });
 
   it('une requête refusée (422) affiche le message sans répondre 503', async () => {
-    configurer(true);
+    configurer({ avecReponse: true });
     rechercher.mockReturnValue(throwError(() => new ErreurApi(422, null, 'Les données sont invalides.')));
 
     const el = await ouvrir('/recherche?periode=mois');
@@ -323,14 +335,9 @@ describe('Recherche', () => {
     expect(referentiel.chargerEquipements).toHaveBeenCalled();
   });
 
-  function largeur(ordinateur: boolean): void {
-    vi.spyOn(window, 'matchMedia').mockImplementation((requete: string) => ({ matches: ordinateur, media: requete }) as MediaQueryList);
-  }
-
   it('retirer une étiquette au clavier (téléphone) : le focus revient au bouton Filtres, pas en haut de la page', async () => {
-    configurer();
+    configurer({ large: false });
     navigate.mockRestore();
-    largeur(false);
     const el = await ouvrir('/recherche?periode=mois&type=chambre&quartier=melen');
     // La fenêtre de jsdom fait 1024 px : la mise en page du téléphone, où seul le bouton Filtres est visible.
     el.querySelector<HTMLElement>('.filtres')!.style.display = 'inline-flex';
@@ -345,9 +352,8 @@ describe('Recherche', () => {
   });
 
   it("« Voir les annonces » (ordinateur) : l'étiquette qui a ouvert la feuille a changé, le focus va à « Plus de filtres »", async () => {
-    configurer();
+    configurer({ large: true });
     navigate.mockRestore();
-    largeur(true);
     const el = await ouvrir('/recherche?periode=mois&type=chambre');
     const etiquette = el.querySelector<HTMLButtonElement>('.etiquette .texte')!;
     etiquette.focus();
@@ -361,6 +367,104 @@ describe('Recherche', () => {
     expect(TestBed.inject(Router).url).toBe('/recherche?periode=mois&type=studio');
     expect(el.querySelector('dialog')!.open).toBe(false);
     expect(document.activeElement).toBe(el.querySelector('.plus'));
+  });
+
+  function pastilleDe(el: HTMLElement, nom: string): SVGGElement {
+    return el.querySelector<SVGGElement>(`bn-carte-quartiers .pastille[aria-label^="${nom}"]`)!;
+  }
+
+  it('la carte des quartiers reçoit les quartiers, l’onglet et le quartier choisi', async () => {
+    configurer({ carte: [melenSurLaCarte()] });
+    const el = await ouvrir('/recherche?periode=mois&quartier=melen');
+
+    const melen = pastilleDe(el, 'Melen');
+    expect(melen.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.carte bn-carte-quartiers')).not.toBeNull();
+  });
+
+  it('toucher Melen sur la carte remplace le filtre de quartier, en page 1', async () => {
+    configurer({ carte: [melenSurLaCarte()] });
+    const el = await ouvrir('/recherche?periode=mois&quartier=bastos,essos&page=2');
+
+    pastilleDe(el, 'Melen').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await harness.fixture.whenStable();
+
+    expect(navigate).toHaveBeenLastCalledWith(['/recherche'], { queryParams: { periode: 'mois', quartier: 'melen' } });
+  });
+
+  it('toucher le quartier choisi enlève le filtre de quartier', async () => {
+    configurer({ carte: [melenSurLaCarte()] });
+    const el = await ouvrir('/recherche?periode=mois&type=chambre&quartier=melen');
+
+    pastilleDe(el, 'Melen').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await harness.fixture.whenStable();
+
+    expect(navigate).toHaveBeenLastCalledWith(['/recherche'], { queryParams: { periode: 'mois', type: 'chambre' } });
+  });
+
+  it('ville sans carte : ni carte ni bouton Carte', async () => {
+    configurer({ carte: [] });
+    const el = await ouvrir('/recherche?periode=mois');
+
+    expect(el.querySelector('bn-carte-quartiers')).toBeNull();
+    expect(bouton(el, 'Carte')).toBeUndefined();
+    expect(el.querySelector('.corps')!.classList.contains('avec-carte')).toBe(false);
+  });
+
+  it('téléphone : « Carte » montre la carte, toucher Melen ouvre son panneau, « Voir les 9 à Melen » revient à la liste', async () => {
+    configurer({ large: false, carte: [melenSurLaCarte()] });
+    navigate.mockRestore();
+    rechercher.mockImplementation(() => of(resultat([carte(1), carte(2)], { total: 9, tabs: { mois: 9, nuit: 0 } })));
+    const el = await ouvrir('/recherche?periode=mois');
+    const corps = el.querySelector('.corps')!;
+    expect(corps.classList.contains('vue-carte')).toBe(false);
+    expect(el.querySelector('.panneau-quartier')).toBeNull();
+
+    await cliquer(bouton(el, 'Carte')!);
+    expect(corps.classList.contains('vue-carte')).toBe(true);
+    expect(bouton(el, 'Liste')).toBeDefined();
+
+    pastilleDe(el, 'Melen').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/recherche?periode=mois&quartier=melen');
+    const panneau = el.querySelector('.panneau-quartier')!;
+    expect(texte(panneau.querySelector('h2')!)).toBe('Melen');
+    // Le nombre des résultats de la recherche (9), pas celui de la pastille (14) : le bouton annonce ce que la liste montrera.
+    expect(texte(panneau.querySelector('.compte-quartier')!)).toBe('9 annonces au mois');
+    expect(panneau.querySelectorAll('bn-carte-annonce').length).toBe(1);
+
+    await cliquer(bouton(el, 'Voir les 9 à Melen')!);
+
+    expect(corps.classList.contains('vue-carte')).toBe(false);
+    expect(bouton(el, 'Carte')).toBeDefined();
+    expect(document.activeElement).toBe(el.querySelector('.nombre'));
+  });
+
+  it("téléphone, une seule annonce dans le quartier : « Voir l'annonce à Melen »", async () => {
+    configurer({ large: false, carte: [melenSurLaCarte({ count: 1, median: null })] });
+    rechercher.mockImplementation(() => of(resultat([carte(1)], { total: 1, tabs: { mois: 1, nuit: 0 } })));
+    const el = await ouvrir('/recherche?periode=nuit&quartier=melen');
+
+    await cliquer(bouton(el, 'Carte')!);
+
+    expect(texte(el.querySelector('.panneau-quartier .compte-quartier')!)).toBe('1 annonce à la nuit');
+    expect(bouton(el, "Voir l'annonce à Melen")).toBeDefined();
+  });
+
+  it('téléphone, rien dans le quartier avec ces filtres : le panneau le dit et ramène à la liste', async () => {
+    configurer({ large: false, carte: [melenSurLaCarte()] });
+    rechercher.mockImplementation(() => of(resultat([], { total: 0, tabs: { mois: 0, nuit: 0 } })));
+    const el = await ouvrir('/recherche?periode=mois&type=maison&quartier=melen');
+
+    await cliquer(bouton(el, 'Carte')!);
+
+    const panneau = el.querySelector('.panneau-quartier')!;
+    expect(panneau.querySelector('bn-carte-annonce')).toBeNull();
+    expect(texte(panneau)).toContain("Aucune annonce ne correspond pour l'instant.");
+    await cliquer(bouton(el, 'Voir la liste')!);
+    expect(el.querySelector('.corps')!.classList.contains('vue-carte')).toBe(false);
+    expect(document.activeElement).toBe(el.querySelector('.titre-vide'));
   });
 
   it('garde la liste affichée pendant le chargement suivant', async () => {

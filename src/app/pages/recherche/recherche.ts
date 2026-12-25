@@ -20,19 +20,29 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { erreurDepuis, estIndisponible } from '../../api/erreurs';
-import { FiltreRetirable, Filtres, PageRecherche, Periode } from '../../api/modeles';
+import { Carte, FiltreRetirable, Filtres, PageRecherche, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
+import { EcranService } from '../../commun/ecran';
 import { Seo } from '../../commun/seo.service';
 import { cleEtiquette, Etiquette, etiquettes, sansEtiquette, sansFiltre, titreRecherche } from '../../regles/etiquettes';
 import { Recherche as Criteres, paramsDepuisRecherche, rechercheDepuisParams } from '../../regles/filtres-url';
 import { nombre } from '../../regles/prix';
 import { quartiersPopulaires } from '../../regles/quartiers';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
+import { CarteQuartiers } from '../carte-quartiers/carte-quartiers';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Icone } from '../../ui/icone/icone';
 import { Pagination } from '../../ui/pagination/pagination';
 import { ChampRecherche } from './champ-recherche';
 import { PanneauFiltres, SectionFiltres } from './panneau-filtres';
+
+interface PanneauQuartier {
+  nom: string;
+  chargement: boolean;
+  total: number;
+  nombre: string;
+  premiere: Carte | null;
+}
 
 /** Les filtres que la recherche vide propose de retirer, dans l'ordre des étiquettes. */
 const RETIRABLES: readonly FiltreRetirable[] = ['type', 'meuble', 'quartier', 'min', 'max', 'equipements'];
@@ -43,7 +53,7 @@ const RETIRABLES: readonly FiltreRetirable[] = ['type', 'meuble', 'quartier', 'm
  */
 @Component({
   selector: 'bn-recherche',
-  imports: [RouterLink, ChampRecherche, CarteAnnonce, Pagination, Feuille, PanneauFiltres, Icone],
+  imports: [RouterLink, ChampRecherche, CarteAnnonce, CarteQuartiers, Pagination, Feuille, PanneauFiltres, Icone],
   templateUrl: './recherche.html',
   styleUrl: './recherche.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +66,7 @@ export class Recherche {
   private readonly document = inject(DOCUMENT);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly ecran = inject(EcranService);
   /** Fourni seulement par le serveur de rendu. */
   private readonly reponse = inject(RESPONSE_INIT, { optional: true });
 
@@ -114,6 +125,35 @@ export class Recherche {
   protected readonly voisins = computed(() => {
     const v = this.page()?.meta.neighbors;
     return v && v.data.length > 0 ? { noms: v.quartiers.map((q) => q.name).join(', '), cartes: v.data } : null;
+  });
+
+  /** Les quartiers qui ont une place sur la carte ; aucun dans une ville sans carte. */
+  protected readonly quartiersCarte = this.referentiel.quartiersCarte;
+
+  /** Au téléphone, la liste ou la carte ; sur ordinateur les deux sont côte à côte. */
+  protected readonly vue = signal<'liste' | 'carte'>('liste');
+
+  /** Le quartier mis en avant sur la carte : celui du filtre, s'il est seul et sur la carte. */
+  protected readonly choisi = computed(() => {
+    const quartiers = this.recherche().filtres.quartier;
+    return quartiers.length === 1 && this.quartiersCarte().some((q) => q.slug === quartiers[0]) ? quartiers[0] : null;
+  });
+
+  /**
+   * Le panneau du quartier choisi, sous la carte du téléphone, seulement quand la carte est affichée : le nombre et la
+   * première annonce viennent des résultats de la recherche, ceux que la liste montrera.
+   */
+  protected readonly panneau = computed<PanneauQuartier | null>(() => {
+    const slug = this.choisi();
+    if (slug === null || this.vue() !== 'carte' || this.enPanne()) {
+      return null;
+    }
+    const nom = this.referentiel.nomQuartier(slug) ?? slug;
+    if (this.resultats.isLoading() || !this.resultats.hasValue()) {
+      return { nom, chargement: true, total: 0, nombre: '', premiere: null };
+    }
+    const p = this.resultats.value();
+    return { nom, chargement: false, total: p.meta.total, nombre: this.formater(p.meta.total), premiere: p.data[0] ?? null };
   });
 
   protected readonly feuilleOuverte = signal(false);
@@ -178,6 +218,24 @@ export class Recherche {
     this.aller({ ...r, filtres: { ...r.filtres, quartier: [...r.filtres.quartier, slug] }, page: 1 });
   }
 
+  /** Toucher un quartier sur la carte remplace le filtre de quartier ; toucher le quartier choisi l'enlève. */
+  protected choisir(slug: string | null): void {
+    const r = this.recherche();
+    this.aller({ ...r, filtres: { ...r.filtres, quartier: slug === null ? [] : [slug] }, page: 1 });
+  }
+
+  protected basculer(): void {
+    this.vue.update((v) => (v === 'carte' ? 'liste' : 'carte'));
+  }
+
+  /** Le bouton du panneau : retour à la liste, le focus sur sa première ligne (le nombre, ou la recherche vide). */
+  protected voirListe(): void {
+    this.vue.set('liste');
+    afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>('.liste .nombre, .liste .titre-vide')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   protected ouvrirFiltres(section: SectionFiltres | null): void {
     this.section.set(section);
     this.feuilleOuverte.set(true);
@@ -204,8 +262,7 @@ export class Recherche {
     if (actif !== null && actif !== this.document.body && actif.isConnected) {
       return;
     }
-    const large = this.document.defaultView?.matchMedia?.('(min-width: 900px)').matches ?? false;
-    this.hote.nativeElement.querySelector<HTMLElement>(large ? '.plus' : '.filtres')?.focus();
+    this.hote.nativeElement.querySelector<HTMLElement>(this.ecran.large() ? '.plus' : '.filtres')?.focus();
   }
 
   /** Sur le serveur, une API arrêtée ou trop lente donne un 503 : jamais un 200 avec une page vide. */

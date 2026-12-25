@@ -1,0 +1,40 @@
+<svg role="group" aria-label="Carte des quartiers de Yaoundé" i18n-aria-label="@@carte.nom" [attr.viewBox]="cadre()" [attr.preserveAspectRatio]="ratio()">
+  <g bnFondYaounde></g>
+  <!-- Les noms sont pour les yeux : chaque pastille porte déjà le nom de son quartier. -->
+  <g aria-hidden="true">
+    @for (q of noms(); track q.slug) {
+      <text class="nom" [attr.x]="q.x" [attr.y]="q.y">{{ q.nom }}</text>
+    }
+  </g>
+  @for (p of pastilles(); track p.slug) {
+    <g
+      class="pastille"
+      [class.peu]="p.genre === 'nombre'"
+      [class.choisie]="p.choisie"
+      role="button"
+      tabindex="0"
+      [attr.aria-pressed]="p.choisie"
+      [attr.aria-label]="p.libelle"
+      [attr.transform]="'translate(' + p.x + ' ' + p.y + ')'"
+      (click)="toucher(p.slug)"
+      (keydown.enter)="toucher(p.slug)"
+      (keydown.space)="espace($event, p.slug)"
+    >
+      <!-- Une zone plus grande que la pastille, pour le doigt. -->
+      <rect class="zone" [attr.x]="-p.largeur / 2 - 4" y="-18" [attr.width]="p.largeur + 8" height="36" />
+      @if (p.choisie) {
+        <rect [attr.x]="-p.largeur / 2" y="-16" [attr.width]="p.largeur" height="31" rx="15.5" />
+        <text y="5">{{ p.texte }}</text>
+        <path d="M-6 15l6 7 6-7z" />
+      } @else {
+        <rect [attr.x]="-p.largeur / 2" y="-13" [attr.width]="p.largeur" height="25" rx="12.5" />
+        <text y="4.5">{{ p.texte }}</text>
+      }
+    </g>
+  }
+</svg>
+@if (periode() === 'mois') {
+  <p class="legende" i18n="@@carte.legendeMois">Loyer médian par mois, en FCFA. Pastille verte&nbsp;: moins de 5 annonces, leur nombre.</p>
+} @else {
+  <p class="legende" i18n="@@carte.legendeNuit">Prix médian par nuit, en FCFA. Pastille verte&nbsp;: moins de 5 annonces, leur nombre.</p>
+}

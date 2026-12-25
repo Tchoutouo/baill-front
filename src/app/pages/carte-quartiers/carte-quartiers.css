@@ -1,0 +1,103 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+/* Au téléphone, la carte prend la largeur et garde la proportion de son cadre (460 × 410). */
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 46 / 41;
+  border-radius: var(--r-carte);
+  background: #eaf1ea;
+}
+
+.nom {
+  fill: var(--slate);
+  font: 11px var(--f-ui);
+  text-anchor: middle;
+}
+
+.pastille {
+  outline: none;
+  cursor: pointer;
+}
+.pastille .zone {
+  fill: transparent;
+}
+.pastille rect:not(.zone) {
+  fill: #fff;
+  stroke: #c9d7cc;
+}
+.pastille text {
+  fill: var(--ink);
+  font: 700 13px var(--f-ui);
+  text-anchor: middle;
+}
+/* Moins de 5 annonces : leur nombre, en vert. */
+.pastille.peu rect:not(.zone) {
+  fill: var(--green-soft);
+}
+.pastille.peu text {
+  fill: var(--green);
+}
+.pastille.choisie rect:not(.zone),
+.pastille.choisie path {
+  fill: var(--ink);
+  stroke: none;
+}
+.pastille.choisie text {
+  fill: #fff;
+  font-size: 14px;
+}
+.pastille:hover rect:not(.zone) {
+  stroke: var(--green);
+}
+.pastille:focus-visible rect:not(.zone) {
+  stroke: var(--green);
+  stroke-width: 3;
+}
+.pastille.choisie:focus-visible rect:not(.zone) {
+  stroke: var(--taxi);
+}
+
+.legende {
+  margin: 8px 2px 0;
+  color: var(--slate);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+@media (forced-colors: active) {
+  .pastille rect:not(.zone) {
+    stroke: CanvasText;
+  }
+  .pastille:focus-visible rect:not(.zone) {
+    stroke: Highlight;
+  }
+}
+
+/* Ordinateur : la carte remplit la colonne de droite, la légende en bas à droite, comme sur la maquette. */
+@media (min-width: 900px) {
+  :host {
+    height: 100%;
+  }
+  svg {
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .legende {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    max-width: 300px;
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #fff;
+    font-size: 13px;
+    box-shadow: 0 6px 18px -12px rgba(20, 42, 30, 0.5);
+  }
+}

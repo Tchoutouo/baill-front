@@ -277,8 +277,79 @@
   font-weight: 700;
   cursor: pointer;
 }
+/* La carte : au téléphone, elle prend la place de la liste quand on la demande. */
 .carte {
   display: none;
+}
+@media (max-width: 899.98px) {
+  .corps.vue-carte .resultats {
+    display: none;
+  }
+  .corps.vue-carte .carte {
+    display: block;
+    padding-top: 4px;
+  }
+}
+
+/* Le panneau du quartier choisi, sous la carte du téléphone. */
+.panneau-quartier {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+}
+.panneau-quartier h2 {
+  margin: 0;
+  font: 700 18px/1.25 var(--f-display);
+}
+.compte-quartier {
+  margin: 2px 0 10px;
+  color: var(--slate);
+  font-size: 13.5px;
+}
+.panneau-quartier .voir {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* « Carte » / « Liste », au-dessus de la barre du bas. */
+.bascule {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 17px;
+  border: 0;
+  border-radius: var(--r-pilule);
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px -10px rgba(20, 42, 30, 0.7);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.bascule bn-icone {
+  font-size: 17px;
+}
+.nombre:focus,
+.titre-vide:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -329,9 +400,11 @@
     cursor: pointer;
   }
   .corps {
+    padding: 0;
+  }
+  .corps.avec-carte {
     display: grid;
     grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
-    padding: 0;
   }
   .liste {
     padding: 18px 32px 40px;
@@ -343,6 +416,10 @@
   .cartes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px 20px;
+  }
+  .bascule,
+  .panneau-quartier {
+    display: none;
   }
   .carte {
     display: block;

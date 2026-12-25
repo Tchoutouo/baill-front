@@ -28,7 +28,7 @@
   </div>
 </div>
 
-<div class="corps">
+<div class="corps" [class.avec-carte]="quartiersCarte().length > 0" [class.vue-carte]="vue() === 'carte'">
   <section class="liste" [attr.aria-busy]="resultats.isLoading()">
     <nav class="onglets" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
       <a routerLink="/recherche" [queryParams]="lienOnglet('mois')" [attr.aria-current]="periode() === 'mois' ? 'page' : null"
@@ -45,68 +45,107 @@
       </a>
     </nav>
 
-    @if (raccourcis().length > 0) {
-      <div class="raccourcis">
-        <h2 i18n="@@recherche.choisirQuartier">Ou choisissez un quartier</h2>
-        <ul>
-          @for (q of raccourcis(); track q.slug) {
-            <li><button type="button" (click)="ajouterQuartier(q.slug)">{{ q.name }}</button></li>
-          }
-        </ul>
-      </div>
-    }
-
-    @if (page(); as p) {
-      @if (p.meta.total > 0) {
-        <p class="nombre" aria-live="polite" i18n="@@recherche.nombre"
-          >{p.meta.total, plural, =1 {1 annonce} other {{{ formater(p.meta.total) }} annonces, les plus récentes d'abord}}</p
-        >
-        <ul class="cartes">
-          @for (c of p.data; track c.reference; let i = $index) {
-            <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [prioritaire]="i < 2" [sizes]="tailles" /></li>
-          }
-        </ul>
-        <bn-pagination [page]="recherche().page" [derniere]="p.meta.last_page" />
-      } @else {
-        <div class="vide" aria-live="polite">
-          <p class="titre-vide" i18n="@@recherche.vide">Aucune annonce ne correspond pour l'instant.</p>
-          @if (sansFiltres().length > 0) {
-            <p i18n="@@recherche.essayez">Essayez sans l'un de vos filtres&nbsp;:</p>
-            <ul class="sans">
-              @for (s of sansFiltres(); track s.cle) {
-                <li>
-                  <button type="button" (click)="retirerFiltre(s.cle)" i18n="@@recherche.sans"
-                    >Sans «&nbsp;{{ s.textes }}&nbsp;»&nbsp;: {s.n, plural, =1 {1 annonce} other {{{ s.nombre }} annonces}}</button
-                  >
-                </li>
-              }
-            </ul>
-          }
-          @if (voisins(); as v) {
-            <h2 i18n="@@recherche.voisins">Dans les quartiers voisins&nbsp;: {{ v.noms }}</h2>
-            <ul class="cartes">
-              @for (c of v.cartes; track c.reference) {
-                <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [sizes]="tailles" /></li>
-              }
-            </ul>
-          } @else {
-            <a class="tout" routerLink="/recherche" [queryParams]="{ periode: periode() }" i18n="@@recherche.toutVoir">Voir toutes les annonces</a>
-          }
+    <div class="resultats">
+      @if (raccourcis().length > 0) {
+        <div class="raccourcis">
+          <h2 i18n="@@recherche.choisirQuartier">Ou choisissez un quartier</h2>
+          <ul>
+            @for (q of raccourcis(); track q.slug) {
+              <li><button type="button" (click)="ajouterQuartier(q.slug)">{{ q.name }}</button></li>
+            }
+          </ul>
         </div>
       }
-    } @else if (enPanne()) {
-      <div class="panne">
-        <p i18n="@@recherche.erreur">Les annonces ne peuvent pas s'afficher pour l'instant. Vérifiez votre connexion, puis réessayez.</p>
-        <button type="button" (click)="resultats.reload()" i18n="@@recherche.reessayer">Réessayer</button>
-      </div>
-    } @else {
-      <p class="etat" i18n="@@champ.enCours">Recherche…</p>
-    }
+
+      @if (page(); as p) {
+        @if (p.meta.total > 0) {
+          <p class="nombre" tabindex="-1" aria-live="polite" i18n="@@recherche.nombre"
+            >{p.meta.total, plural, =1 {1 annonce} other {{{ formater(p.meta.total) }} annonces, les plus récentes d'abord}}</p
+          >
+          <ul class="cartes">
+            @for (c of p.data; track c.reference; let i = $index) {
+              <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [prioritaire]="i < 2" [sizes]="tailles" /></li>
+            }
+          </ul>
+          <bn-pagination [page]="recherche().page" [derniere]="p.meta.last_page" />
+        } @else {
+          <div class="vide" aria-live="polite">
+            <p class="titre-vide" tabindex="-1" i18n="@@recherche.vide">Aucune annonce ne correspond pour l'instant.</p>
+            @if (sansFiltres().length > 0) {
+              <p i18n="@@recherche.essayez">Essayez sans l'un de vos filtres&nbsp;:</p>
+              <ul class="sans">
+                @for (s of sansFiltres(); track s.cle) {
+                  <li>
+                    <button type="button" (click)="retirerFiltre(s.cle)" i18n="@@recherche.sans"
+                      >Sans «&nbsp;{{ s.textes }}&nbsp;»&nbsp;: {s.n, plural, =1 {1 annonce} other {{{ s.nombre }} annonces}}</button
+                    >
+                  </li>
+                }
+              </ul>
+            }
+            @if (voisins(); as v) {
+              <h2 i18n="@@recherche.voisins">Dans les quartiers voisins&nbsp;: {{ v.noms }}</h2>
+              <ul class="cartes">
+                @for (c of v.cartes; track c.reference) {
+                  <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [sizes]="tailles" /></li>
+                }
+              </ul>
+            } @else {
+              <a class="tout" routerLink="/recherche" [queryParams]="{ periode: periode() }" i18n="@@recherche.toutVoir">Voir toutes les annonces</a>
+            }
+          </div>
+        }
+      } @else if (enPanne()) {
+        <div class="panne">
+          <p i18n="@@recherche.erreur">Les annonces ne peuvent pas s'afficher pour l'instant. Vérifiez votre connexion, puis réessayez.</p>
+          <button type="button" (click)="resultats.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+        </div>
+      } @else {
+        <p class="etat" i18n="@@champ.enCours">Recherche…</p>
+      }
+    </div>
   </section>
 
-  <!-- Tâche 10 : ici, la carte des quartiers. -->
-  <div class="carte"></div>
+  @if (quartiersCarte().length > 0) {
+    <div class="carte">
+      <bn-carte-quartiers [quartiers]="quartiersCarte()" [periode]="periode()" [choisi]="choisi()" (choisir)="choisir($event)" />
+      @if (panneau(); as pq) {
+        <section class="panneau-quartier" aria-labelledby="panneau-quartier-titre">
+          <h2 id="panneau-quartier-titre">{{ pq.nom }}</h2>
+          <p class="compte-quartier" aria-live="polite">
+            @if (pq.chargement) {
+              <span i18n="@@champ.enCours">Recherche…</span>
+            } @else if (pq.total === 0) {
+              <span i18n="@@recherche.vide">Aucune annonce ne correspond pour l'instant.</span>
+            } @else if (periode() === 'mois') {
+              <span i18n="@@carte.nombreMois">{pq.total, plural, =1 {1 annonce au mois} other {{{ pq.nombre }} annonces au mois}}</span>
+            } @else {
+              <span i18n="@@carte.nombreNuit">{pq.total, plural, =1 {1 annonce à la nuit} other {{{ pq.nombre }} annonces à la nuit}}</span>
+            }
+          </p>
+          @if (!pq.chargement) {
+            @if (pq.premiere; as c) {
+              <bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [sizes]="tailles" />
+            }
+            <button type="button" class="voir" (click)="voirListe()" i18n="@@carte.voir"
+              >{pq.total, plural, =0 {Voir la liste} =1 {Voir l'annonce à {{ pq.nom }}} other {Voir les {{ pq.nombre }} à {{ pq.nom }}}}</button
+            >
+          }
+        </section>
+      }
+    </div>
+  }
 </div>
+
+@if (quartiersCarte().length > 0) {
+  <button type="button" class="bascule" (click)="basculer()">
+    @if (vue() === 'carte') {
+      <bn-icone nom="i-list" /><span i18n="@@recherche.liste">Liste</span>
+    } @else {
+      <bn-icone nom="i-map" /><span i18n="@@recherche.carte">Carte</span>
+    }
+  </button>
+}
 
 <bn-feuille [titre]="titreFiltres" (fermee)="feuilleOuverte.set(false)">
   @if (feuilleOuverte()) {
