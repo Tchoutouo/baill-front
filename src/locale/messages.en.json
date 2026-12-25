@@ -1,0 +1,9 @@
+{
+  "locale": "en",
+  "translations": {
+    "introuvable.titre": "This page doesn't exist",
+    "introuvable.texte": "The link may be old, or the listing is no longer online.",
+    "introuvable.accueil": "Back to the home page",
+    "introuvable.annonces": "See the listings"
+  }
+}

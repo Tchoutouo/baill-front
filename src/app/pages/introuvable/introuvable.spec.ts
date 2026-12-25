@@ -1,0 +1,32 @@
+import { RESPONSE_INIT } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Introuvable } from './introuvable';
+
+describe('Introuvable', () => {
+  function liens(element: HTMLElement): Record<string, string | null> {
+    return Object.fromEntries([...element.querySelectorAll('a')].map((a) => [a.textContent?.trim() ?? '', a.getAttribute('href')]));
+  }
+
+  it('pose le statut 404 sur le serveur', () => {
+    const init: ResponseInit = {};
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: RESPONSE_INIT, useValue: init }] });
+    TestBed.createComponent(Introuvable);
+    expect(init.status).toBe(404);
+  });
+
+  it("propose le retour à l'accueil", async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Introuvable);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe("Cette page n'existe pas");
+    expect(liens(element)["Revenir à l'accueil"]).toBe('/');
+    expect(liens(element)['Voir les annonces']).toBe('/recherche');
+  });
+
+  it('ne fait rien dans le navigateur, sans RESPONSE_INIT', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    expect(() => TestBed.createComponent(Introuvable)).not.toThrow();
+  });
+});

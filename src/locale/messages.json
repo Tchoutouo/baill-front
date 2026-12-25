@@ -1,0 +1,9 @@
+{
+  "locale": "fr",
+  "translations": {
+    "introuvable.titre": "Cette page n'existe pas",
+    "introuvable.texte": "Le lien est peut-être ancien, ou l'annonce n'est plus en ligne.",
+    "introuvable.accueil": "Revenir à l'accueil",
+    "introuvable.annonces": "Voir les annonces"
+  }
+}
