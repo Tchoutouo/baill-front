@@ -1,0 +1,147 @@
+@if (fiche(); as f) {
+  <article class="fiche">
+    <a class="retour" [href]="lienRetour()" (click)="retour($event)">
+      <bn-icone nom="i-back" /><span class="texte" i18n="@@fiche.retour">Retour</span>
+    </a>
+
+    <div class="photos">
+      <bn-galerie [photos]="photos()" [titre]="f.title" />
+    </div>
+
+    <header class="tete">
+      <div class="titres">
+        <p class="ligne-type">
+          <span class="type">{{ typeLogement() }}</span>
+          @if (publie(); as quand) {
+            &ngsp;<span class="publie">{{ quand }}</span>
+          }
+        </p>
+        <h1>{{ f.title }}</h1>
+        <p class="lieu">{{ lieu() }}</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="action" (click)="partager()">
+          <bn-icone nom="i-share" /><span class="texte" i18n="@@fiche.partager">Partager</span>
+        </button>
+        <button type="button" class="action coeur" [attr.aria-pressed]="favori()" (click)="favoris.basculer(f.reference)">
+          <bn-icone nom="i-heart" /><span class="texte" i18n="@@fiche.enregistrer">Enregistrer</span>
+        </button>
+      </div>
+    </header>
+
+    @if (publieur(); as p) {
+      <div class="publieur">
+        <span class="avatar" aria-hidden="true">
+          @if (p.initiales) {
+            {{ p.initiales }}
+          } @else {
+            <bn-icone nom="i-user" />
+          }
+        </span>
+        <div>
+          @if (p.nom) {
+            <b class="nom">{{ p.nom }}</b>
+          }
+          @if (f.publisher === 'agent') {
+            <span class="who agent" i18n="@@carte.agent">Agent</span>
+          } @else {
+            <span class="who" i18n="@@carte.proprietaire">Propriétaire</span>
+          }
+          @if (p.depuis; as d) {
+            @if (d.n === 0) {
+              <small class="depuis" i18n="@@fiche.nouveau">Nouveau sur BailleurNet</small>
+            } @else if (d.unite === 'mois') {
+              <small class="depuis" i18n="@@fiche.depuisMois">{d.n, plural, =1 {Sur BailleurNet depuis 1 mois} other {Sur BailleurNet depuis {{ d.n }} mois}}</small>
+            } @else {
+              <small class="depuis" i18n="@@fiche.depuisAns">{d.n, plural, =1 {Sur BailleurNet depuis 1 an} other {Sur BailleurNet depuis {{ d.n }} ans}}</small>
+            }
+          }
+        </div>
+      </div>
+    }
+
+    <div class="encadre">
+      @if (deuxPrix()) {
+        <div class="bascule" role="group" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
+          <button type="button" [attr.aria-pressed]="periodeAffichee() === 'mois'" (click)="choisirPeriode('mois')" i18n="@@recherche.ongletMois">Au mois</button>
+          <button type="button" [attr.aria-pressed]="periodeAffichee() === 'nuit'" (click)="choisirPeriode('nuit')" i18n="@@recherche.ongletNuit">À la nuit</button>
+        </div>
+      }
+      <bn-vrai-prix [fiche]="f" [periode]="periodeAffichee()" [dates]="dates()" (datesChangees)="dates.set($event)" />
+      <button type="button" class="contacter"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
+    </div>
+
+    <div class="corps">
+      @if (f.equipments.length > 0) {
+        <section>
+          <h2 i18n="@@fiche.equipements">Ce qu'il y a</h2>
+          <ul class="equipements">
+            @for (e of f.equipments; track e.code) {
+              <li><bn-icone [nom]="icone(e.code)" />{{ libelle(e) }}</li>
+            }
+          </ul>
+        </section>
+      }
+      <section>
+        <h2 i18n="@@fiche.description">Description</h2>
+        <p id="fiche-description" class="description" [class.repliee]="longue() && !deplie()">{{ f.description }}</p>
+        @if (longue()) {
+          <button type="button" class="lire" aria-controls="fiche-description" [attr.aria-expanded]="deplie()" (click)="deplie.set(!deplie())">
+            @if (deplie()) {
+              <span i18n="@@fiche.reduire">Réduire</span>
+            } @else {
+              <span i18n="@@fiche.lireSuite">Lire la suite</span>
+            }
+          </button>
+        }
+      </section>
+      <section>
+        <h2 i18n="@@fiche.ou">Où</h2>
+        @if (f.quartier.map; as point) {
+          <bn-mini-carte [x]="point.x" [y]="point.y" [nom]="f.quartier.name" />
+        }
+        @if (f.publisher === 'agent') {
+          <p class="adresse" i18n="@@fiche.adresseAgent">L'adresse exacte vous est donnée par l'agent.</p>
+        } @else {
+          <p class="adresse" i18n="@@fiche.adresseProprietaire">L'adresse exacte vous est donnée par le propriétaire.</p>
+        }
+      </section>
+      <div class="rappel">
+        <p><b i18n="@@fiche.visiteGratuite">La visite est gratuite.</b>&ngsp;<span i18n="@@fiche.rienAvant">Ne versez rien avant d'avoir visité.</span></p>
+        <button type="button" class="signaler"><bn-icone nom="i-flag" /><span i18n="@@fiche.signaler">Signaler l'annonce</span></button>
+      </div>
+    </div>
+
+    <bn-rangee
+      class="similaires"
+      titre="Annonces similaires"
+      i18n-titre="@@fiche.similaires"
+      lien="/recherche"
+      [parametres]="{ periode: periodeAffichee(), quartier: f.quartier.slug }"
+      [annonces]="cartesSimilaires()"
+      [periode]="periodeAffichee()"
+      [minimum]="1"
+    />
+
+    <!-- Sous 900 px, le prix et « Contacter » restent en bas de l'écran. -->
+    <div class="barre-contact">
+      @if (periodeAffichee() === 'mois') {
+        @if (f.price_month !== null) {
+          <p class="prix-barre" i18n="@@carte.prixMois"><b>{{ f.price_month | bnPrix }}</b> par mois</p>
+        }
+      } @else if (f.price_night !== null) {
+        <p class="prix-barre" i18n="@@carte.prixNuit"><b>{{ f.price_night | bnPrix }}</b> par nuit</p>
+      }
+      <button type="button" class="contacter"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
+    </div>
+  </article>
+} @else if (introuvable()) {
+  <bn-introuvable />
+} @else if (erreur()) {
+  <section class="panne" role="alert">
+    <p i18n="@@fiche.panne">Cette annonce ne peut pas s'afficher pour l'instant. Réessayez dans un moment.</p>
+    <button type="button" (click)="annonce.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+  </section>
+} @else {
+  <p class="etat" aria-live="polite" i18n="@@fiche.chargement">Chargement de l'annonce…</p>
+}

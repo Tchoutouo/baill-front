@@ -9,11 +9,17 @@ export function dansExplorer(url: string): boolean {
   return chemin === '/' || chemin === '/recherche' || chemin.startsWith('/yaounde/');
 }
 
+/** Sur une fiche, la barre « Contacter » prend la place de la barre des onglets. */
+export function surFiche(url: string): boolean {
+  return url.split(/[?#]/)[0].startsWith('/annonce/');
+}
+
 /** La barre du bas des petits écrans (moins de 900 px), fixée en bas, au-dessus de la zone du geste d'accueil. */
 @Component({
   selector: 'bn-barre-mobile',
   imports: [RouterLink, RouterLinkActive, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.cachee]': 'cachee()' },
   template: `
     <nav class="barre" aria-label="Navigation principale" i18n-aria-label="@@entete.navigation">
       <a routerLink="/" [class.on]="explorer()" [attr.aria-current]="explorer() ? 'page' : null">
@@ -80,9 +86,13 @@ export function dansExplorer(url: string): boolean {
         z-index: 20;
       }
     }
+    :host(.cachee) {
+      display: none;
+    }
   `,
 })
 export class BarreMobile {
   private readonly url = urlCourante();
   protected readonly explorer = computed(() => dansExplorer(this.url()));
+  protected readonly cachee = computed(() => surFiche(this.url()));
 }

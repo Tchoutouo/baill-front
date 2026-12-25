@@ -4,5 +4,7 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Server },
   { path: 'recherche', renderMode: RenderMode.Server },
+  { path: 'annonce/:ref', renderMode: RenderMode.Server },
+  { path: 'annonce/:ref/:slug', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Server },
 ];

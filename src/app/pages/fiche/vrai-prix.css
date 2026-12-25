@@ -1,0 +1,137 @@
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-family: var(--f-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lignes {
+  margin: 0;
+}
+.ligne {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 13.5px;
+}
+.ligne dt,
+.ligne dd {
+  margin: 0;
+}
+.ligne dd {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sous-titre {
+  margin: 0;
+  padding-top: 8px;
+  color: var(--slate);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--green-deep);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.total dd {
+  font-weight: 700;
+}
+
+.prix-nuit {
+  margin: 0;
+  color: var(--slate);
+  font-size: 14px;
+}
+.prix-nuit b {
+  color: var(--ink);
+  font-family: var(--f-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.prix-semaine {
+  margin: 2px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+}
+
+/* Les deux dates côte à côte, dans un même cadre, comme sur la maquette. */
+.dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.dates label {
+  display: block;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.dates label + label {
+  border-left: 1px solid var(--line);
+}
+.dates span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dates input {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2b3d32;
+  font: inherit;
+  font-size: 14px;
+}
+.dates input[aria-invalid='true'] {
+  color: var(--red);
+}
+.dates label:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.dates input:focus {
+  outline: none;
+}
+
+.erreur {
+  margin: 0;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+}
+.aide,
+.note {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+@media (min-width: 900px) {
+  h2 {
+    font-size: 18px;
+  }
+  .ligne {
+    font-size: 14.5px;
+  }
+  .total {
+    font-size: 15.5px;
+  }
+  .prix-nuit b {
+    font-size: 25px;
+  }
+}

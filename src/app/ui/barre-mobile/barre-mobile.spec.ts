@@ -9,7 +9,7 @@ class Vide {}
 async function surLaPage(url: string): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(['', 'recherche', 'yaounde/:quartier', 'favoris', 'publier', 'compte'].map((path) => ({ path, component: Vide }))),
+      provideRouter(['', 'recherche', 'yaounde/:quartier', 'favoris', 'publier', 'compte', 'annonce/:ref/:slug'].map((path) => ({ path, component: Vide }))),
     ],
   });
   const fixture = TestBed.createComponent(BarreMobile);
@@ -40,5 +40,13 @@ describe('BarreMobile', () => {
 
   it('Favoris est le seul onglet actif sur /favoris', async () => {
     expect(courants(await surLaPage('/favoris'))).toEqual(['Favoris']);
+  });
+
+  it('se cache sur une fiche, où la barre « Contacter » prend sa place', async () => {
+    expect((await surLaPage('/annonce/BN-2317/studio')).classList.contains('cachee')).toBe(true);
+  });
+
+  it('reste visible hors des fiches', async () => {
+    expect((await surLaPage('/recherche')).classList.contains('cachee')).toBe(false);
   });
 });

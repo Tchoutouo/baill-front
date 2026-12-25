@@ -1,0 +1,429 @@
+:host {
+  display: block;
+}
+
+.fiche {
+  position: relative;
+}
+.ligne-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--slate);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.publie {
+  font-weight: 400;
+}
+h1 {
+  margin: 4px 0 2px;
+  font-family: var(--f-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.lieu {
+  margin: 0;
+  color: var(--slate);
+  font-size: 13.5px;
+}
+.action,
+.retour {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.coeur[aria-pressed='true'] {
+  --icone-remplissage: currentColor;
+  color: var(--red);
+}
+
+.publieur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-family: var(--f-display);
+  font-weight: 700;
+}
+.nom {
+  margin-right: 6px;
+}
+.who {
+  padding: 1px 7px;
+  border-radius: var(--r-pilule);
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.who.agent {
+  background: #ecefec;
+  color: #4a5a50;
+}
+.depuis {
+  display: block;
+  color: var(--slate);
+  font-size: 12.5px;
+}
+
+.encadre {
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.bascule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: var(--r-pilule);
+  background: var(--bg);
+}
+.bascule button,
+.contacter,
+.lire,
+.signaler,
+.panne button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bascule button {
+  min-height: 36px;
+  border-radius: var(--r-pilule);
+  color: var(--slate);
+}
+.bascule [aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 2px 8px -4px rgba(20, 42, 30, 0.4);
+}
+.contacter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+}
+
+.corps section {
+  margin-top: 18px;
+}
+.corps h2 {
+  margin: 0 0 8px;
+  font-family: var(--f-display);
+  font-size: 16px;
+}
+.equipements {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.equipements li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.equipements bn-icone {
+  flex: none;
+  color: var(--green-deep);
+  font-size: 18px;
+}
+.description {
+  margin: 0;
+  color: #2b3d32;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.repliee {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.lire,
+.signaler {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lire {
+  color: var(--green-deep);
+}
+bn-mini-carte {
+  display: block;
+  max-width: 420px;
+}
+.adresse {
+  margin: 8px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+}
+.rappel {
+  margin-top: 18px;
+  padding: 12px 14px 6px;
+  border-radius: 14px;
+  background: var(--taxi);
+  color: #3d3000;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.rappel p {
+  margin: 0;
+}
+
+.etat,
+.panne {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  text-align: center;
+}
+.panne button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pilule);
+}
+
+/* Téléphone : les photos bord à bord, « Retour » et les actions posés dessus ; le prix et « Contacter » en bas. */
+@media (max-width: 899.98px) {
+  .fiche {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8px;
+  }
+  .photos {
+    order: -1;
+  }
+  .retour,
+  .actions {
+    position: absolute;
+    top: calc(12px + env(safe-area-inset-top));
+    z-index: 2;
+  }
+  .retour {
+    left: 12px;
+  }
+  .actions {
+    right: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .retour,
+  .action {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.94);
+    font-size: 17px;
+    box-shadow: 0 4px 12px -8px rgba(20, 42, 30, 0.6);
+  }
+  .texte {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tete,
+  .corps {
+    padding: 0 16px;
+  }
+  .tete {
+    padding-top: 14px;
+  }
+  .publieur,
+  .encadre {
+    margin: 12px 16px 0;
+  }
+  .encadre {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+  .encadre > .contacter {
+    display: none;
+  }
+  .similaires {
+    margin-top: 12px;
+  }
+  /* À la place de la barre des onglets, à la même hauteur que la marge que l'app lui laisse. */
+  .barre-contact {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: calc(66px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: #fff;
+  }
+  .prix-barre {
+    margin: 0;
+    color: var(--slate);
+    font-size: 12.5px;
+  }
+  .prix-barre b {
+    display: block;
+    color: var(--ink);
+    font-family: var(--f-display);
+    font-size: 17px;
+  }
+}
+
+/* Ordinateur : les photos en bande sous le titre, l'encadré du prix collé à droite. */
+@media (min-width: 900px) {
+  .fiche {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas:
+      'retour retour'
+      'tete tete'
+      'galerie galerie'
+      'publieur encadre'
+      'corps encadre'
+      'similaires similaires';
+    align-items: start;
+    column-gap: 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 18px 40px 44px;
+  }
+  .retour {
+    grid-area: retour;
+    justify-self: start;
+    display: inline-flex;
+    gap: 6px;
+    padding: 4px 0;
+    color: var(--slate);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .photos {
+    grid-area: galerie;
+    margin-top: 16px;
+  }
+  .tete {
+    grid-area: tete;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    padding-top: 10px;
+  }
+  h1 {
+    font-size: 34px;
+  }
+  .lieu {
+    font-size: 15px;
+  }
+  .actions {
+    flex: none;
+    display: flex;
+    gap: 8px;
+  }
+  .action {
+    display: inline-flex;
+    gap: 6px;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pilule);
+    background: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .publieur,
+  .encadre {
+    margin-top: 24px;
+  }
+  .publieur {
+    grid-area: publieur;
+    padding-bottom: 18px;
+    font-size: 15px;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .encadre {
+    grid-area: encadre;
+    position: sticky;
+    top: 24px;
+    padding: 20px;
+    border-radius: 20px;
+    box-shadow: var(--ombre);
+  }
+  .encadre > .contacter {
+    width: 100%;
+    margin-top: 14px;
+  }
+  .corps {
+    grid-area: corps;
+  }
+  .corps section {
+    margin-top: 26px;
+  }
+  .corps h2 {
+    font-size: 19px;
+  }
+  .equipements {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 14.5px;
+  }
+  .description {
+    font-size: 15px;
+  }
+  .similaires {
+    grid-area: similaires;
+    margin-top: 36px;
+  }
+  .barre-contact {
+    display: none;
+  }
+}

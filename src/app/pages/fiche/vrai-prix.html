@@ -1,0 +1,90 @@
+@let f = fiche();
+<h2 i18n="@@vraiPrix.titre">Le vrai prix</h2>
+@if (periode() === 'mois') {
+  @if (f.price_month !== null) {
+    <dl class="lignes">
+      <div class="ligne principale">
+        <dt i18n="@@vraiPrix.loyer">Loyer</dt>
+        <dd i18n="@@vraiPrix.parMois">{{ montant(f.price_month) }} par mois</dd>
+      </div>
+    </dl>
+  }
+  @if (f.entry; as e) {
+    <h3 class="sous-titre" i18n="@@vraiPrix.entree">À verser à l'entrée</h3>
+    <dl class="lignes">
+      <div class="ligne">
+        <dt i18n="@@vraiPrix.avance">{e.advance_months, plural, =1 {Avance&nbsp;: 1 mois} other {Avance&nbsp;: {{ e.advance_months }} mois}}</dt>
+        <dd>{{ montant(e.advance) }}</dd>
+      </div>
+      <div class="ligne">
+        <dt i18n="@@vraiPrix.caution">{e.deposit_months, plural, =1 {Caution&nbsp;: 1 mois} other {Caution&nbsp;: {{ e.deposit_months }} mois}}</dt>
+        <dd>{{ montant(e.deposit) }}</dd>
+      </div>
+      @if ((e.commission ?? 0) > 0) {
+        <div class="ligne">
+          <dt i18n="@@vraiPrix.commission">Commission de l'agent</dt>
+          <dd>{{ montant(e.commission ?? 0) }}</dd>
+        </div>
+      }
+      <div class="ligne total">
+        <dt i18n="@@vraiPrix.totalEntree">Total à l'entrée</dt>
+        <dd>{{ montant(e.total) }}</dd>
+      </div>
+    </dl>
+  }
+} @else {
+  @if (f.price_night !== null) {
+    <p class="prix-nuit" i18n="@@carte.prixNuit"><b>{{ f.price_night | bnPrix }}</b> par nuit</p>
+  }
+  @if (f.price_week !== null) {
+    <p class="prix-semaine" i18n="@@vraiPrix.semaine">{{ montant(f.price_week) }} la semaine</p>
+  }
+  <div class="dates">
+    <label>
+      <span i18n="@@vraiPrix.arrivee">Arrivée</span>
+      <input type="date" [min]="aujourdhui" [value]="arrivee()" (change)="changer('arrivee', $event)" />
+    </label>
+    <label>
+      <span i18n="@@vraiPrix.depart">Départ</span>
+      <input
+        type="date"
+        [min]="arrivee() || aujourdhui"
+        [value]="depart()"
+        [attr.aria-invalid]="erreur() ? true : null"
+        [attr.aria-describedby]="erreur() ? 'vrai-prix-erreur' : null"
+        (change)="changer('depart', $event)"
+      />
+    </label>
+  </div>
+  <div class="resultat" aria-live="polite">
+    @if (erreur() === 'ordre') {
+      <p class="erreur" id="vrai-prix-erreur" i18n="@@filtres.erreurOrdre">La date de départ doit suivre celle d'arrivée.</p>
+    } @else if (erreur() === 'duree') {
+      <p class="erreur" id="vrai-prix-erreur">{{ messageDuree }}</p>
+    } @else if (sejour(); as s) {
+      <dl class="lignes">
+        <div class="ligne">
+          <dt i18n="@@vraiPrix.nuits">{s.nuits, plural, =1 {1 nuit} other {{{ s.nuits }} nuits}}</dt>
+          <dd>{{ montant(s.coutNuits) }}</dd>
+        </div>
+        @if (s.caution > 0) {
+          <div class="ligne">
+            <dt i18n="@@vraiPrix.cautionSejour">Caution</dt>
+            <dd>{{ montant(s.caution) }}</dd>
+          </div>
+        }
+        <div class="ligne total">
+          <dt i18n="@@vraiPrix.aPrevoir">À prévoir</dt>
+          <dd>{{ montant(s.total) }}</dd>
+        </div>
+      </dl>
+      @if (f.publisher === 'agent') {
+        <p class="note" i18n="@@vraiPrix.confirmeAgent">C'est l'agent qui confirme si les dates sont libres.</p>
+      } @else {
+        <p class="note" i18n="@@vraiPrix.confirmeProprietaire">C'est le propriétaire qui confirme si les dates sont libres.</p>
+      }
+    } @else {
+      <p class="aide" i18n="@@vraiPrix.choisir">Choisissez vos dates pour voir le total.</p>
+    }
+  </div>
+}
