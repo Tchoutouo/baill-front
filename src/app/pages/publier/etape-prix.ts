@@ -262,7 +262,7 @@ function stepper(id: string, libelle: string, max: number) {
     id,
     libelle,
     max,
-    moins: $localize`:@@publier.moinsUnMois:${libelle}:champ: : un mois de moins`,
-    plus: $localize`:@@publier.plusUnMois:${libelle}:champ: : un mois de plus`,
+    moins: $localize`:@@publier.moinsUnMois:${libelle}:champ:\u00a0: un mois de moins`,
+    plus: $localize`:@@publier.plusUnMois:${libelle}:champ:\u00a0: un mois de plus`,
   };
 }

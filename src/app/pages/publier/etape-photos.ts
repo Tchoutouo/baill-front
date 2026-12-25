@@ -278,13 +278,13 @@ export class EtapePhotos {
   protected etatLisible(e: ElementPhoto, i: number): string {
     const n = i + 1;
     if (e.etat === 'reduction') {
-      return $localize`:@@photos.etatReduction:Photo ${n}:numero: : préparation`;
+      return $localize`:@@photos.etatReduction:Photo ${n}:numero:\u00a0: préparation`;
     }
     if (e.etat === 'envoi') {
-      return $localize`:@@photos.etatEnvoi:Photo ${n}:numero: : envoi, ${e.pourcentage}:pourcentage: %`;
+      return $localize`:@@photos.etatEnvoi:Photo ${n}:numero:\u00a0: envoi, ${e.pourcentage}:pourcentage:\u00a0%`;
     }
     if (this.enEchec(e)) {
-      return $localize`:@@photos.etatEchec:Photo ${n}:numero: : en échec`;
+      return $localize`:@@photos.etatEchec:Photo ${n}:numero:\u00a0: en échec`;
     }
     return $localize`:@@photos.etatPrete:Photo ${n}:numero:`;
   }

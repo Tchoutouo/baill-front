@@ -4,7 +4,7 @@ import { EcranService } from '../../commun/ecran';
 import { InstallationService } from '../../commun/installation.service';
 import { CarteInstaller } from './carte-installer';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 const texte = (e: Element | null) => e?.textContent?.replace(/[ \t\n\r]+/g, ' ').trim() ?? '';
 
 interface Etat {

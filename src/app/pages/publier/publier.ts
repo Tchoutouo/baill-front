@@ -70,9 +70,9 @@ function estVide(e: EtatBrouillon): boolean {
 }
 
 const auMoinsUnePhoto = () => $localize`:@@publier.auMoinsUnePhoto:Ajoutez au moins une photo.`;
-const photoEchouee = () => $localize`:@@publier.photoEchouee:Une photo n'a pas pu être envoyée : réessayez-la ou retirez-la.`;
+const photoEchouee = () => $localize`:@@publier.photoEchouee:Une photo n'a pas pu être envoyée\u00a0: réessayez-la ou retirez-la.`;
 const coupure = () =>
-  $localize`:@@publier.coupure:L'annonce n'a pas pu être envoyée. Vérifiez votre connexion : rien n'est perdu, réessayez.`;
+  $localize`:@@publier.coupure:L'annonce n'a pas pu être envoyée. Vérifiez votre connexion\u00a0: rien n'est perdu, réessayez.`;
 
 /**
  * Publier une annonce, en cinq étapes, avec ou sans compte : le brouillon reste sur le téléphone, les photos partent
