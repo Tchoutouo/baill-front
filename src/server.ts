@@ -7,7 +7,9 @@ import {
 import compression from 'compression';
 import express from 'express';
 import { join } from 'node:path';
+import { apiInterne } from './app/config';
 import { ipVisiteur } from './app/serveur/ip';
+import { planDuSiteDepuisApi, robotsTxt } from './app/serveur/plan-du-site';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -21,17 +23,20 @@ app.use(compression());
 // PROXIES_DE_CONFIANCE suit la syntaxe « trust proxy » d'Express ; par défaut, les adresses locales et privées.
 app.set('trust proxy', process.env['PROXIES_DE_CONFIANCE'] ?? 'loopback, linklocal, uniquelocal');
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+// Plan du site et robots.txt, avant les fichiers et le rendu d'Angular.
+app.get('/sitemap.xml', async (_req, res) => {
+  const xml = await planDuSiteDepuisApi(apiInterne(process.env, BN_API_URL), BN_SITE_URL);
+  if (xml === null) {
+    console.warn("sitemap.xml : l'API ne répond pas, réponse 503.");
+    res.status(503).set('Cache-Control', 'no-store').type('text/plain').send('Plan du site momentanément indisponible.');
+    return;
+  }
+  res.set({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }).send(xml);
+});
+
+app.get('/robots.txt', (_req, res) => {
+  res.set('Content-Type', 'text/plain; charset=utf-8').send(robotsTxt(BN_SITE_URL));
+});
 
 /**
  * Serve static files from /browser

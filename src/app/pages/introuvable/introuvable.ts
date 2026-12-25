@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, RESPONSE_INIT } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { Seo } from '../../commun/seo.service';
 
-/** La page des adresses inconnues : statut 404 quand elle est rendue par le serveur. */
+/** La page des adresses inconnues : statut 404 quand elle est rendue par le serveur, jamais indexée. */
 @Component({
   selector: 'bn-introuvable',
   imports: [RouterLink],
@@ -35,5 +36,6 @@ export class Introuvable {
     if (reponse) {
       reponse.status = 404;
     }
+    inject(Seo).definir({ titre: $localize`:@@introuvable.seo:Page introuvable`, chemin: inject(Router).url, indexer: false });
   }
 }

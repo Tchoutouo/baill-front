@@ -1,4 +1,4 @@
-import { RESPONSE_INIT } from '@angular/core';
+import { LOCALE_ID, RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Introuvable } from './introuvable';
@@ -23,6 +23,14 @@ describe('Introuvable', () => {
     expect(element.querySelector('h1')?.textContent?.trim()).toBe("Cette page n'existe pas");
     expect(liens(element)["Revenir à l'accueil"]).toBe('/');
     expect(liens(element)['Voir les annonces']).toBe('/recherche');
+  });
+
+  it("n'est pas indexée", async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LOCALE_ID, useValue: 'fr' }] });
+    const fixture = TestBed.createComponent(Introuvable);
+    await fixture.whenStable();
+    expect(document.title).toBe('Page introuvable | BailleurNet');
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex,follow');
   });
 
   it('ne fait rien dans le navigateur, sans RESPONSE_INIT', () => {
