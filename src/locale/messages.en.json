@@ -1,9 +1,27 @@
 {
   "locale": "en",
   "translations": {
-    "introuvable.titre": "This page doesn't exist",
-    "introuvable.texte": "The link may be old, or the listing is no longer online.",
+    "app.evitement": "Skip to content",
+    "barre.explorer": "Explore",
+    "barre.favoris": "Favourites",
+    "barre.profil": "Profile",
+    "barre.publier": "Post",
+    "entete.connexion": "Log in",
+    "entete.favoris": "Favourites",
+    "entete.logements": "Monthly rentals",
+    "entete.meubles": "Furnished stays",
+    "entete.navigation": "Main navigation",
+    "entete.publier": "Post a listing",
     "introuvable.accueil": "Back to the home page",
-    "introuvable.annonces": "See the listings"
+    "introuvable.annonces": "See the listings",
+    "introuvable.texte": "The link may be old, or the listing is no longer online.",
+    "introuvable.titre": "This page doesn't exist",
+    "pied.apropos": "About",
+    "pied.conditions": "Terms of use",
+    "pied.confidentialite": "Privacy",
+    "pied.langue": "Language",
+    "pied.quartiers": "Neighbourhoods",
+    "pied.signaler": "How to report a listing",
+    "pied.whatsapp": "Help on WhatsApp"
   }
 }

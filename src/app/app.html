@@ -1,1 +1,9 @@
-<router-outlet />
+<a class="evitement" href="#contenu" (click)="allerAuContenu($event)" i18n="@@app.evitement">Aller au contenu</a>
+<bn-sprite />
+<bn-en-tete />
+<main id="contenu" tabindex="-1" #contenu>
+  <router-outlet />
+</main>
+<bn-pied />
+<bn-barre-mobile />
+<bn-messages />

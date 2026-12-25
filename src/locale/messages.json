@@ -1,9 +1,27 @@
 {
   "locale": "fr",
   "translations": {
+    "app.evitement": "Aller au contenu",
     "introuvable.titre": "Cette page n'existe pas",
     "introuvable.texte": "Le lien est peut-être ancien, ou l'annonce n'est plus en ligne.",
     "introuvable.accueil": "Revenir à l'accueil",
-    "introuvable.annonces": "Voir les annonces"
+    "introuvable.annonces": "Voir les annonces",
+    "entete.navigation": "Navigation principale",
+    "barre.explorer": "Explorer",
+    "barre.favoris": "Favoris",
+    "barre.publier": "Publier",
+    "barre.profil": "Profil",
+    "entete.meubles": "Meublés",
+    "entete.logements": "Logements",
+    "entete.favoris": "Favoris",
+    "entete.publier": "Publier une annonce",
+    "entete.connexion": "Se connecter",
+    "pied.quartiers": "Quartiers",
+    "pied.apropos": "À propos",
+    "pied.whatsapp": "Aide sur WhatsApp",
+    "pied.signaler": "Comment signaler une annonce",
+    "pied.conditions": "Conditions d'utilisation",
+    "pied.confidentialite": "Confidentialité",
+    "pied.langue": "Langue"
   }
 }

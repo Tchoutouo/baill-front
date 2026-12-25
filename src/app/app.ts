@@ -1,11 +1,24 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { BarreMobile } from './ui/barre-mobile/barre-mobile';
+import { EnTete } from './ui/en-tete/en-tete';
+import { Messages } from './ui/messages/messages';
+import { Pied } from './ui/pied/pied';
+import { Sprite } from './ui/sprite/sprite';
 
 @Component({
   selector: 'bn-app',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, Sprite, EnTete, Pied, BarreMobile, Messages],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App {}
+export class App {
+  private readonly contenu = viewChild.required<ElementRef<HTMLElement>>('contenu');
+
+  /** Avec <base href>, « #contenu » mènerait à l'accueil : le lien donne le focus lui-même. */
+  protected allerAuContenu(evenement: Event): void {
+    evenement.preventDefault();
+    this.contenu().nativeElement.focus();
+  }
+}

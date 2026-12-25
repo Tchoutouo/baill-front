@@ -1,0 +1,37 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+main {
+  flex: 1;
+}
+/* La zone principale ne reçoit le focus que par le lien d'évitement ou après une navigation. */
+main:focus {
+  outline: none;
+}
+.evitement {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 12px;
+  transform: translateY(-200%);
+}
+.evitement:focus {
+  transform: none;
+}
+.evitement:focus-visible {
+  outline-color: var(--ink);
+}
+/* Sous 900 px, la barre du bas est fixée : la page s'arrête au-dessus. */
+@media (max-width: 899.98px) {
+  :host {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+}
