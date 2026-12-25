@@ -68,7 +68,7 @@
         </div>
       }
       <bn-vrai-prix [fiche]="f" [periode]="periodeAffichee()" [dates]="dates()" (datesChangees)="dates.set($event)" />
-      <button type="button" class="contacter"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
+      <button type="button" class="contacter" (click)="ouvrirContact(feuilleContact)"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
     </div>
 
     <div class="corps">
@@ -108,7 +108,7 @@
       </section>
       <div class="rappel">
         <p><b i18n="@@fiche.visiteGratuite">La visite est gratuite.</b>&ngsp;<span i18n="@@fiche.rienAvant">Ne versez rien avant d'avoir visité.</span></p>
-        <button type="button" class="signaler"><bn-icone nom="i-flag" /><span i18n="@@fiche.signaler">Signaler l'annonce</span></button>
+        <button type="button" class="signaler" (click)="ouvrirSignalement(feuilleSignalement)"><bn-icone nom="i-flag" /><span i18n="@@fiche.signaler">Signaler l'annonce</span></button>
       </div>
     </div>
 
@@ -132,9 +132,20 @@
       } @else if (f.price_night !== null) {
         <p class="prix-barre" i18n="@@carte.prixNuit"><b>{{ f.price_night | bnPrix }}</b> par nuit</p>
       }
-      <button type="button" class="contacter"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
+      <button type="button" class="contacter" (click)="ouvrirContact(feuilleContact)"><bn-icone nom="i-chat" /><span i18n="@@fiche.contacter">Contacter</span></button>
     </div>
   </article>
+
+  <bn-feuille #feuilleContact [titre]="titreDuContact()" (fermee)="contactOuvert.set(false)">
+    @if (contactOuvert()) {
+      <bn-contact [fiche]="f" [periode]="periodeAffichee()" [dates]="periodeAffichee() === 'nuit' ? dates() : null" />
+    }
+  </bn-feuille>
+  <bn-feuille #feuilleSignalement titre="Signaler l'annonce" i18n-titre="@@fiche.signaler" (fermee)="signalementOuvert.set(false)">
+    @if (signalementOuvert()) {
+      <bn-signalement [reference]="f.reference" (fermer)="feuilleSignalement.fermer()" />
+    }
+  </bn-feuille>
 } @else if (introuvable()) {
   <bn-introuvable />
 } @else if (erreur()) {

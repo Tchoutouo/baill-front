@@ -377,6 +377,29 @@ describe('Fiche', () => {
     expect(ecrire).toHaveBeenCalledTimes(1);
   });
 
+  it('Contacter et Signaler ouvrent leur panneau', async () => {
+    configurer();
+    const el = await ouvrir(CHEMIN);
+    const [contact, signalement] = [...el.querySelectorAll('dialog')];
+    expect(contact.open).toBe(false);
+    expect(el.querySelector('bn-contact')).toBeNull();
+
+    bouton(el, 'Contacter').click();
+    await stable();
+    expect(contact.open).toBe(true);
+    expect(contact.querySelector('h2')?.textContent?.trim()).toBe('Contacter Nadine');
+    expect(contact.querySelector('bn-contact textarea')).not.toBeNull();
+    contact.querySelector<HTMLButtonElement>('button[aria-label="Fermer"]')!.click();
+    await stable();
+    expect(el.querySelector('bn-contact')).toBeNull();
+
+    bouton(el, "Signaler l'annonce").click();
+    await stable();
+    expect(signalement.open).toBe(true);
+    expect(signalement.querySelector('h2')?.textContent?.trim()).toBe("Signaler l'annonce");
+    expect(signalement.querySelector('bn-signalement form')).not.toBeNull();
+  });
+
   it('annonces similaires : une seule suffit, « Tout voir » mène au quartier', async () => {
     configurer({ similaires: [carte(7)] });
     const el = await ouvrir(CHEMIN);

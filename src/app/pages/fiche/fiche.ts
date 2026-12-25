@@ -12,6 +12,7 @@ import {
   LOCALE_ID,
   PLATFORM_ID,
   RESPONSE_INIT,
+  signal,
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -31,12 +32,15 @@ import { nomType } from '../../regles/etiquettes';
 import { plusGrande } from '../../regles/images';
 import { estAnglais } from '../../regles/langue';
 import { prix } from '../../regles/prix';
+import { Feuille } from '../../ui/feuille/feuille';
 import { Icone } from '../../ui/icone/icone';
 import { iconeEquipement } from '../../ui/icone/icones';
 import { PrixPipe } from '../../ui/prix.pipe';
 import { Rangee } from '../../ui/rangee/rangee';
 import { MiniCarte } from '../carte-quartiers/mini-carte';
+import { Contact, titreContact } from '../contact/contact';
 import { Introuvable } from '../introuvable/introuvable';
+import { Signalement } from '../signalement/signalement';
 import { Galerie } from './galerie';
 import { DatesSejour, VraiPrix } from './vrai-prix';
 
@@ -79,7 +83,7 @@ function libelleType(type: TypeLogement, meuble: boolean): string {
  */
 @Component({
   selector: 'bn-fiche',
-  imports: [Galerie, VraiPrix, MiniCarte, Rangee, Introuvable, Icone, PrixPipe],
+  imports: [Galerie, VraiPrix, MiniCarte, Rangee, Introuvable, Icone, PrixPipe, Feuille, Contact, Signalement],
   templateUrl: './fiche.html',
   styleUrl: './fiche.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -184,6 +188,14 @@ export class Fiche {
     return f !== null && this.favoris.estFavori(f.reference);
   });
 
+  /** Le contenu des feuilles n'existe que pendant qu'elles sont ouvertes : il repart de zéro à chaque ouverture. */
+  protected readonly contactOuvert = signal(false);
+  protected readonly signalementOuvert = signal(false);
+  protected readonly titreDuContact = computed(() => {
+    const f = this.fiche();
+    return f ? titreContact(f) : '';
+  });
+
   /** Au-delà de 300 caractères, la description est repliée à 6 lignes ; dépliée, elle le reste jusqu'à l'annonce suivante. */
   protected readonly longue = computed(() => (this.fiche()?.description.length ?? 0) > 300);
   protected readonly deplie = linkedSignal({ source: () => this.fiche()?.reference, computation: () => false });
@@ -235,6 +247,16 @@ export class Fiche {
         untracked(() => afterNextRender(() => this.compterVue(ref), { injector: this.injector }));
       }
     });
+  }
+
+  protected ouvrirContact(feuille: Feuille): void {
+    this.contactOuvert.set(true);
+    feuille.ouvrir();
+  }
+
+  protected ouvrirSignalement(feuille: Feuille): void {
+    this.signalementOuvert.set(true);
+    feuille.ouvrir();
   }
 
   protected choisirPeriode(p: Periode): void {
