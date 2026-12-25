@@ -63,6 +63,16 @@ function bouton(e: HTMLElement, texte: string): HTMLButtonElement | undefined {
 }
 
 describe('ChampRecherche', () => {
+  it('compact (page des résultats) : l’hôte porte la classe qui le met sur une ligne au téléphone', async () => {
+    const { fixture } = await monter();
+    expect(fixture.nativeElement.classList.contains('compact')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.classList.contains('compact')).toBe(true);
+  });
+
   it('un champ de recherche nommé', async () => {
     const { e } = await monter();
     const champ = e.querySelector('input')!;

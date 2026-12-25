@@ -16,6 +16,7 @@ const TEXTE_MAX = 200;
 @Component({
   selector: 'bn-champ-recherche',
   imports: [Icone],
+  host: { '[class.compact]': 'compact()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form role="search" class="boite" [attr.aria-busy]="enCours()" (submit)="envoyer($event)">
@@ -208,6 +209,46 @@ const TEXTE_MAX = 200;
         visibility: hidden;
       }
     }
+    /* Compact, au téléphone : le champ, le micro et « Chercher » sur une ligne, comme le haut des résultats sur la maquette. */
+    @media (max-width: 899.98px) {
+      :host(.compact) .boite {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 5px 5px 14px;
+        border-width: 1.5px;
+        border-radius: 16px;
+        box-shadow: none;
+      }
+      :host(.compact) .saisie {
+        flex: 1;
+        min-width: 0;
+        font-size: 15px;
+      }
+      :host(.compact) .exemple {
+        display: block;
+        min-height: 0;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      :host(.compact) .actions {
+        gap: 6px;
+        margin-top: 0;
+      }
+      :host(.compact) .micro {
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border-radius: 50%;
+      }
+      :host(.compact) .micro-texte {
+        display: none;
+      }
+      :host(.compact) .chercher {
+        padding: 10px 12px;
+      }
+    }
     @media (min-width: 900px) {
       .boite {
         display: flex;
@@ -283,6 +324,8 @@ export class ChampRecherche {
   readonly phrase = input('');
   /** Les deux phrases d'exemple sous le champ, sur l'accueil. */
   readonly exemples = input(false, { transform: booleanAttribute });
+  /** Sur une seule ligne au téléphone, micro sans texte : le haut de la page des résultats. */
+  readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly voix = inject(VoixService);
   private readonly api = inject(RechercheApi);

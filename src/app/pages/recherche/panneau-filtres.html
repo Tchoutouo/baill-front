@@ -1,0 +1,137 @@
+<form (submit)="voir($event)" novalidate>
+  <div class="sections">
+    <fieldset data-section="type">
+      <legend i18n="@@filtres.type">Type de logement</legend>
+      <div class="choix">
+        <label class="puce"><input type="radio" value="" [formField]="f.type" /><span i18n="@@filtres.tous">Tous</span></label>
+        @for (t of types; track t.valeur) {
+          <label class="puce"><input type="radio" [value]="t.valeur" [formField]="f.type" /><span>{{ t.nom }}</span></label>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset data-section="meuble">
+      <legend i18n="@@filtres.meuble">Meublé</legend>
+      <div class="choix">
+        <label class="puce"><input type="radio" value="" [formField]="f.meuble" /><span i18n="@@filtres.peuImporte">Peu importe</span></label>
+        @for (c of choixMeuble; track c.valeur) {
+          <label class="puce"><input type="radio" [value]="c.valeur" [formField]="f.meuble" /><span>{{ c.nom }}</span></label>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset data-section="quartier">
+      <legend i18n="@@filtres.quartiers">Quartiers</legend>
+      <label class="libelle" [for]="id + '-quartier'" i18n="@@filtres.chercherQuartier">Chercher un quartier</label>
+      <div class="recherche-quartier">
+        <bn-icone nom="i-search" />
+        <input
+          type="search"
+          [id]="id + '-quartier'"
+          autocomplete="off"
+          enterkeyhint="search"
+          [value]="rechercheQuartier()"
+          (input)="rechercheQuartier.set($any($event.target).value)"
+          (keydown.enter)="$event.preventDefault()"
+        />
+      </div>
+      <ul class="cases">
+        @for (q of quartiers(); track q.slug) {
+          <li [hidden]="!visible(q.cle)">
+            <label class="case"
+              ><input type="checkbox" [checked]="coche('quartier', q.slug)" (change)="basculer('quartier', q.slug)" /><span>{{ q.nom }}</span></label
+            >
+          </li>
+        }
+      </ul>
+    </fieldset>
+
+    <fieldset data-section="prix">
+      <legend i18n="@@filtres.prix">Prix</legend>
+      <div class="deux">
+        <div class="champ">
+          <label [for]="id + '-min'" i18n="@@filtres.min">Minimum (FCFA)</label>
+          <input type="text" inputmode="numeric" autocomplete="off" [id]="id + '-min'" [formField]="f.min" [attr.aria-describedby]="id + '-aide-prix'" />
+        </div>
+        <div class="champ">
+          <label [for]="id + '-max'" i18n="@@filtres.max">Maximum (FCFA)</label>
+          <input
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [id]="id + '-max'"
+            [formField]="f.max"
+            [attr.aria-invalid]="erreur(f.max) ? 'true' : null"
+            [attr.aria-describedby]="id + '-aide-prix' + (erreur(f.max) ? ' ' + id + '-erreur-max' : '')"
+          />
+        </div>
+      </div>
+      <p class="aide" [id]="id + '-aide-prix'">
+        @if (nuit()) {
+          <ng-container i18n="@@filtres.prixNuit">Prix par nuit</ng-container>
+        } @else {
+          <ng-container i18n="@@filtres.prixMois">Prix par mois</ng-container>
+        }
+      </p>
+      @if (erreur(f.max); as message) {
+        <p class="erreur" [id]="id + '-erreur-max'">{{ message }}</p>
+      }
+    </fieldset>
+
+    @if (nuit()) {
+      <fieldset data-section="dates">
+        <legend i18n="@@filtres.dates">Dates</legend>
+        <div class="deux">
+          <div class="champ">
+            <label [for]="id + '-arrivee'" i18n="@@filtres.arrivee">Arrivée</label>
+            <input
+              type="date"
+              [id]="id + '-arrivee'"
+              [formField]="f.arrivee"
+              [attr.aria-invalid]="erreur(f.arrivee) ? 'true' : null"
+              [attr.aria-describedby]="erreur(f.arrivee) ? id + '-erreur-arrivee' : null"
+            />
+          </div>
+          <div class="champ">
+            <label [for]="id + '-depart'" i18n="@@filtres.depart">Départ</label>
+            <input
+              type="date"
+              [id]="id + '-depart'"
+              [formField]="f.depart"
+              [attr.aria-invalid]="erreur(f.depart) ? 'true' : null"
+              [attr.aria-describedby]="erreur(f.depart) ? id + '-erreur-depart' : null"
+            />
+          </div>
+        </div>
+        @if (erreur(f.arrivee); as message) {
+          <p class="erreur" [id]="id + '-erreur-arrivee'">{{ message }}</p>
+        }
+        @if (erreur(f.depart); as message) {
+          <p class="erreur" [id]="id + '-erreur-depart'">{{ message }}</p>
+        }
+      </fieldset>
+    }
+
+    @if (referentiel.equipements().length > 0) {
+      <fieldset data-section="equipement">
+        <legend i18n="@@filtres.equipements">Équipements</legend>
+        <ul class="cases">
+          @for (e of referentiel.equipements(); track e.code) {
+            <li>
+              <label class="case"
+                ><input type="checkbox" [checked]="coche('equipements', e.code)" (change)="basculer('equipements', e.code)" /><bn-icone
+                  [nom]="icone(e.code)"
+                /><span>{{ referentiel.libelleEquipement(e.code) }}</span></label
+              >
+            </li>
+          }
+        </ul>
+      </fieldset>
+    }
+  </div>
+
+  <div class="actions">
+    <button type="button" class="effacer" (click)="effacer()" i18n="@@filtres.effacer">Effacer</button>
+    <button type="submit" class="voir" i18n="@@filtres.voir">Voir les annonces</button>
+  </div>
+</form>

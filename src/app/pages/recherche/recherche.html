@@ -1,0 +1,115 @@
+<h1 class="visuellement-cache">{{ titre() }}</h1>
+
+<div class="haut">
+  <div class="ligne-champ">
+    <a class="retour" routerLink="/" aria-label="Retour à l'accueil" i18n-aria-label="@@recherche.retour"><bn-icone nom="i-back" /></a>
+    <bn-champ-recherche compact [phrase]="recherche().q ?? ''" />
+  </div>
+
+  <div class="etiquettes">
+    @if (etiquettes().length > 0) {
+      <span class="compris" i18n="@@recherche.compris">Compris&nbsp;:</span>
+      <ul>
+        @for (e of etiquettes(); track e.cle + ':' + e.valeur) {
+          <li class="etiquette" [class.nc]="e.cle === 'nc'">
+            <button type="button" class="texte" (click)="ouvrirFiltres(sectionDe(e))">{{ e.texte }}</button>
+            <button type="button" class="retirer" [attr.aria-label]="libelleRetirer(e)" (click)="retirer(e)"><bn-icone nom="i-close" /></button>
+          </li>
+        }
+      </ul>
+    }
+    <button type="button" class="filtres" (click)="ouvrirFiltres(null)">
+      <bn-icone nom="i-sliders" /><span i18n="@@filtres.titre">Filtres</span>
+      @if (nombreFiltres() > 0) {
+        &ngsp;<span class="compte">{{ nombreFiltres() }}</span>
+      }
+    </button>
+    <button type="button" class="plus" (click)="ouvrirFiltres(null)" i18n="@@recherche.plusDeFiltres">Plus de filtres</button>
+  </div>
+</div>
+
+<div class="corps">
+  <section class="liste" [attr.aria-busy]="resultats.isLoading()">
+    <nav class="onglets" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
+      <a routerLink="/recherche" [queryParams]="lienOnglet('mois')" [attr.aria-current]="periode() === 'mois' ? 'page' : null"
+        ><span i18n="@@recherche.ongletMois">Au mois</span>
+        @if (nombreOnglet('mois'); as n) {
+          &ngsp;<span class="nombre-onglet">{{ n }}</span>
+        }
+      </a>
+      <a routerLink="/recherche" [queryParams]="lienOnglet('nuit')" [attr.aria-current]="periode() === 'nuit' ? 'page' : null"
+        ><span i18n="@@recherche.ongletNuit">À la nuit</span>
+        @if (nombreOnglet('nuit'); as n) {
+          &ngsp;<span class="nombre-onglet">{{ n }}</span>
+        }
+      </a>
+    </nav>
+
+    @if (raccourcis().length > 0) {
+      <div class="raccourcis">
+        <h2 i18n="@@recherche.choisirQuartier">Ou choisissez un quartier</h2>
+        <ul>
+          @for (q of raccourcis(); track q.slug) {
+            <li><button type="button" (click)="ajouterQuartier(q.slug)">{{ q.name }}</button></li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (page(); as p) {
+      @if (p.meta.total > 0) {
+        <p class="nombre" aria-live="polite" i18n="@@recherche.nombre"
+          >{p.meta.total, plural, =1 {1 annonce} other {{{ formater(p.meta.total) }} annonces, les plus récentes d'abord}}</p
+        >
+        <ul class="cartes">
+          @for (c of p.data; track c.reference; let i = $index) {
+            <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [prioritaire]="i < 2" [sizes]="tailles" /></li>
+          }
+        </ul>
+        <bn-pagination [page]="recherche().page" [derniere]="p.meta.last_page" />
+      } @else {
+        <div class="vide" aria-live="polite">
+          <p class="titre-vide" i18n="@@recherche.vide">Aucune annonce ne correspond pour l'instant.</p>
+          @if (sansFiltres().length > 0) {
+            <p i18n="@@recherche.essayez">Essayez sans l'un de vos filtres&nbsp;:</p>
+            <ul class="sans">
+              @for (s of sansFiltres(); track s.cle) {
+                <li>
+                  <button type="button" (click)="retirerFiltre(s.cle)" i18n="@@recherche.sans"
+                    >Sans «&nbsp;{{ s.textes }}&nbsp;»&nbsp;: {s.n, plural, =1 {1 annonce} other {{{ s.nombre }} annonces}}</button
+                  >
+                </li>
+              }
+            </ul>
+          }
+          @if (voisins(); as v) {
+            <h2 i18n="@@recherche.voisins">Dans les quartiers voisins&nbsp;: {{ v.noms }}</h2>
+            <ul class="cartes">
+              @for (c of v.cartes; track c.reference) {
+                <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [sizes]="tailles" /></li>
+              }
+            </ul>
+          } @else {
+            <a class="tout" routerLink="/recherche" [queryParams]="{ periode: periode() }" i18n="@@recherche.toutVoir">Voir toutes les annonces</a>
+          }
+        </div>
+      }
+    } @else if (enPanne()) {
+      <div class="panne">
+        <p i18n="@@recherche.erreur">Les annonces ne peuvent pas s'afficher pour l'instant. Vérifiez votre connexion, puis réessayez.</p>
+        <button type="button" (click)="resultats.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+      </div>
+    } @else {
+      <p class="etat" i18n="@@champ.enCours">Recherche…</p>
+    }
+  </section>
+
+  <!-- Tâche 10 : ici, la carte des quartiers. -->
+  <div class="carte"></div>
+</div>
+
+<bn-feuille [titre]="titreFiltres" (fermee)="feuilleOuverte.set(false)">
+  @if (feuilleOuverte()) {
+    <bn-panneau-filtres [filtres]="recherche().filtres" [section]="section()" (appliquer)="appliquer($event)" />
+  }
+</bn-feuille>
