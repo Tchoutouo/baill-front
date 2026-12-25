@@ -1,0 +1,183 @@
+/* Les pages de l'équipe : le style du site, sans maquette dédiée. Cartes blanches sur le fond, tableaux simples, boutons des maquettes. */
+:host {
+  display: block;
+}
+
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}
+h1 {
+  margin: 0 0 14px;
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+h2 {
+  margin: 0 0 10px;
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.carte {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-carte);
+  background: #fff;
+}
+.liste {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.meta {
+  margin: 2px 0 0;
+  color: var(--slate);
+  font-size: 13.5px;
+}
+.etat,
+.vide {
+  padding: 32px 16px;
+  color: var(--slate);
+  text-align: center;
+}
+.alerte {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 14px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--r-pilule);
+  background: var(--bg);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pill.on {
+  background: var(--green-soft);
+  color: var(--green-deep);
+}
+.pill.ko {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.pill.wait {
+  background: #fdf6dc;
+  color: #6b5300;
+}
+
+/* Le contenu d'une feuille (bn-feuille) : ses marges, comme dans « Mes annonces ». */
+.dans-feuille {
+  padding: 4px 20px 24px;
+}
+
+.boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pilule);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.bouton:hover {
+  border-color: var(--ink);
+}
+.bouton.principal {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+.bouton.principal:hover {
+  border-color: var(--green-deep);
+  background: var(--green-deep);
+}
+.bouton.danger {
+  border-color: var(--red-soft);
+  color: var(--red);
+}
+.bouton.danger.plein {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.bouton[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.bouton:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+/* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+textarea {
+  resize: vertical;
+}
+[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.erreur {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+}
+
+@media (min-width: 900px) {
+  .page {
+    padding: 28px 40px 56px;
+  }
+  h1 {
+    font-size: 30px;
+  }
+}

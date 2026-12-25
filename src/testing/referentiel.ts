@@ -15,6 +15,7 @@ export const EQUIPEMENTS: Equipement[] = [
 export function referentielFactice() {
   return {
     quartiers: signal(QUARTIERS),
+    quartier: (slug: string) => QUARTIERS.find((q) => q.slug === slug),
     nomQuartier: (slug: string) => QUARTIERS.find((q) => q.slug === slug)?.name ?? null,
     chargerEquipements: vi.fn(),
     equipements: signal(EQUIPEMENTS),

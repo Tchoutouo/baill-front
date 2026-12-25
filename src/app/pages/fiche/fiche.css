@@ -5,31 +5,6 @@
 .fiche {
   position: relative;
 }
-.ligne-type {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0;
-  color: var(--slate);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.publie {
-  font-weight: 400;
-}
-h1 {
-  margin: 4px 0 2px;
-  font-family: var(--f-display);
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.lieu {
-  margin: 0;
-  color: var(--slate);
-  font-size: 13.5px;
-}
 .action,
 .retour {
   display: grid;
@@ -44,63 +19,7 @@ h1 {
   color: var(--red);
 }
 
-.publieur {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13.5px;
-}
-.avatar {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-family: var(--f-display);
-  font-weight: 700;
-}
-.nom {
-  margin-right: 6px;
-}
-.who {
-  padding: 1px 7px;
-  border-radius: var(--r-pilule);
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-size: 11.5px;
-  font-weight: 700;
-}
-.who.agent {
-  background: #ecefec;
-  color: #4a5a50;
-}
-.depuis {
-  display: block;
-  color: var(--slate);
-  font-size: 12.5px;
-}
-
-.encadre {
-  border: 1px solid var(--line);
-  background: #fff;
-}
-.bascule {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-bottom: 12px;
-  padding: 4px;
-  border-radius: var(--r-pilule);
-  background: var(--bg);
-}
-.bascule button,
 .contacter,
-.lire,
 .signaler,
 .panne button {
   border: 0;
@@ -109,16 +28,6 @@ h1 {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-}
-.bascule button {
-  min-height: 36px;
-  border-radius: var(--r-pilule);
-  color: var(--slate);
-}
-.bascule [aria-pressed='true'] {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 2px 8px -4px rgba(20, 42, 30, 0.4);
 }
 .contacter {
   display: flex;
@@ -132,49 +41,6 @@ h1 {
   color: #fff;
 }
 
-.corps section {
-  margin-top: 18px;
-}
-.corps h2 {
-  margin: 0 0 8px;
-  font-family: var(--f-display);
-  font-size: 16px;
-}
-.equipements {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13.5px;
-}
-.equipements li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.equipements bn-icone {
-  flex: none;
-  color: var(--green-deep);
-  font-size: 18px;
-}
-.description {
-  margin: 0;
-  color: #2b3d32;
-  font-size: 14px;
-  line-height: 1.55;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.repliee {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
-  overflow: hidden;
-}
-.lire,
 .signaler {
   display: inline-flex;
   align-items: center;
@@ -183,18 +49,6 @@ h1 {
   padding: 6px 0;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.lire {
-  color: var(--green-deep);
-}
-bn-mini-carte {
-  display: block;
-  max-width: 420px;
-}
-.adresse {
-  margin: 8px 0 0;
-  color: var(--slate);
-  font-size: 13px;
 }
 .rappel {
   margin-top: 18px;
@@ -247,9 +101,6 @@ bn-mini-carte {
     flex-direction: column;
     padding-bottom: 8px;
   }
-  .photos {
-    order: -1;
-  }
   .retour,
   .actions {
     position: absolute;
@@ -283,22 +134,8 @@ bn-mini-carte {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .tete,
-  .corps {
-    padding: 0 16px;
-  }
-  .tete {
-    padding-top: 14px;
-  }
-  .publieur,
-  .encadre {
-    margin: 12px 16px 0;
-  }
-  .encadre {
-    padding: 12px 14px;
-    border-radius: 16px;
-  }
-  .encadre > .contacter {
+  /* Sous 900 px, « Contacter » est dans la barre du bas. */
+  .dans-encadre {
     display: none;
   }
   .similaires {
@@ -333,7 +170,7 @@ bn-mini-carte {
   }
 }
 
-/* Ordinateur : les photos en bande sous le titre, l'encadré du prix collé à droite. */
+/* Ordinateur : les photos en bande sous le titre, l'encadré du prix collé à droite. Le corps (bn-fiche-corps) place ses parties dans cette grille. */
 @media (min-width: 900px) {
   .fiche {
     display: grid;
@@ -361,24 +198,6 @@ bn-mini-carte {
     font-size: 14px;
     font-weight: 600;
   }
-  .photos {
-    grid-area: galerie;
-    margin-top: 16px;
-  }
-  .tete {
-    grid-area: tete;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    padding-top: 10px;
-  }
-  h1 {
-    font-size: 34px;
-  }
-  .lieu {
-    font-size: 15px;
-  }
   .actions {
     flex: none;
     display: flex;
@@ -395,46 +214,9 @@ bn-mini-carte {
     font-size: 14px;
     font-weight: 600;
   }
-  .publieur,
-  .encadre {
-    margin-top: 24px;
-  }
-  .publieur {
-    grid-area: publieur;
-    padding-bottom: 18px;
-    font-size: 15px;
-  }
-  .avatar {
-    width: 44px;
-    height: 44px;
-  }
-  .encadre {
-    grid-area: encadre;
-    position: sticky;
-    top: 24px;
-    padding: 20px;
-    border-radius: 20px;
-    box-shadow: var(--ombre);
-  }
-  .encadre > .contacter {
+  .dans-encadre {
     width: 100%;
     margin-top: 14px;
-  }
-  .corps {
-    grid-area: corps;
-  }
-  .corps section {
-    margin-top: 26px;
-  }
-  .corps h2 {
-    font-size: 19px;
-  }
-  .equipements {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    font-size: 14.5px;
-  }
-  .description {
-    font-size: 15px;
   }
   .similaires {
     grid-area: similaires;

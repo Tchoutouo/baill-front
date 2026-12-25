@@ -21,5 +21,12 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'publier', renderMode: RenderMode.Client },
   // Le lien de confirmation agit sur l'annonce : jamais pendant un rendu serveur, qu'un robot pourrait déclencher.
   { path: 'c/:token', renderMode: RenderMode.Client },
+  // L'espace équipe dépend du cookie de session, comme le compte.
+  { path: 'equipe', renderMode: RenderMode.Client },
+  { path: 'equipe/relecture', renderMode: RenderMode.Client },
+  { path: 'equipe/annonces/:ref', renderMode: RenderMode.Client },
+  { path: 'equipe/signalements', renderMode: RenderMode.Client },
+  { path: 'equipe/utilisateurs', renderMode: RenderMode.Client },
+  { path: 'equipe/membres', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];

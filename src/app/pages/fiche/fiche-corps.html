@@ -1,0 +1,114 @@
+@let f = fiche();
+<div class="photos">
+  <bn-galerie [photos]="photos()" [titre]="f.title" />
+</div>
+
+<header class="tete">
+  <div class="titres">
+    <p class="ligne-type">
+      <span class="type">{{ typeLogement() }}</span>
+      @if (publie(); as quand) {
+        &ngsp;<span class="publie">{{ quand }}</span>
+      }
+    </p>
+    @if (apercu()) {
+      <h2 class="titre">{{ f.title }}</h2>
+    } @else {
+      <h1 class="titre">{{ f.title }}</h1>
+    }
+    <p class="lieu">{{ lieu() }}</p>
+  </div>
+  <ng-content select="[actions]" />
+</header>
+
+@if (publieur(); as p) {
+  <div class="publieur">
+    <span class="avatar" aria-hidden="true">
+      @if (p.initiales) {
+        {{ p.initiales }}
+      } @else {
+        <bn-icone nom="i-user" />
+      }
+    </span>
+    <div>
+      @if (p.nom) {
+        <b class="nom">{{ p.nom }}</b>
+      }
+      @if (f.publisher === 'agent') {
+        <span class="who agent" i18n="@@carte.agent">Agent</span>
+      } @else {
+        <span class="who" i18n="@@carte.proprietaire">Propriétaire</span>
+      }
+      @if (p.depuis; as d) {
+        @if (d.n === 0) {
+          <small class="depuis" i18n="@@fiche.nouveau">Nouveau sur BailleurNet</small>
+        } @else if (d.unite === 'mois') {
+          <small class="depuis" i18n="@@fiche.depuisMois">{d.n, plural, =1 {Sur BailleurNet depuis 1 mois} other {Sur BailleurNet depuis {{ d.n }} mois}}</small>
+        } @else {
+          <small class="depuis" i18n="@@fiche.depuisAns">{d.n, plural, =1 {Sur BailleurNet depuis 1 an} other {Sur BailleurNet depuis {{ d.n }} ans}}</small>
+        }
+      }
+    </div>
+  </div>
+}
+
+<div class="encadre">
+  @if (deuxPrix()) {
+    <div class="bascule" role="group" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
+      <button type="button" [attr.aria-pressed]="periode() === 'mois'" (click)="periodeChoisie.emit('mois')" i18n="@@recherche.ongletMois">Au mois</button>
+      <button type="button" [attr.aria-pressed]="periode() === 'nuit'" (click)="periodeChoisie.emit('nuit')" i18n="@@recherche.ongletNuit">À la nuit</button>
+    </div>
+  }
+  <bn-vrai-prix [fiche]="f" [periode]="periode()" [dates]="dates()" (datesChangees)="datesChangees.emit($event)" />
+  <ng-content select="[apres-prix]" />
+</div>
+
+<div class="corps">
+  @if (f.equipments.length > 0) {
+    <section>
+      @if (apercu()) {
+        <h3 class="partie" i18n="@@fiche.equipements">Ce qu'il y a</h3>
+      } @else {
+        <h2 class="partie" i18n="@@fiche.equipements">Ce qu'il y a</h2>
+      }
+      <ul class="equipements">
+        @for (e of f.equipments; track e.code) {
+          <li><bn-icone [nom]="icone(e.code)" />{{ libelle(e) }}</li>
+        }
+      </ul>
+    </section>
+  }
+  <section>
+    @if (apercu()) {
+      <h3 class="partie" i18n="@@fiche.description">Description</h3>
+    } @else {
+      <h2 class="partie" i18n="@@fiche.description">Description</h2>
+    }
+    <p id="fiche-description" class="description" [class.repliee]="longue() && !deplie()">{{ f.description }}</p>
+    @if (longue()) {
+      <button type="button" class="lire" aria-controls="fiche-description" [attr.aria-expanded]="deplie()" (click)="deplie.set(!deplie())">
+        @if (deplie()) {
+          <span i18n="@@fiche.reduire">Réduire</span>
+        } @else {
+          <span i18n="@@fiche.lireSuite">Lire la suite</span>
+        }
+      </button>
+    }
+  </section>
+  <section>
+    @if (apercu()) {
+      <h3 class="partie" i18n="@@fiche.ou">Où</h3>
+    } @else {
+      <h2 class="partie" i18n="@@fiche.ou">Où</h2>
+    }
+    @if (f.quartier.map; as point) {
+      <bn-mini-carte [x]="point.x" [y]="point.y" [nom]="f.quartier.name" />
+    }
+    @if (f.publisher === 'agent') {
+      <p class="adresse" i18n="@@fiche.adresseAgent">L'adresse exacte vous est donnée par l'agent.</p>
+    } @else {
+      <p class="adresse" i18n="@@fiche.adresseProprietaire">L'adresse exacte vous est donnée par le propriétaire.</p>
+    }
+  </section>
+  <ng-content select="[fin]" />
+</div>

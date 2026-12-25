@@ -1,5 +1,5 @@
 import { FieldContext, FieldTree, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
-import { AnnonceBailleur, Carte, ChampsAnnonce, PhotoCarte, Publieur, TypeLogement } from '../api/modeles';
+import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche, PhotoCarte, Publieur, Quartier, TypeLogement } from '../api/modeles';
 import { calculerEntree } from './calcul';
 import { nomTypeMeuble } from './etiquettes';
 import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
@@ -328,6 +328,56 @@ export function titrePropose(type: TypeLogement | null, meuble: boolean | null, 
   }
   const nom = nomTypeMeuble(type, meuble === true);
   return $localize`:@@annonce.titrePropose:${nom}:type: à ${nomQuartier}:quartier:`;
+}
+
+/**
+ * La fiche telle que les visiteurs la verront une fois l'annonce acceptée : la version proposée, avec toutes ses photos
+ * (la première en couverture), et son bailleur comme « qui publie », formé comme le fait l'API (prénom, initiale du nom,
+ * date d'inscription). `quartier` porte la position à montrer ; inconnu, on garde son slug, sans carte.
+ */
+export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, equipements: Equipement[]): Fiche {
+  const nom = (a.owner.last_name ?? '').trim();
+  return {
+    reference: a.reference,
+    slug: a.slug,
+    title: a.title,
+    type: a.type,
+    furnished: a.furnished,
+    publisher: a.publisher,
+    quartier: { slug: quartier?.slug ?? a.quartier, name: quartier?.name ?? a.quartier, map: quartier?.map ?? null },
+    photo: a.photos[0] ?? null,
+    price_month: a.price_month,
+    entry_total: a.entry?.total ?? null,
+    commission: a.entry?.commission ?? null,
+    price_night: a.price_night,
+    price_week: a.price_week,
+    published_at: a.published_at,
+    confirmed_at: a.confirmed_at,
+    freshness_at: a.confirmed_at ?? a.published_at,
+    description: a.description,
+    landmark: a.landmark,
+    photos: a.photos,
+    // Dans l'ordre du référentiel, comme sur la fiche publique.
+    equipments: equipements.filter((e) => a.equipments.includes(e.code)),
+    entry: a.entry
+      ? {
+          advance_months: a.advance_months ?? 0,
+          advance: a.entry.advance,
+          deposit_months: a.deposit_months ?? 0,
+          deposit: a.entry.deposit,
+          commission: a.entry.commission,
+          total: a.entry.total,
+        }
+      : null,
+    stay_deposit: a.stay_deposit,
+    stay: null,
+    publisher_info: {
+      kind: a.publisher,
+      first_name: a.owner.first_name,
+      initial: nom === '' ? null : Array.from(nom)[0].toLocaleUpperCase('fr'),
+      member_since: a.owner.created_at,
+    },
+  };
 }
 
 /** L'annonce telle que les visiteurs la verront dans les résultats. */

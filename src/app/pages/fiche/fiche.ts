@@ -20,7 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { erreurDepuis, estIndisponible, estIntrouvable } from '../../api/erreurs';
-import { Fiche as DonneesFiche, Equipement, Periode, TypeLogement } from '../../api/modeles';
+import { Fiche as DonneesFiche, Periode } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
 import { FavorisService } from '../../commun/favoris.service';
 import { HorsLigneService } from '../../commun/hors-ligne.service';
@@ -28,22 +28,19 @@ import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SITE_URL } from '../../config';
 import { NUITS_MAX } from '../../regles/calcul';
-import { anciennete, ilYA, joursEntre } from '../../regles/dates';
-import { nomType, nomTypeMeuble } from '../../regles/etiquettes';
+import { joursEntre } from '../../regles/dates';
+import { nomType } from '../../regles/etiquettes';
 import { plusGrande } from '../../regles/images';
-import { estAnglais } from '../../regles/langue';
 import { prix } from '../../regles/prix';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Icone } from '../../ui/icone/icone';
-import { iconeEquipement } from '../../ui/icone/icones';
 import { PrixPipe } from '../../ui/prix.pipe';
 import { Rangee } from '../../ui/rangee/rangee';
-import { MiniCarte } from '../carte-quartiers/mini-carte';
 import { Contact, titreContact } from '../contact/contact';
 import { Introuvable } from '../introuvable/introuvable';
 import { Signalement } from '../signalement/signalement';
-import { Galerie } from './galerie';
-import { DatesSejour, VraiPrix } from './vrai-prix';
+import { FicheCorps, photosDeLaFiche } from './fiche-corps';
+import { DatesSejour } from './vrai-prix';
 
 /** Les références déjà vues pendant la session : une vue n'est comptée qu'une fois. */
 const CLE_VUES = 'bn.vues';
@@ -68,7 +65,7 @@ function datesValides(arrivee: string | undefined, depart: string | undefined): 
  */
 @Component({
   selector: 'bn-fiche',
-  imports: [Galerie, VraiPrix, MiniCarte, Rangee, Introuvable, Icone, PrixPipe, Feuille, Contact, Signalement],
+  imports: [FicheCorps, Rangee, Introuvable, Icone, PrixPipe, Feuille, Contact, Signalement],
   templateUrl: './fiche.html',
   styleUrl: './fiche.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,36 +142,10 @@ export class Fiche {
   });
   protected readonly cartesSimilaires = computed(() => (this.similaires.hasValue() ? this.similaires.value() : []));
 
-  /** Toutes les photos ; à défaut, la couverture. */
-  protected readonly photos = computed(() => {
+  /** Pour l'image de partage : la première photo, ou la couverture. */
+  private readonly photos = computed(() => {
     const f = this.fiche();
-    if (!f) {
-      return [];
-    }
-    return f.photos.length > 0 ? f.photos : f.photo ? [f.photo] : [];
-  });
-  protected readonly typeLogement = computed(() => {
-    const f = this.fiche();
-    return f ? nomTypeMeuble(f.type, f.furnished) : '';
-  });
-  protected readonly publie = computed(() => {
-    const quand = this.fiche()?.published_at;
-    return quand ? $localize`:@@fiche.publie:Publié ${ilYA(quand, new Date(), this.locale)}:quand:` : null;
-  });
-  protected readonly lieu = computed(() => {
-    const f = this.fiche();
-    return f ? (f.landmark ? `${f.quartier.name}, ${f.landmark}` : f.quartier.name) : '';
-  });
-  protected readonly publieur = computed(() => {
-    const p = this.fiche()?.publisher_info;
-    if (!p) {
-      return null;
-    }
-    return {
-      nom: p.first_name ? (p.initial ? `${p.first_name} ${p.initial}.` : p.first_name) : null,
-      initiales: p.first_name ? `${p.first_name.charAt(0)}${p.initial?.charAt(0) ?? ''}`.toLocaleUpperCase(this.locale) : null,
-      depuis: p.member_since ? anciennete(p.member_since, new Date()) : null,
-    };
+    return f ? photosDeLaFiche(f) : [];
   });
   protected readonly favori = computed(() => {
     const f = this.fiche();
@@ -188,10 +159,6 @@ export class Fiche {
     const f = this.fiche();
     return f ? titreContact(f) : '';
   });
-
-  /** Au-delà de 300 caractères, la description est repliée à 6 lignes ; dépliée, elle le reste jusqu'à l'annonce suivante. */
-  protected readonly longue = computed(() => (this.fiche()?.description.length ?? 0) > 300);
-  protected readonly deplie = linkedSignal({ source: () => this.fiche()?.reference, computation: () => false });
 
   /** « Retour » sans page précédente dans le site : les résultats du quartier et de la période. */
   private readonly arbreRetour = computed(() => {
@@ -262,14 +229,6 @@ export class Fiche {
 
   protected choisirPeriode(p: Periode): void {
     this.periodeChoisie.set(p);
-  }
-
-  protected icone(code: string): string {
-    return iconeEquipement(code);
-  }
-
-  protected libelle(e: Equipement): string {
-    return estAnglais(this.locale) ? e.label_en : e.label_fr;
   }
 
   /** La page précédente du site si elle existe (ses filtres et son défilement reviennent), sinon les résultats. */

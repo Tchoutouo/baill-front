@@ -1,0 +1,130 @@
+.retour {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 4px;
+  color: var(--green-deep);
+  font-size: 14px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.tete-equipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+.tete-equipe h1 {
+  margin: 0;
+}
+.bailleur {
+  margin: 0;
+  color: var(--slate);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.bailleur a {
+  color: var(--green-deep);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 20px;
+}
+
+.modifications,
+.apercu {
+  margin-bottom: 20px;
+}
+.defile {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+thead th {
+  color: var(--slate);
+  font-size: 12.5px;
+}
+tbody th {
+  white-space: nowrap;
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+td {
+  min-width: 150px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+td.propose {
+  background: var(--green-soft);
+}
+
+/* L'aperçu reprend la mise en page de la fiche publique : bn-fiche-corps y place ses parties. */
+.fiche-apercu {
+  overflow: hidden;
+  padding-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-carte);
+  background: #fff;
+}
+@media (max-width: 899.98px) {
+  .fiche-apercu {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@media (min-width: 900px) {
+  .fiche-apercu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas:
+      'tete tete'
+      'galerie galerie'
+      'publieur encadre'
+      'corps encadre';
+    align-items: start;
+    column-gap: 32px;
+    padding: 6px 24px 28px;
+  }
+}
+
+.historique ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.historique li {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.motif {
+  color: var(--slate);
+}
+.texte {
+  display: block;
+  color: var(--slate);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.aide {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+}

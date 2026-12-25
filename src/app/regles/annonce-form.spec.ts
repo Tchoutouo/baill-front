@@ -2,12 +2,15 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FieldTree, form } from '@angular/forms/signals';
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { AnnonceBailleur } from '../api/modeles';
+import { annonceEquipe } from '../../testing/equipe';
+import { EQUIPEMENTS } from '../../testing/referentiel';
+import { AnnonceBailleur, Quartier } from '../api/modeles';
 import {
   carteApercu,
   champsDepuisModele,
   champsModifies,
   etapeDe,
+  ficheApercu,
   MODELE_VIDE,
   ModeleAnnonce,
   modeleDepuisAnnonce,
@@ -278,6 +281,26 @@ describe('annonce-form', () => {
     expect(champsModifies(avant, avant, ['t1', 't2'], ['t2', 't1'])).toEqual({ photos: ['t2', 't1'] });
     expect(champsModifies(avant, avant, ['t1', 't2'], ['t1', 't2', 't3'])).toEqual({ photos: ['t1', 't2', 't3'] });
     expect(champsModifies(avant, avant, ['t1', 't2'], ['t1', 't2'])).toEqual({});
+  });
+
+  it("aperçu de la fiche pour l'équipe", () => {
+    const a = annonceEquipe({ equipments: ['forage', 'inconnu'] });
+    const melen: Quartier = { slug: 'melen', name: 'Melen', map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
+    const f = ficheApercu(a, melen, EQUIPEMENTS);
+    expect(f.publisher_info).toEqual({ kind: 'proprietaire', first_name: 'Brice', initial: 'T', member_since: '2026-03-10T09:00:00+01:00' });
+    expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', map: { x: 40, y: 52 } });
+    // Toutes les photos de la version proposée ; la première est la couverture.
+    expect(f.photos).toEqual(a.photos);
+    expect(f.photo).toEqual(a.photos[0]);
+    expect(f.equipments).toEqual([{ code: 'forage', label_fr: 'Forage', label_en: 'Borehole' }]);
+    expect(f.entry).toEqual({ advance_months: 2, advance: 50000, deposit_months: 1, deposit: 25000, commission: null, total: 75000 });
+    expect(f).toMatchObject({ reference: 'BN-4821', title: 'Chambre moderne', price_month: 25000, entry_total: 75000, commission: null, landmark: 'Derrière la pharmacie' });
+
+    // Sans quartier connu ni nom de famille : le slug, pas de carte, pas d'initiale.
+    const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, []);
+    expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', map: null });
+    expect(g.publisher_info.initial).toBeNull();
+    expect(g.photo).toBeNull();
   });
 
   it('passer de les deux au mois vide les champs de la nuit', () => {

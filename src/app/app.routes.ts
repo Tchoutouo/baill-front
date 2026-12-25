@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { connecteGuard } from './commun/gardes';
+import { connecteGuard, equipeGuard } from './commun/gardes';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./pages/accueil/accueil').then((m) => m.Accueil) },
@@ -27,5 +27,7 @@ export const routes: Routes = [
   { path: 'publier', loadComponent: () => import('./pages/publier/publier').then((m) => m.Publier) },
   // Le lien du SMS de confirmation : le jeton suffit, sans compte.
   { path: 'c/:token', loadComponent: () => import('./pages/confirmation/confirmation').then((m) => m.Confirmation) },
+  // Admins et super admins ; « Équipe » (membres) pour le super admin seulement.
+  { path: 'equipe', canActivate: [equipeGuard], loadChildren: () => import('./pages/equipe/equipe.routes').then((m) => m.routes) },
   { path: '**', loadComponent: () => import('./pages/introuvable/introuvable').then((m) => m.Introuvable) },
 ];

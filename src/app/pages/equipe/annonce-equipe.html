@@ -1,0 +1,175 @@
+@if (annonce.hasValue()) {
+  @let a = annonce.value();
+  <section class="page">
+    <a class="retour" routerLink="/equipe/relecture" i18n="@@equipe.retourRelecture">Retour à la relecture</a>
+
+    <header class="tete-equipe">
+      <h1>{{ titrePage() }}</h1>
+      @if (etat(); as e) {
+        <span class="pill {{ e.teinte }}">{{ e.nom }}</span>
+      }
+    </header>
+
+    @if (bailleur(); as b) {
+      <p class="bailleur">
+        @if (b.inscrit) {
+          <span i18n="@@equipe.annonce.bailleur">Bailleur&nbsp;: {{ b.nom }}, {{ b.numero }}, inscrit le {{ b.inscrit }}</span>
+        } @else {
+          <span i18n="@@equipe.annonce.bailleurSansDate">Bailleur&nbsp;: {{ b.nom }}, {{ b.numero }}</span>
+        }
+        @if (b.bloque) {
+          &ngsp;<span class="pill ko" i18n="@@equipe.compteBloque">Compte bloqué</span>
+        }
+        @if (a.open_reports > 0) {
+          &ngsp;<a routerLink="/equipe/signalements" i18n="@@equipe.annonce.signalements"
+            >{a.open_reports, plural, =1 {1 signalement ouvert} other {{{ a.open_reports }} signalements ouverts}}</a
+          >
+        }
+      </p>
+    }
+
+    @if (actions().length > 0) {
+      <div class="decisions">
+        @for (action of actions(); track action) {
+          @switch (action) {
+            @case ('accepter') {
+              <button type="button" class="bouton principal" [disabled]="enCours()" (click)="accepter()" i18n="@@equipe.accepter">Accepter</button>
+            }
+            @case ('refuser') {
+              <button type="button" class="bouton danger" [disabled]="enCours()" (click)="ouvrirRefus()" i18n="@@equipe.refuser">Refuser</button>
+            }
+            @case ('masquer') {
+              <button type="button" class="bouton" [disabled]="enCours()" (click)="ouvrirNote('masquer')" i18n="@@equipe.masquer">Masquer</button>
+            }
+            @case ('remettre') {
+              <button type="button" class="bouton" [disabled]="enCours()" (click)="ouvrirNote('remettre')" i18n="@@equipe.remettre">Remettre en ligne</button>
+            }
+            @case ('retirer') {
+              <button type="button" class="bouton danger" [disabled]="enCours()" (click)="ouvrirNote('retirer')" i18n="@@equipe.retirer">Retirer</button>
+            }
+          }
+        }
+      </div>
+    }
+
+    @if (a.pending) {
+      <section class="modifications carte">
+        <h2 i18n="@@equipe.modificationsProposees">Modifications proposées</h2>
+        <div class="defile">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@equipe.champ">Champ</th>
+                <th scope="col" i18n="@@mesAnnonces.enLigne">En ligne</th>
+                <th scope="col" i18n="@@equipe.propose">Proposé</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of modifications(); track m.champ) {
+                <tr>
+                  <th scope="row">{{ m.libelle }}</th>
+                  <td>{{ m.enLigne }}</td>
+                  <td class="propose">{{ m.propose }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @if (apercu(); as f) {
+      <section class="apercu">
+        <h2 i18n="@@equipe.apercu">La fiche telle que les visiteurs la verront</h2>
+        <div class="fiche-apercu">
+          <bn-fiche-corps
+            [fiche]="f"
+            [periode]="periode()"
+            [dates]="dates()"
+            [apercu]="true"
+            (periodeChoisie)="choisirPeriode($event)"
+            (datesChangees)="dates.set($event)"
+          />
+        </div>
+      </section>
+    }
+
+    @if (historique().length > 0) {
+      <section class="historique carte">
+        <h2 i18n="@@equipe.historique">Historique</h2>
+        <ol>
+          @for (h of historique(); track $index) {
+            <li>
+              @if (h.qui) {
+                <span i18n="@@equipe.historique.par">{{ h.decision }} par {{ h.qui }} le {{ h.date }}</span>
+              } @else {
+                <span i18n="@@equipe.historique.systeme">{{ h.decision }} par le bailleur ou le système le {{ h.date }}</span>
+              }
+              @if (h.motif) {
+                &ngsp;<span class="motif">{{ h.motif }}</span>
+              }
+              @if (h.texte) {
+                &ngsp;<q class="texte">{{ h.texte }}</q>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    }
+  </section>
+} @else if (introuvable()) {
+  <bn-introuvable />
+} @else if (annonce.status() === 'error') {
+  <section class="page">
+    <div class="alerte" role="alert">
+      <p i18n="@@equipe.annonce.erreur">L'annonce n'a pas pu se charger. Vérifiez votre connexion, puis réessayez.</p>
+      <button type="button" class="bouton" (click)="annonce.reload()" i18n="@@recherche.reessayer">Réessayer</button>
+    </div>
+  </section>
+} @else {
+  <p class="etat" aria-live="polite" i18n="@@equipe.chargement">Chargement…</p>
+}
+
+<bn-feuille #feuille [titre]="titreFeuille()" (fermee)="feuilleFermee()">
+  @if (action() === 'refuser') {
+    <form class="dans-feuille" novalidate (submit)="refuser($event)">
+      <label for="refus-motif" i18n="@@equipe.motif">Motif</label>
+      <select
+        id="refus-motif"
+        [value]="motif()"
+        [attr.aria-invalid]="erreurMotif() ? true : null"
+        [attr.aria-describedby]="erreurMotif() ? 'refus-motif-erreur' : null"
+        (change)="choisirMotif($event)"
+      >
+        <option value="" i18n="@@equipe.choisirMotif">Choisir un motif</option>
+        @for (m of motifs(); track m.code) {
+          <option [value]="m.code">{{ libelleMotif(m) }}</option>
+        }
+      </select>
+      @if (erreurMotif(); as erreur) {
+        <p class="erreur" id="refus-motif-erreur">{{ erreur }}</p>
+      }
+      <label for="refus-message" i18n="@@equipe.messageBailleur">Message au bailleur</label>
+      <textarea
+        id="refus-message"
+        rows="4"
+        maxlength="300"
+        [value]="message()"
+        [attr.aria-invalid]="erreurMessage() ? true : null"
+        [attr.aria-describedby]="erreurMessage() ? 'refus-message-erreur' : 'refus-message-aide'"
+        (input)="saisirMessage($event)"
+      ></textarea>
+      @if (erreurMessage(); as erreur) {
+        <p class="erreur" id="refus-message-erreur">{{ erreur }}</p>
+      } @else {
+        <p class="aide" id="refus-message-aide" i18n="@@equipe.messageAide">Envoyé au bailleur par SMS, 300 caractères au plus.</p>
+      }
+      <div class="boutons">
+        <button type="submit" class="bouton danger plein" [disabled]="enCours()" i18n="@@equipe.refuserAnnonce">Refuser l'annonce</button>
+        <button type="button" class="bouton" (click)="fermerFeuille()" i18n="@@equipe.annuler">Annuler</button>
+      </div>
+    </form>
+  } @else if (action()) {
+    <bn-note-equipe [bouton]="boutonNote()" [danger]="action() !== 'remettre'" [enCours]="enCours()" (valider)="noter($event)" (annuler)="fermerFeuille()" />
+  }
+</bn-feuille>
