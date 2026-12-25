@@ -1,0 +1,226 @@
+:host {
+  display: block;
+}
+.titre {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.consigne {
+  margin: 6px 0 16px;
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.masque {
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.champ {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+form > .champ:first-child {
+  margin-top: 0;
+}
+/* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
+.telephone,
+.texte {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.telephone {
+  display: flex;
+  overflow: hidden;
+}
+.telephone:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(23, 114, 69, 0.15);
+}
+.prefixe {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  font-weight: 700;
+}
+.telephone input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.texte {
+  display: block;
+  padding: 11px 12px;
+}
+.telephone.invalide,
+.texte[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.aide {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+}
+.erreur {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Un seul champ, posé sur six cases qui montrent les chiffres. */
+.code {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+.code span {
+  display: grid;
+  place-items: center;
+  height: 50px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  font-family: var(--f-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+.code:focus-within span {
+  border-color: #b5c4ba;
+}
+.code:focus-within span.cur {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(23, 114, 69, 0.15);
+}
+.code:focus-within span.cur::after {
+  content: '';
+  width: 2px;
+  height: 24px;
+  background: var(--green);
+  animation: clignote 1s steps(1) infinite;
+}
+.code.refuse span {
+  border-color: var(--red);
+}
+@keyframes clignote {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code:focus-within span.cur::after {
+    animation: none;
+  }
+}
+.saisie-code {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  outline: none;
+}
+.saisie-code::selection {
+  background: transparent;
+}
+/* Le code rempli par le téléphone ne doit pas colorer les cases. */
+.saisie-code:-webkit-autofill {
+  transition: background-color 0s 600000s;
+}
+
+.renvoi {
+  margin-top: 14px;
+  color: var(--slate);
+  font-size: 13px;
+  text-align: center;
+}
+.renvoi p {
+  margin: 0;
+  padding: 12px 0;
+}
+.lien {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--green-deep);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.changer {
+  display: block;
+  margin: 2px auto 0;
+  font-size: 14px;
+}
+.principal,
+.secondaire {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.principal {
+  border: 0;
+  background: var(--green);
+  color: #fff;
+}
+.secondaire {
+  margin-top: 10px;
+  border: 1.5px solid var(--green-deep);
+  background: #fff;
+  color: var(--green-deep);
+}
+[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.alerte {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.alerte p {
+  margin: 0;
+}
+.alerte a {
+  color: inherit;
+  text-decoration: underline;
+}

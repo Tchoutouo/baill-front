@@ -1,0 +1,81 @@
+@if (session.utilisateur(); as u) {
+  <section class="compte">
+    <h1>
+      @if (u.first_name) {
+        <ng-container i18n="@@compte.bonjour">Bonjour {{ u.first_name }}</ng-container>
+      } @else {
+        <ng-container i18n="@@compte.titre">Mon compte</ng-container>
+      }
+    </h1>
+    <p class="numero" i18n="@@compte.numero">Numéro&nbsp;: {{ lisible(u.phone) }}</p>
+
+    <ul class="raccourcis">
+      <li>
+        <a routerLink="/compte/annonces"><bn-icone nom="i-list" /><span i18n="@@compte.annonces">Mes annonces</span></a>
+      </li>
+      <li>
+        <a routerLink="/publier"><bn-icone nom="i-plus" /><span i18n="@@entete.publier">Publier une annonce</span></a>
+      </li>
+      @if (session.estEquipe()) {
+        <li>
+          <a routerLink="/equipe"><bn-icone nom="i-shield" /><span i18n="@@compte.equipe">Espace équipe</span></a>
+        </li>
+      }
+    </ul>
+
+    <form class="profil" novalidate aria-labelledby="compte-profil" (submit)="enregistrer($event)">
+      <h2 id="compte-profil" i18n="@@compte.profil">Mon profil</h2>
+
+      <label for="compte-prenom" i18n="@@profil.prenom">Prénom</label>
+      <input
+        id="compte-prenom"
+        type="text"
+        autocomplete="given-name"
+        [formField]="f.first_name"
+        [attr.aria-invalid]="message(f.first_name) ? true : null"
+        [attr.aria-describedby]="message(f.first_name) ? 'compte-erreur-prenom' : null"
+      />
+      @if (message(f.first_name); as m) {
+        <p class="erreur" id="compte-erreur-prenom">{{ m }}</p>
+      }
+
+      <label for="compte-nom" i18n="@@profil.nom">Nom</label>
+      <input
+        id="compte-nom"
+        type="text"
+        autocomplete="family-name"
+        [formField]="f.last_name"
+        [attr.aria-invalid]="message(f.last_name) ? true : null"
+        [attr.aria-describedby]="message(f.last_name) ? 'compte-erreur-nom' : null"
+      />
+      @if (message(f.last_name); as m) {
+        <p class="erreur" id="compte-erreur-nom">{{ m }}</p>
+      }
+
+      <label for="compte-courriel" i18n="@@compte.courriel">Courriel (facultatif)</label>
+      <input
+        id="compte-courriel"
+        type="email"
+        autocomplete="email"
+        [formField]="f.email"
+        [attr.aria-invalid]="message(f.email) ? true : null"
+        [attr.aria-describedby]="message(f.email) ? 'compte-erreur-courriel' : null"
+      />
+      @if (message(f.email); as m) {
+        <p class="erreur" id="compte-erreur-courriel">{{ m }}</p>
+      }
+
+      <fieldset>
+        <legend i18n="@@compte.langue">Langue des SMS</legend>
+        <div class="langues">
+          <label class="puce"><input type="radio" value="fr" [formField]="f.locale" /><span lang="fr">Français</span></label>
+          <label class="puce"><input type="radio" value="en" [formField]="f.locale" /><span lang="en">English</span></label>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="principal" [attr.aria-disabled]="f().submitting()" i18n="@@compte.enregistrer">Enregistrer</button>
+    </form>
+
+    <button type="button" class="deconnexion" (click)="deconnecter()" i18n="@@compte.deconnecter">Se déconnecter</button>
+  </section>
+}

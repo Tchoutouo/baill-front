@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { connecteGuard } from './commun/gardes';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./pages/accueil/accueil').then((m) => m.Accueil) },
@@ -10,5 +11,7 @@ export const routes: Routes = [
   { path: 'comment-ca-marche', loadComponent: () => import('./pages/simples/comment-ca-marche').then((m) => m.CommentCaMarche) },
   { path: 'conditions', loadComponent: () => import('./pages/simples/conditions').then((m) => m.Conditions) },
   { path: 'confidentialite', loadComponent: () => import('./pages/simples/confidentialite').then((m) => m.Confidentialite) },
+  { path: 'connexion', loadComponent: () => import('./pages/connexion/connexion').then((m) => m.Connexion) },
+  { path: 'compte', canActivate: [connecteGuard], loadComponent: () => import('./pages/compte/compte').then((m) => m.Compte) },
   { path: '**', loadComponent: () => import('./pages/introuvable/introuvable').then((m) => m.Introuvable) },
 ];

@@ -12,5 +12,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'comment-ca-marche', renderMode: RenderMode.Server },
   { path: 'conditions', renderMode: RenderMode.Server },
   { path: 'confidentialite', renderMode: RenderMode.Server },
+  // Connexion et compte dépendent du cookie de session, que seul le navigateur envoie à l'API.
+  { path: 'connexion', renderMode: RenderMode.Client },
+  { path: 'compte', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];

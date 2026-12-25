@@ -1,0 +1,161 @@
+:host {
+  display: block;
+  padding: 24px 16px 40px;
+}
+.compte {
+  max-width: 560px;
+  margin: 0 auto;
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.numero {
+  margin: 6px 0 18px;
+  color: var(--slate);
+  font-size: 14.5px;
+}
+.raccourcis {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.raccourcis a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.raccourcis a:hover {
+  border-color: var(--green);
+}
+.raccourcis bn-icone {
+  width: 20px;
+  height: 20px;
+  color: var(--green);
+}
+.profil {
+  padding: 18px 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+}
+h2 {
+  margin: 0 0 4px;
+  font-family: var(--f-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+label:not(.puce),
+legend {
+  display: block;
+  margin: 14px 0 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+/* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
+input:not([type='radio']) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.erreur {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.langues {
+  display: flex;
+  gap: 8px;
+}
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pilule);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.puce:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-deep);
+}
+.puce input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.principal {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.principal[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.deconnexion {
+  display: block;
+  min-height: 44px;
+  margin: 22px auto 0;
+  padding: 0 18px;
+  border: 1.5px solid var(--red);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--red);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (min-width: 900px) {
+  :host {
+    padding: 48px 40px 72px;
+  }
+  .profil {
+    padding: 24px 28px 28px;
+  }
+}

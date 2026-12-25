@@ -1,12 +1,14 @@
-import { Component, LOCALE_ID } from '@angular/core';
+import { Component, LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { User } from '../../api/modeles';
+import { SessionService } from '../../commun/session.service';
 import { EnTete } from './en-tete';
 
 @Component({ template: '' })
 class Vide {}
 
-async function surLaPage(url: string, locale = 'fr'): Promise<HTMLElement> {
+async function surLaPage(url: string, locale = 'fr', utilisateur: User | null = null): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -15,6 +17,7 @@ async function surLaPage(url: string, locale = 'fr'): Promise<HTMLElement> {
         { path: 'recherche', component: Vide },
       ]),
       { provide: LOCALE_ID, useValue: locale },
+      { provide: SessionService, useValue: { utilisateur: signal(utilisateur) } },
     ],
   });
   const fixture = TestBed.createComponent(EnTete);
@@ -46,5 +49,26 @@ describe('EnTete', () => {
   it("vers le français depuis l'anglais, sur la même page", async () => {
     const element = await surLaPage('/recherche?periode=nuit', 'en');
     expect(href(element, 'FR')).toBe('/recherche?periode=nuit');
+  });
+
+  it('le prénom quand on est connecté', async () => {
+    const brice: User = {
+      id: 7,
+      phone: '+237699123456',
+      first_name: 'Brice',
+      last_name: 'Talla',
+      email: null,
+      role: 'annonceur',
+      locale: 'fr',
+      created_at: null,
+    };
+    let element = await surLaPage('/', 'fr', brice);
+    expect(href(element, 'Brice')).toBe('/compte');
+    expect(element.querySelector('a[href="/compte"] bn-icone')?.getAttribute('nom')).toBe('i-user');
+    expect(href(element, 'Se connecter')).toBeUndefined();
+
+    TestBed.resetTestingModule();
+    element = await surLaPage('/', 'fr', { ...brice, first_name: null });
+    expect(href(element, 'Mon compte')).toBe('/compte');
   });
 });

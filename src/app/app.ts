@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SessionService } from './commun/session.service';
 import { BarreMobile } from './ui/barre-mobile/barre-mobile';
 import { EnTete } from './ui/en-tete/en-tete';
 import { HorsLigne } from './ui/hors-ligne/hors-ligne';
@@ -16,6 +17,12 @@ import { Sprite } from './ui/sprite/sprite';
 })
 export class App {
   private readonly contenu = viewChild.required<ElementRef<HTMLElement>>('contenu');
+
+  constructor() {
+    // Après le premier affichage : la page s'affiche sans attendre l'API, puis l'en-tête montre qui est connecté.
+    const session = inject(SessionService);
+    afterNextRender(() => void session.verifierSession());
+  }
 
   /** Avec <base href>, « #contenu » mènerait à l'accueil : le lien donne le focus lui-même. */
   protected allerAuContenu(evenement: Event): void {

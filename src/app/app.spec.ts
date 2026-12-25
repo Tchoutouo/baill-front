@@ -3,13 +3,18 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ReferentielService } from './api/referentiel.service';
 import { App } from './app';
+import { SessionService } from './commun/session.service';
+
+let verifierSession: ReturnType<typeof vi.fn<() => Promise<null>>>;
 
 async function monter(): Promise<HTMLElement> {
+  verifierSession = vi.fn(async () => null);
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: LOCALE_ID, useValue: 'fr' },
       { provide: ReferentielService, useValue: { quartiersCarte: signal([]) } },
+      { provide: SessionService, useValue: { verifierSession, utilisateur: signal(null) } },
     ],
   });
   const fixture = TestBed.createComponent(App);
@@ -37,5 +42,10 @@ describe('App', () => {
 
     expect(clic.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(element.querySelector('main#contenu'));
+  });
+
+  it('vérifie la session une fois, après le premier rendu', async () => {
+    await monter();
+    expect(verifierSession).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
+import { SessionService } from '../../commun/session.service';
 import { urlCourante } from '../../commun/url-courante';
 import { estAnglais, urlAutreLangue } from '../../regles/langue';
 import { Icone } from '../icone/icone';
@@ -27,7 +28,18 @@ const ONGLET: IsActiveMatchOptions = { paths: 'exact', queryParams: 'subset', fr
       </div>
       <div class="droite">
         <a class="publier" routerLink="/publier" i18n="@@entete.publier">Publier une annonce</a>
-        <a routerLink="/connexion" i18n="@@entete.connexion">Se connecter</a>
+        @if (utilisateur(); as u) {
+          <a class="moi" routerLink="/compte">
+            <bn-icone nom="i-user" />
+            @if (u.first_name) {
+              {{ u.first_name }}
+            } @else {
+              <span i18n="@@compte.titre">Mon compte</span>
+            }
+          </a>
+        } @else {
+          <a routerLink="/connexion" i18n="@@entete.connexion">Se connecter</a>
+        }
         <a class="langue" [href]="lienLangue()" [attr.lang]="langue.code" [attr.hreflang]="langue.code"
           [attr.aria-label]="langue.sigle + ', ' + langue.nom">{{ langue.sigle }}</a>
       </div>
@@ -84,6 +96,15 @@ const ONGLET: IsActiveMatchOptions = { paths: 'exact', queryParams: 'subset', fr
     .langue {
       color: var(--slate);
     }
+    .moi {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .moi bn-icone {
+      width: 18px;
+      height: 18px;
+    }
     .droite a:not(.publier):hover {
       color: var(--green);
     }
@@ -97,6 +118,9 @@ const ONGLET: IsActiveMatchOptions = { paths: 'exact', queryParams: 'subset', fr
 export class EnTete {
   private readonly locale = inject(LOCALE_ID);
   private readonly url = urlCourante();
+
+  /** Connecté : le prénom remplace « Se connecter » et mène au compte. */
+  protected readonly utilisateur = inject(SessionService).utilisateur;
 
   protected readonly onglet = ONGLET;
   protected readonly langue = estAnglais(this.locale)
