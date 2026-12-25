@@ -46,6 +46,10 @@ describe('BarreMobile', () => {
     expect((await surLaPage('/annonce/BN-2317/studio')).classList.contains('cachee')).toBe(true);
   });
 
+  it('se cache pendant la publication, où la page a sa propre barre', async () => {
+    expect((await surLaPage('/publier')).classList.contains('cachee')).toBe(true);
+  });
+
   it('reste visible hors des fiches', async () => {
     expect((await surLaPage('/recherche')).classList.contains('cachee')).toBe(false);
   });

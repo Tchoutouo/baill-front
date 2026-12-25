@@ -41,7 +41,7 @@ describe('CodeSms', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  async function creer(options: { aide?: string; telephone?: string | null; locale?: string } = {}): Promise<void> {
+  async function creer(options: { aide?: string; telephone?: string | null; locale?: string; titreVerification?: boolean } = {}): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthApi, useValue: { demanderCode, verifier } },
@@ -53,6 +53,9 @@ describe('CodeSms', () => {
     fixture = TestBed.createComponent(CodeSms);
     if (options.telephone !== undefined) {
       fixture.componentRef.setInput('telephone', options.telephone);
+    }
+    if (options.titreVerification !== undefined) {
+      fixture.componentRef.setInput('titreVerification', options.titreVerification);
     }
     emis = [];
     sessionsAvant = [];
@@ -150,6 +153,13 @@ describe('CodeSms', () => {
     await cliquer('Recevoir le code');
     expect(demanderCode).toHaveBeenCalledTimes(1);
     expect(bouton('Recevoir le code')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('dans une feuille qui porte déjà « Vérifiez votre numéro » : pas de second titre', async () => {
+    await creer({ titreVerification: false });
+    await auCode();
+    expect(el.querySelector('h2')).toBeNull();
+    expect(texte('.consigne')).toContain('Entrez le code reçu par SMS au');
   });
 
   it('pré-rempli avec le numéro donné', async () => {

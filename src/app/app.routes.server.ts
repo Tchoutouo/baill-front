@@ -15,5 +15,7 @@ export const serverRoutes: ServerRoute[] = [
   // Connexion et compte dépendent du cookie de session, que seul le navigateur envoie à l'API.
   { path: 'connexion', renderMode: RenderMode.Client },
   { path: 'compte', renderMode: RenderMode.Client },
+  // Le brouillon est sur le téléphone : le serveur n'a rien à rendre.
+  { path: 'publier', renderMode: RenderMode.Client },
   { path: '**', renderMode: RenderMode.Server },
 ];

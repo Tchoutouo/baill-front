@@ -1,0 +1,182 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FieldTree, form } from '@angular/forms/signals';
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { carteApercu, champsDepuisModele, etapeDe, MODELE_VIDE, ModeleAnnonce, schemaAnnonce, titrePropose } from './annonce-form';
+
+/** Un studio meublé loué à la nuit, avec des champs du mois restés d'un premier choix. */
+const nuit: ModeleAnnonce = {
+  ...MODELE_VIDE,
+  publisher: 'proprietaire',
+  furnished: true,
+  location: 'nuit',
+  type: 'studio',
+  quartier: 'bastos',
+  landmark: '  ',
+  price_month: 60000,
+  advance_months: 2,
+  deposit_months: 1,
+  agent_commission: 10000,
+  price_night: 15000,
+  price_week: 90000,
+  stay_deposit: 20000,
+  equipments: ['wifi'],
+  title: '  Studio meublé à Bastos ',
+  description: 'Un studio clair et calme, près du marché.',
+  whatsapp_phone: '6 99 12 34 56',
+  call_phone: '',
+  consent: true,
+};
+
+const propre = (s: string | undefined) => s?.replace(/\s+/g, ' ') ?? null;
+
+function formulaire(changements: Partial<ModeleAnnonce>) {
+  return TestBed.runInInjectionContext(() => form(signal<ModeleAnnonce>({ ...nuit, ...changements }), schemaAnnonce));
+}
+
+/** Le premier message du champ, espaces insécables comprises remises à plat. */
+function message(champ: FieldTree<unknown>): string | null {
+  return propre(champ().errors()[0]?.message);
+}
+
+describe('annonce-form', () => {
+  afterEach(() => clearTranslations());
+
+  it('meublé à la nuit, propriétaire', () => {
+    const c = champsDepuisModele(nuit, ['t1', 't2']);
+    expect(c).toMatchObject({
+      publisher: 'proprietaire',
+      furnished: true,
+      type: 'studio',
+      quartier: 'bastos',
+      photos: ['t1', 't2'],
+      price_night: 15000,
+      price_week: 90000,
+      stay_deposit: 20000,
+      equipments: ['wifi'],
+      title: 'Studio meublé à Bastos',
+      whatsapp_phone: '+237699123456',
+      consent: true,
+    });
+    expect(c.price_month).toBeNull();
+    expect(c.advance_months).toBeNull();
+    expect(c.deposit_months).toBeNull();
+    expect(c.agent_commission).toBeNull();
+    // Facultatifs laissés vides : rien n'est envoyé pour eux.
+    expect(c.landmark).toBeNull();
+    expect(c.call_phone).toBeNull();
+  });
+
+  it('agent au mois', () => {
+    const c = champsDepuisModele({ ...nuit, publisher: 'agent', location: 'mois', agent_commission: 25000, call_phone: '222 23 45 67' }, ['t1']);
+    expect(c).toMatchObject({ price_month: 60000, advance_months: 2, deposit_months: 1, agent_commission: 25000, call_phone: '+237222234567' });
+    expect(c.price_night).toBeNull();
+    expect(c.price_week).toBeNull();
+    expect(c.stay_deposit).toBeNull();
+  });
+
+  it("non meublé : au mois, quelle que soit la façon de louer gardée d'avant", () => {
+    const c = champsDepuisModele({ ...nuit, furnished: false, location: 'nuit' }, ['t1']);
+    expect(c).toMatchObject({ furnished: false, price_month: 60000, advance_months: 2, deposit_months: 1 });
+    expect(c.price_night).toBeNull();
+    expect(c.agent_commission).toBeNull();
+  });
+
+  it('les deux : les prix du mois et de la nuit', () => {
+    const c = champsDepuisModele({ ...nuit, location: 'les_deux', landmark: ' Près de la poste ' }, ['t1']);
+    expect(c).toMatchObject({ price_month: 60000, price_night: 15000, price_week: 90000, landmark: 'Près de la poste' });
+  });
+
+  it('titre proposé', () => {
+    expect(titrePropose('studio', true, 'Bastos')).toBe('Studio meublé à Bastos');
+    expect(titrePropose('chambre', false, 'Melen')).toBe('Chambre à Melen');
+    expect(titrePropose('maison', null, 'Odza')).toBe('Maison à Odza');
+    expect(titrePropose(null, true, 'Bastos')).toBe('');
+    expect(titrePropose('studio', true, null)).toBe('');
+  });
+
+  it('titre proposé, en anglais', () => {
+    loadTranslations({
+      'annonce.titrePropose': '{$type} in {$quartier}',
+      'fiche.studioMeuble': 'Furnished studio',
+      'type.chambre': 'Room',
+    });
+    expect(titrePropose('studio', true, 'Bastos')).toBe('Furnished studio in Bastos');
+    expect(titrePropose('chambre', false, 'Melen')).toBe('Room in Melen');
+  });
+
+  it("étape d'un champ", () => {
+    expect(etapeDe('price_week')).toBe(3);
+    expect(etapeDe('photos')).toBe(2);
+    expect(etapeDe('photos.0')).toBe(2);
+    expect(etapeDe('quartier')).toBe(1);
+    expect(etapeDe('equipments.1')).toBe(4);
+    expect(etapeDe('whatsapp_phone')).toBe(5);
+    expect(etapeDe('inconnu')).toBe(5);
+  });
+
+  it('règles', () => {
+    expect(message(formulaire({ price_night: 15000, price_week: 200000 }).price_week)).toBe(
+      "Le prix à la semaine doit être entre le prix d'une nuit et celui de 7 nuits.",
+    );
+    expect(message(formulaire({ price_night: 15000, price_week: 10000 }).price_week)).toBe(
+      "Le prix à la semaine doit être entre le prix d'une nuit et celui de 7 nuits.",
+    );
+    expect(formulaire({ price_night: 15000, price_week: 105000 }).price_week().valid()).toBe(true);
+    expect(message(formulaire({ furnished: false, price_month: 4000 }).price_month)).toBe('Le loyer doit être entre 5 000 et 5 000 000 FCFA.');
+    expect(message(formulaire({ whatsapp_phone: '222 23 45 67' }).whatsapp_phone)).toBe('Il faut un numéro de mobile (il commence par 6).');
+    expect(message(formulaire({ whatsapp_phone: '  ' }).whatsapp_phone)).toBe('Indiquez votre numéro WhatsApp.');
+    expect(message(formulaire({ price_night: 1500 }).price_night)).toBe('Le prix par nuit doit être entre 2 000 et 500 000 FCFA.');
+    expect(message(formulaire({ stay_deposit: 1000001 }).stay_deposit)).toBe('1 000 000 FCFA au plus.');
+    expect(message(formulaire({ title: ' Joli ' }).title)).toBe('Le titre doit faire entre 5 et 90 caractères.');
+    expect(message(formulaire({ description: 'Trop court.' }).description)).toBe('La description doit faire entre 20 et 3 000 caractères.');
+    expect(message(formulaire({ consent: false }).consent)).toBe('Vous devez accepter que vos numéros soient donnés.');
+    expect(formulaire({}).call_phone().valid()).toBe(true);
+    expect(formulaire({}).landmark().valid()).toBe(true);
+  });
+
+  it('« Non » est une réponse : un logement non meublé se loue au mois', () => {
+    const f = formulaire({ furnished: false, location: null });
+    expect(f.furnished().valid()).toBe(true);
+    expect(f.location().hidden()).toBe(true);
+    expect(f.price_night().hidden()).toBe(true);
+    expect(f().valid()).toBe(true);
+    expect(message(formulaire({ furnished: null }).furnished)).toBe('Dites si le logement est meublé.');
+    expect(message(formulaire({ location: null }).location)).toBe('Choisissez comment vous le louez.');
+  });
+
+  it('au mois : loyer, avance et caution ; commission pour un agent seulement', () => {
+    const vide = { location: 'mois' as const, price_month: null, advance_months: null, deposit_months: null, agent_commission: null };
+    const proprio = formulaire(vide);
+    expect(message(proprio.price_month)).toBe('Indiquez le loyer par mois.');
+    expect(message(proprio.advance_months)).toBe("Indiquez l'avance en mois (0 s'il n'y en a pas).");
+    expect(message(proprio.deposit_months)).toBe("Indiquez la caution en mois (0 s'il n'y en a pas).");
+    expect(proprio.agent_commission().hidden()).toBe(true);
+    expect(proprio.price_night().hidden()).toBe(true);
+    const agent = formulaire({ ...vide, publisher: 'agent' });
+    expect(message(agent.agent_commission)).toBe("Indiquez votre commission (0 s'il n'y en a pas).");
+    expect(message(formulaire({ location: 'mois', advance_months: 25 }).advance_months)).toBe("L'avance doit être entre 0 et 24 mois.");
+    expect(message(formulaire({ location: 'mois', deposit_months: 13 }).deposit_months)).toBe('La caution doit être entre 0 et 12 mois.');
+    expect(message(formulaire({ location: 'mois', advance_months: 1.5 }).advance_months)).toBe('Indiquez un nombre entier.');
+    expect(formulaire({ location: 'mois', advance_months: 0, deposit_months: 0 })().valid()).toBe(true);
+  });
+
+  it("carte de l'aperçu : le total à l'entrée comme sur le site", () => {
+    const c = carteApercu(
+      { ...nuit, publisher: 'agent', furnished: false, price_month: 25000, advance_months: 2, deposit_months: 1, agent_commission: 25000 },
+      'Bastos',
+      null,
+    );
+    expect(c).toMatchObject({
+      title: 'Studio meublé à Bastos',
+      publisher: 'agent',
+      quartier: { slug: 'bastos', name: 'Bastos' },
+      price_month: 25000,
+      entry_total: 100000,
+      commission: 25000,
+      price_night: null,
+    });
+    const n = carteApercu(nuit, 'Bastos', null);
+    expect(n).toMatchObject({ price_month: null, entry_total: null, price_night: 15000, price_week: 90000 });
+  });
+});

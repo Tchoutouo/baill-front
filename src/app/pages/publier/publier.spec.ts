@@ -1,0 +1,613 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, input, LOCALE_ID, output, signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+import type { MockInstance } from 'vitest';
+import { BailleurApi } from '../../api/bailleur.api';
+import { ErreurApi } from '../../api/erreurs';
+import { AnnonceBailleur, ChampsAnnonce, Equipement, Photo, Quartier, User } from '../../api/modeles';
+import { ReferentielService } from '../../api/referentiel.service';
+import { SessionService } from '../../commun/session.service';
+import { MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
+import { CodeSms } from '../../ui/code-sms/code-sms';
+import { ElementPhoto, EtatPhoto, FilePhotos } from './file-photos';
+import { Publier } from './publier';
+
+const tic = () => new Promise((r) => setTimeout(r));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const brice: User = {
+  id: 7,
+  phone: '+237677001122',
+  first_name: 'Brice',
+  last_name: 'Talla',
+  email: null,
+  role: 'annonceur',
+  locale: 'fr',
+  created_at: null,
+};
+
+/** À la place de la vraie connexion par SMS : un bouton qui émet « connecte ». */
+@Component({
+  selector: 'bn-code-sms',
+  template: `<button type="button" (click)="connecte.emit(compte)">Code bon</button>`,
+})
+class CodeSmsFactice {
+  readonly telephone = input<string | null>(null);
+  readonly titreVerification = input(true);
+  readonly connecte = output<User>();
+  protected readonly compte = brice;
+}
+
+function quartier(slug: string, name: string): Quartier {
+  return { slug, name, map: null, parent: null, neighbors: [], stats: null };
+}
+const QUARTIERS = [quartier('bastos', 'Bastos'), quartier('melen', 'Melen'), quartier('etoa-meki', 'Étoa-Méki')];
+const EQUIPEMENTS: Equipement[] = [
+  { code: 'wifi', label_fr: 'Wi-Fi', label_en: 'Wi-Fi' },
+  { code: 'forage', label_fr: 'Forage', label_en: 'Borehole' },
+];
+
+function photoServeur(token: string): Photo {
+  return { token, status: 'prete', color: '#7a8b6c', width: 800, height: 600, sizes: [{ w: 400, url: `https://exemple.cm/${token}-400.jpg` }] };
+}
+
+function element(token: string, etat: EtatPhoto = 'prete'): ElementPhoto {
+  const envoyee = etat === 'prete' || etat === 'traitement' || etat === 'disparue';
+  return {
+    id: `id-${token}`,
+    apercu: '',
+    etat,
+    pourcentage: etat === 'envoi' ? 40 : 100,
+    photo: envoyee ? photoServeur(token) : null,
+    erreur: etat === 'echec' ? 'Envoi interrompu. Touchez pour réessayer.' : null,
+    reessayable: etat === 'echec',
+  };
+}
+
+/** Une file de photos simulée : l'état se règle par `elements`, le reste en découle comme dans la vraie. */
+function filePhotos() {
+  const elements = signal<ElementPhoto[]>([]);
+  const envoyees = computed(() => elements().filter((e) => (e.etat === 'prete' || e.etat === 'traitement') && e.photo));
+  return {
+    elements,
+    erreurFile: signal<string | null>(null),
+    tokens: computed(() => envoyees().map((e) => e.photo!.token)),
+    pretesAEnvoyer: computed(() => elements().length > 0 && envoyees().length === elements().length),
+    enCours: computed(() => elements().filter((e) => e.etat === 'reduction' || e.etat === 'envoi').length),
+    enErreur: computed(() => elements().some((e) => e.etat === 'echec' || e.etat === 'disparue')),
+    photos: () => envoyees().map((e) => e.photo!),
+    ajouter: vi.fn(),
+    reessayer: vi.fn(),
+    retirer: vi.fn(),
+    mettreEnPremier: vi.fn(),
+    deplacer: vi.fn(),
+    restaurer: vi.fn(),
+    marquerDisparues: vi.fn(),
+    ngOnDestroy: vi.fn(),
+  };
+}
+
+/** Une chambre non meublée d'un agent, complète : elle peut partir. */
+const complet: ModeleAnnonce = {
+  ...MODELE_VIDE,
+  publisher: 'agent',
+  furnished: false,
+  type: 'chambre',
+  quartier: 'melen',
+  price_month: 25000,
+  advance_months: 2,
+  deposit_months: 1,
+  agent_commission: 25000,
+  title: 'Chambre à Melen',
+  description: 'Une chambre propre et calme, près de la route principale.',
+  whatsapp_phone: '6 99 12 34 56',
+  consent: true,
+};
+
+const ENREGISTRE = 1766700000000;
+
+function brouillon(etape: number, modele: ModeleAnnonce = complet, photos: Photo[] = [photoServeur('t1'), photoServeur('t2')]): void {
+  localStorage.setItem('bn.brouillon', JSON.stringify({ version: 1, enregistre: ENREGISTRE, etape, modele, photos }));
+}
+
+const annonceRecue = { reference: 'BN-4821', slug: 'chambre-a-melen', status: 'en_attente' } as AnnonceBailleur;
+
+describe('Publier', () => {
+  let fixture: ComponentFixture<Publier>;
+  let el: HTMLElement;
+  let photos: ReturnType<typeof filePhotos>;
+  let utilisateur: WritableSignal<User | null>;
+  let creer: ReturnType<typeof vi.fn<(champs: ChampsAnnonce & { consent: true }) => Observable<AnnonceBailleur>>>;
+  let expiree: ReturnType<typeof vi.fn<() => void>>;
+  let navigate: MockInstance<Router['navigate']>;
+
+  beforeEach(() => {
+    // La page détruite à la fin du test précédent a pu écrire son brouillon en attente.
+    localStorage.clear();
+    photos = filePhotos();
+    utilisateur = signal<User | null>(null);
+    creer = vi.fn(() => of(annonceRecue));
+    expiree = vi.fn(() => utilisateur.set(null));
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  async function creerPage(): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: LOCALE_ID, useValue: 'fr' },
+        { provide: BailleurApi, useValue: { creer } },
+        {
+          provide: SessionService,
+          useValue: { utilisateur, verifierSession: vi.fn(async () => utilisateur()), expiree, connecte: (u: User) => utilisateur.set(u) },
+        },
+        {
+          provide: ReferentielService,
+          useValue: {
+            quartiers: signal(QUARTIERS),
+            nomQuartier: (slug: string) => QUARTIERS.find((q) => q.slug === slug)?.name ?? null,
+            chargerEquipements: vi.fn(),
+            equipements: signal(EQUIPEMENTS),
+            erreur: signal(false),
+            libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
+          },
+        },
+      ],
+    });
+    // La file de photos est fournie par la page elle-même : overrideProvider ne l'atteint pas.
+    TestBed.overrideComponent(Publier, {
+      remove: { imports: [CodeSms], providers: [FilePhotos] },
+      add: { imports: [CodeSmsFactice], providers: [{ provide: FilePhotos, useValue: photos }] },
+    });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(Publier);
+    el = fixture.nativeElement;
+    await stable();
+  }
+
+  const propre = (s: string | null | undefined) => s?.replace(/\s+/g, ' ').trim() ?? '';
+  const page = () => propre(el.textContent);
+  const etape = () => propre(el.querySelector('.ptop .n')?.textContent);
+
+  async function stable(): Promise<void> {
+    await tic();
+    await fixture.whenStable();
+    await tic();
+  }
+
+  function champ(nom: string): HTMLInputElement {
+    const label = [...el.querySelectorAll('label')].find((l) => propre(l.textContent) === nom);
+    const c = label?.control;
+    if (!c) {
+      throw new Error(`Pas de champ « ${nom} »`);
+    }
+    return c as HTMLInputElement;
+  }
+  const aChamp = (nom: string) => [...el.querySelectorAll('label')].some((l) => propre(l.textContent) === nom);
+
+  function bouton(nom: string): HTMLButtonElement {
+    const b = [...el.querySelectorAll('button')].find((x) => propre(x.textContent) === nom || propre(x.getAttribute('aria-label')) === nom);
+    if (!b) {
+      throw new Error(`Pas de bouton « ${nom} »`);
+    }
+    return b;
+  }
+  async function cliquer(nom: string): Promise<void> {
+    bouton(nom).click();
+    await stable();
+  }
+  async function choisir(nom: string): Promise<void> {
+    champ(nom).click();
+    await stable();
+  }
+  async function saisir(nom: string, valeur: string): Promise<void> {
+    const c = champ(nom);
+    c.value = valeur;
+    c.dispatchEvent(new Event('input'));
+    c.dispatchEvent(new Event('blur'));
+    await stable();
+  }
+  async function prendreQuartier(nom: string): Promise<void> {
+    const option = [...el.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => propre(o.textContent) === nom);
+    if (!option) {
+      throw new Error(`Pas de quartier « ${nom} »`);
+    }
+    option.click();
+    await stable();
+  }
+  /** Le message relié au champ par aria-describedby. */
+  function messageDe(nom: string): string {
+    const ids = champ(nom).getAttribute('aria-describedby')?.split(' ') ?? [];
+    return ids.map((id) => propre(el.querySelector(`[id="${id}"]`)?.textContent)).join(' ');
+  }
+
+  async function remplirEtape1(type = 'Studio', nomQuartier = 'Bastos'): Promise<void> {
+    await choisir('Le propriétaire');
+    await choisir('Oui, meublé');
+    await choisir('Au mois');
+    await choisir(type);
+    await prendreQuartier(nomQuartier);
+  }
+
+  it("reste sur l'étape avec un champ manquant", async () => {
+    await creerPage();
+    expect(etape()).toBe('Étape 1 sur 5');
+    expect(page()).toContain('Le logement');
+    await choisir('Le propriétaire');
+    await choisir('Oui, meublé');
+    await choisir('À la nuit');
+    await prendreQuartier('Bastos');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 1 sur 5');
+    expect(page()).toContain('Choisissez le type de logement.');
+    expect(document.activeElement).toBe(champ('Chambre'));
+    await choisir('Chambre');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 2 sur 5');
+    expect(page()).toContain('Les photos');
+  });
+
+  it('quartier manquant : le message entre le champ et la liste, pas caché sous la liste', async () => {
+    await creerPage();
+    await cliquer('Continuer');
+    expect(messageDe('Quartier')).toBe('Choisissez le quartier dans la liste.');
+    const message = el.querySelector('#pub-erreur-quartier');
+    expect(message?.previousElementSibling).toBe(champ('Quartier'));
+    expect(message?.nextElementSibling?.getAttribute('role')).toBe('listbox');
+  });
+
+  it('non meublé : pas de prix à la nuit', async () => {
+    await creerPage();
+    await choisir('Un agent');
+    await choisir('Non');
+    expect(page()).not.toContain('Vous le louez');
+    await choisir('Chambre');
+    await prendreQuartier('Melen');
+    await cliquer('Continuer');
+    photos.elements.set([element('t1')]);
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 3 sur 5');
+    expect(aChamp('Loyer par mois (FCFA)')).toBe(true);
+    expect(aChamp('Votre commission (FCFA)')).toBe(true);
+    expect(aChamp('Prix par nuit (FCFA)')).toBe(false);
+  });
+
+  it('étape 2 : au moins une photo', async () => {
+    brouillon(2, complet, []);
+    await creerPage();
+    expect(etape()).toBe('Étape 2 sur 5');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 2 sur 5');
+    expect(page()).toContain('Ajoutez au moins une photo.');
+    // Les envois peuvent courir pendant qu'on continue.
+    photos.elements.set([element('t1', 'envoi')]);
+    await stable();
+    expect(page()).not.toContain('Ajoutez au moins une photo.');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 3 sur 5');
+  });
+
+  it("le titre suit le type et le quartier tant qu'il n'est pas modifié", async () => {
+    photos.elements.set([element('t1')]);
+    await creerPage();
+    await remplirEtape1('Studio', 'Bastos');
+    await cliquer('Continuer');
+    await cliquer('Continuer');
+    await saisir('Loyer par mois (FCFA)', '50000');
+    await saisir('Avance (en mois)', '1');
+    await saisir('Caution (en mois)', '1');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 4 sur 5');
+    expect(champ('Titre').value).toBe('Studio meublé à Bastos');
+
+    for (let i = 0; i < 3; i++) {
+      await cliquer('Retour');
+    }
+    expect(etape()).toBe('Étape 1 sur 5');
+    await choisir('Chambre');
+    await prendreQuartier('Melen');
+    for (let i = 0; i < 3; i++) {
+      await cliquer('Continuer');
+    }
+    expect(champ('Titre').value).toBe('Chambre meublée à Melen');
+
+    await saisir('Titre', 'Ma chambre près du marché');
+    for (let i = 0; i < 3; i++) {
+      await cliquer('Retour');
+    }
+    await choisir('Maison');
+    for (let i = 0; i < 3; i++) {
+      await cliquer('Continuer');
+    }
+    expect(champ('Titre').value).toBe('Ma chambre près du marché');
+  });
+
+  it('le total se calcule en direct', async () => {
+    brouillon(3, { ...complet, price_month: null, advance_months: null, deposit_months: null, agent_commission: null });
+    await creerPage();
+    expect(etape()).toBe('Étape 3 sur 5');
+    await saisir('Loyer par mois (FCFA)', '25000');
+    await saisir('Avance (en mois)', '2');
+    await saisir('Caution (en mois)', '1');
+    await saisir('Votre commission (FCFA)', '25000');
+    expect(page()).toContain("Les visiteurs verront : 25 000 FCFA par mois, et 100 000 FCFA à verser à l'entrée.");
+    await cliquer('Caution (en mois) : un mois de plus');
+    expect(champ('Caution (en mois)').value).toBe('2');
+    expect(page()).toContain("Les visiteurs verront : 25 000 FCFA par mois, et 125 000 FCFA à verser à l'entrée.");
+    // Bornés comme les règles : 0 à 12 mois de caution.
+    await saisir('Caution (en mois)', '12');
+    await cliquer('Caution (en mois) : un mois de plus');
+    expect(champ('Caution (en mois)').value).toBe('12');
+    await saisir('Avance (en mois)', '0');
+    await cliquer('Avance (en mois) : un mois de moins');
+    expect(champ('Avance (en mois)').value).toBe('0');
+  });
+
+  it('à la nuit : le prix par nuit en direct', async () => {
+    brouillon(3, { ...complet, publisher: 'proprietaire', furnished: true, location: 'nuit', agent_commission: null });
+    await creerPage();
+    expect(aChamp('Loyer par mois (FCFA)')).toBe(false);
+    await saisir('Prix par nuit (FCFA)', '15000');
+    expect(page()).toContain('Les visiteurs verront : 15 000 FCFA par nuit.');
+    await saisir('Prix à la semaine (facultatif)', '200000');
+    await cliquer('Continuer');
+    expect(etape()).toBe('Étape 3 sur 5');
+    expect(messageDe('Prix à la semaine (facultatif)')).toContain(
+      "Le prix à la semaine doit être entre le prix d'une nuit et celui de 7 nuits.",
+    );
+    expect(document.activeElement).toBe(champ('Prix à la semaine (facultatif)'));
+  });
+
+  it("l'envoi attend les photos", async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2', 'envoi')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    const envoi = bouton('Envoi des photos… (1 sur 2)');
+    expect(envoi.getAttribute('aria-disabled')).toBe('true');
+    expect(creer).not.toHaveBeenCalled();
+    envoi.click();
+    await stable();
+    expect(creer).not.toHaveBeenCalled();
+    photos.elements.set([element('t1'), element('t2')]);
+    await stable();
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(creer.mock.calls[0][0]).toMatchObject({ photos: ['t1', 't2'], whatsapp_phone: '+237699123456', consent: true });
+  });
+
+  it('photo en échec : rien ne part', async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2', 'echec')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(page()).toContain("Une photo n'a pas pu être envoyée : réessayez-la ou retirez-la.");
+    expect(creer).not.toHaveBeenCalled();
+    await cliquer('Revoir les photos');
+    expect(etape()).toBe('Étape 2 sur 5');
+  });
+
+  it("une photo qui échoue pendant l'attente : rien ne part", async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2', 'envoi')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    photos.elements.set([element('t1'), element('t2', 'echec')]);
+    await stable();
+    expect(page()).toContain("Une photo n'a pas pu être envoyée : réessayez-la ou retirez-la.");
+    expect(bouton("Envoyer l'annonce").getAttribute('aria-disabled')).toBeNull();
+    expect(creer).not.toHaveBeenCalled();
+  });
+
+  it("sans compte : le code, puis l'envoi", async () => {
+    brouillon(5);
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    const dialogue = el.querySelector('dialog');
+    expect(dialogue?.open).toBe(true);
+    expect(propre(dialogue?.textContent)).toContain('Vérifiez votre numéro');
+    const code = fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance as CodeSmsFactice;
+    expect(code.telephone()).toBe('+237699123456');
+    expect(creer).not.toHaveBeenCalled();
+    await cliquer('Code bon');
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(dialogue?.open).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4821' } });
+  });
+
+  it('sans compte : la feuille fermée, rien ne part', async () => {
+    brouillon(5);
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    el.querySelector('dialog')?.close();
+    await stable();
+    expect(creer).not.toHaveBeenCalled();
+    expect(bouton("Envoyer l'annonce").getAttribute('aria-disabled')).toBeNull();
+    await cliquer("Envoyer l'annonce");
+    expect(el.querySelector('dialog')?.open).toBe(true);
+  });
+
+  it('session expirée : 401, code, mêmes données renvoyées', async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    creer
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401, error: { message: 'Unauthenticated.' } })))
+      .mockReturnValueOnce(of(annonceRecue));
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(expiree).toHaveBeenCalled();
+    expect(el.querySelector('dialog')?.open).toBe(true);
+    expect(creer).toHaveBeenCalledTimes(1);
+    await cliquer('Code bon');
+    expect(creer).toHaveBeenCalledTimes(2);
+    expect(creer.mock.calls[1][0]).toEqual(creer.mock.calls[0][0]);
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4821' } });
+    // Plus rien n'est écrit après l'envoi, même quand une photo finit son traitement sur le serveur.
+    photos.elements.set([element('t1'), { ...element('t2'), photo: { ...photoServeur('t2'), color: '#203040' } }]);
+    await pause(600);
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+    fixture.destroy();
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+  });
+
+  it('erreur du serveur sur un champ : retour à son étape', async () => {
+    brouillon(5, { ...complet, publisher: 'proprietaire', furnished: true, location: 'nuit', agent_commission: null, price_night: 15000, price_week: 90000 });
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    creer.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { message: 'Données invalides.', errors: { price_week: ['Prix à la semaine trop élevé.'] } },
+          }),
+      ),
+    );
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(etape()).toBe('Étape 3 sur 5');
+    expect(messageDe('Prix à la semaine (facultatif)')).toContain('Prix à la semaine trop élevé.');
+    expect(document.activeElement).toBe(champ('Prix à la semaine (facultatif)'));
+    // Le message s'en va dès que le champ change.
+    await saisir('Prix à la semaine (facultatif)', '80000');
+    expect(page()).not.toContain('Prix à la semaine trop élevé.');
+  });
+
+  it('photos introuvables : retour aux photos', async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    creer.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'photos_introuvables', message: 'Certaines photos sont introuvables : envoyez-les de nouveau.', tokens: ['t1'] },
+          }),
+      ),
+    );
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(photos.marquerDisparues).toHaveBeenCalledWith(['t1']);
+    expect(etape()).toBe('Étape 2 sur 5');
+  });
+
+  it('rechargement : le brouillon revient', async () => {
+    brouillon(3);
+    await creerPage();
+    expect(etape()).toBe('Étape 3 sur 5');
+    expect(photos.restaurer).toHaveBeenCalledWith([photoServeur('t1'), photoServeur('t2')], ENREGISTRE);
+    expect(page()).toContain('Votre brouillon a été retrouvé.');
+    expect(champ('Loyer par mois (FCFA)').value).toBe('25000');
+  });
+
+  it('Recommencer efface tout', async () => {
+    brouillon(3);
+    await creerPage();
+    await cliquer('Recommencer');
+    expect(etape()).toBe('Étape 1 sur 5');
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+    expect(photos.restaurer).toHaveBeenLastCalledWith([], expect.any(Number));
+    expect(page()).not.toContain('Votre brouillon a été retrouvé.');
+    expect(champ('Le propriétaire').checked).toBe(false);
+    await pause(600);
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+  });
+
+  it("le brouillon s'écrit après une pause, avec l'étape et les photos envoyées", async () => {
+    await creerPage();
+    await choisir('Un agent');
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+    photos.elements.set([element('t1'), element('t2', 'envoi')]);
+    await pause(600);
+    const b = JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null');
+    expect(b).toMatchObject({ version: 1, etape: 1, modele: { publisher: 'agent' }, photos: [photoServeur('t1')] });
+    expect(page()).toContain('Brouillon gardé sur ce téléphone');
+  });
+
+  it("coupure à l'envoi : rien n'est perdu", async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    creer.mockReturnValueOnce(throwError(() => new ErreurApi(0, 'reseau', "L'API est injoignable.")));
+    await creerPage();
+    // Tapé juste avant d'envoyer : le brouillon le garde sans attendre la pause.
+    await saisir('Numéro pour les appels (facultatif)', '6 55 44 33 22');
+    await cliquer("Envoyer l'annonce");
+    expect(page()).toContain("L'annonce n'a pas pu être envoyée. Vérifiez votre connexion : rien n'est perdu, réessayez.");
+    expect(JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null')).toMatchObject({
+      etape: 5,
+      modele: { title: 'Chambre à Melen', call_phone: '6 55 44 33 22' },
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    await cliquer("Envoyer l'annonce");
+    expect(creer).toHaveBeenCalledTimes(2);
+  });
+
+  it('envoi avec une étape incomplète : retour à cette étape, sur le champ', async () => {
+    brouillon(5, { ...complet, price_month: null });
+    utilisateur.set(brice);
+    photos.elements.set([element('t1')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(creer).not.toHaveBeenCalled();
+    expect(etape()).toBe('Étape 3 sur 5');
+    expect(messageDe('Loyer par mois (FCFA)')).toBe('Indiquez le loyer par mois.');
+    expect(document.activeElement).toBe(champ('Loyer par mois (FCFA)'));
+  });
+
+  it("contact : un numéro effacé par la personne n'est pas remplacé par celui du compte", async () => {
+    brouillon(5, { ...complet, call_phone: '' });
+    await creerPage();
+    await saisir('Numéro pour les appels (facultatif)', '');
+    // La session arrive après coup (vérifiée au démarrage de l'application).
+    utilisateur.set(brice);
+    await stable();
+    expect(champ('Numéro pour les appels (facultatif)').value).toBe('');
+    expect(champ('Numéro WhatsApp').value).toBe('6 99 12 34 56');
+  });
+
+  it('quartier : recherche sans accents, flèches et Entrée', async () => {
+    await creerPage();
+    const recherche = champ('Quartier');
+    expect(recherche.getAttribute('placeholder')).toBe('Chercher un quartier');
+    recherche.value = 'etoa';
+    recherche.dispatchEvent(new Event('input'));
+    await stable();
+    const options = () => [...el.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => propre(o.textContent));
+    expect(options()).toEqual(['Étoa-Méki']);
+    recherche.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await stable();
+    const entree = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    recherche.dispatchEvent(entree);
+    await stable();
+    expect(entree.defaultPrevented).toBe(true);
+    const choisie = el.querySelector('[role="option"][aria-selected="true"]');
+    expect(propre(choisie?.textContent)).toBe('Étoa-Méki');
+    expect(recherche.value).toBe('Étoa-Méki');
+  });
+
+  it("contact : le numéro du compte est proposé, et l'aperçu montre la carte", async () => {
+    brouillon(5, { ...complet, whatsapp_phone: '', call_phone: '' });
+    utilisateur.set(brice);
+    await creerPage();
+    expect(champ('Numéro WhatsApp').value).toBe('6 77 00 11 22');
+    expect(champ('Numéro pour les appels (facultatif)').value).toBe('6 77 00 11 22');
+    const apercu = el.querySelector('bn-carte-annonce');
+    expect(propre(apercu?.textContent)).toContain('Chambre à Melen');
+    expect(propre(apercu?.textContent)).toContain('100 000 FCFA');
+    expect(page()).toContain('Notre équipe relit chaque annonce avant sa mise en ligne. Vous recevrez un SMS.');
+  });
+});

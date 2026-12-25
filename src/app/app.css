@@ -34,4 +34,7 @@ main:focus {
   :host {
     padding-bottom: calc(66px + env(safe-area-inset-bottom));
   }
+  :host(.sans-barre) {
+    padding-bottom: 0;
+  }
 }

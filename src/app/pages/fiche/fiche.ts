@@ -29,7 +29,7 @@ import { Seo } from '../../commun/seo.service';
 import { SITE_URL } from '../../config';
 import { NUITS_MAX } from '../../regles/calcul';
 import { anciennete, ilYA, joursEntre } from '../../regles/dates';
-import { nomType } from '../../regles/etiquettes';
+import { nomType, nomTypeMeuble } from '../../regles/etiquettes';
 import { plusGrande } from '../../regles/images';
 import { estAnglais } from '../../regles/langue';
 import { prix } from '../../regles/prix';
@@ -59,22 +59,6 @@ function datesValides(arrivee: string | undefined, depart: string | undefined): 
   // joursEntre est NaN pour un jour qui n'existe pas (30 février) : la comparaison est alors fausse.
   const nuits = joursEntre(arrivee, depart);
   return nuits >= 1 && nuits <= NUITS_MAX ? { arrivee, depart } : null;
-}
-
-function libelleType(type: TypeLogement, meuble: boolean): string {
-  if (!meuble) {
-    return nomType(type);
-  }
-  switch (type) {
-    case 'chambre':
-      return $localize`:@@fiche.chambreMeublee:Chambre meublée`;
-    case 'studio':
-      return $localize`:@@fiche.studioMeuble:Studio meublé`;
-    case 'appartement':
-      return $localize`:@@fiche.appartementMeuble:Appartement meublé`;
-    case 'maison':
-      return $localize`:@@fiche.maisonMeublee:Maison meublée`;
-  }
 }
 
 /**
@@ -171,7 +155,7 @@ export class Fiche {
   });
   protected readonly typeLogement = computed(() => {
     const f = this.fiche();
-    return f ? libelleType(f.type, f.furnished) : '';
+    return f ? nomTypeMeuble(f.type, f.furnished) : '';
   });
   protected readonly publie = computed(() => {
     const quand = this.fiche()?.published_at;

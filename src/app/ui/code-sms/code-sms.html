@@ -26,7 +26,9 @@
     </form>
   }
   @case ('code') {
-    <h2 class="titre" i18n="@@codeSms.verifiez">Vérifiez votre numéro</h2>
+    @if (titreVerification()) {
+      <h2 class="titre" i18n="@@codeSms.verifiez">Vérifiez votre numéro</h2>
+    }
     <p class="consigne" id="code-sms-consigne">
       <span i18n="@@codeSms.envoye">Entrez le code reçu par SMS au <span class="masque">{{ masque() }}</span>.</span>&ngsp;<span
         i18n="@@codeSms.validite">{minutes(), plural, =1 {Il est valable 1 minute.} other {Il est valable {{ minutes() }} minutes.}}</span>

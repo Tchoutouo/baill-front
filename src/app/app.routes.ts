@@ -13,5 +13,7 @@ export const routes: Routes = [
   { path: 'confidentialite', loadComponent: () => import('./pages/simples/confidentialite').then((m) => m.Confidentialite) },
   { path: 'connexion', loadComponent: () => import('./pages/connexion/connexion').then((m) => m.Connexion) },
   { path: 'compte', canActivate: [connecteGuard], loadComponent: () => import('./pages/compte/compte').then((m) => m.Compte) },
+  // Sans garde : on remplit l'annonce avant d'avoir un compte, le numéro est vérifié à l'envoi.
+  { path: 'publier', loadComponent: () => import('./pages/publier/publier').then((m) => m.Publier) },
   { path: '**', loadComponent: () => import('./pages/introuvable/introuvable').then((m) => m.Introuvable) },
 ];

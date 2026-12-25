@@ -33,6 +33,23 @@ export function nomType(type: TypeLogement): string {
   }
 }
 
+/** « Studio meublé », « Chambre meublée »… ; sans meublé, le type seul. */
+export function nomTypeMeuble(type: TypeLogement, meuble: boolean): string {
+  if (!meuble) {
+    return nomType(type);
+  }
+  switch (type) {
+    case 'chambre':
+      return $localize`:@@fiche.chambreMeublee:Chambre meublée`;
+    case 'studio':
+      return $localize`:@@fiche.studioMeuble:Studio meublé`;
+    case 'appartement':
+      return $localize`:@@fiche.appartementMeuble:Appartement meublé`;
+    case 'maison':
+      return $localize`:@@fiche.maisonMeublee:Maison meublée`;
+  }
+}
+
 /** « Meublé » ou « Non meublé », partagé avec le panneau des filtres. */
 export function nomMeuble(meuble: boolean): string {
   return meuble ? $localize`:@@etiquette.meuble:Meublé` : $localize`:@@etiquette.nonMeuble:Non meublé`;

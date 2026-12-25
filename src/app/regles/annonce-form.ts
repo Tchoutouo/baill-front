@@ -1,0 +1,288 @@
+import { FieldContext, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
+import { Carte, ChampsAnnonce, PhotoCarte, Publieur, TypeLogement } from '../api/modeles';
+import { calculerEntree } from './calcul';
+import { nomTypeMeuble } from './etiquettes';
+import { normaliserTelephone, validerTelephone } from './telephone';
+
+/** Comment se loue un meublé ; un logement non meublé se loue au mois. Ce choix n'existe que dans le front. */
+export type Location = 'mois' | 'nuit' | 'les_deux';
+export type Etape = 1 | 2 | 3 | 4 | 5;
+export const ETAPES: readonly Etape[] = [1, 2, 3, 4, 5];
+
+/** Le formulaire de publication, tel qu'on le remplit (et tel que le brouillon le garde). */
+export interface ModeleAnnonce {
+  publisher: Publieur | null;
+  furnished: boolean | null;
+  location: Location | null;
+  type: TypeLogement | null;
+  quartier: string | null;
+  landmark: string;
+  price_month: number | null;
+  advance_months: number | null;
+  deposit_months: number | null;
+  agent_commission: number | null;
+  price_night: number | null;
+  price_week: number | null;
+  stay_deposit: number | null;
+  equipments: string[];
+  title: string;
+  description: string;
+  whatsapp_phone: string;
+  call_phone: string;
+  consent: boolean;
+}
+
+export const MODELE_VIDE: Readonly<ModeleAnnonce> = Object.freeze({
+  publisher: null,
+  furnished: null,
+  location: null,
+  type: null,
+  quartier: null,
+  landmark: '',
+  price_month: null,
+  advance_months: null,
+  deposit_months: null,
+  agent_commission: null,
+  price_night: null,
+  price_week: null,
+  stay_deposit: null,
+  equipments: [],
+  title: '',
+  description: '',
+  whatsapp_phone: '',
+  call_phone: '',
+  consent: false,
+});
+
+// Les bornes d'AnnonceRequest dans le back.
+export const REPERE_MAX = 120;
+export const TITRE_MAX = 90;
+export const DESCRIPTION_MAX = 3000;
+const TITRE_MIN = 5;
+const DESCRIPTION_MIN = 20;
+const LOYER = [5000, 5_000_000] as const;
+const NUIT = [2000, 500_000] as const;
+export const AVANCE_MAX = 24;
+export const CAUTION_MAX = 12;
+const COMMISSION_MAX = 5_000_000;
+const CAUTION_SEJOUR_MAX = 1_000_000;
+
+type FaconDeLouer = Pick<ModeleAnnonce, 'furnished' | 'location'>;
+
+/** Un prix au mois : tout logement non meublé, et un meublé loué au mois ou des deux façons. */
+export function auMois(m: FaconDeLouer): boolean {
+  return m.furnished === false || (m.furnished === true && (m.location === 'mois' || m.location === 'les_deux'));
+}
+
+/** Un prix à la nuit : un meublé loué à la nuit ou des deux façons. */
+export function aLaNuit(m: FaconDeLouer): boolean {
+  return m.furnished === true && (m.location === 'nuit' || m.location === 'les_deux');
+}
+
+/** La commission ne s'affiche qu'au mois, et seulement pour un agent. */
+export function avecCommission(m: FaconDeLouer & Pick<ModeleAnnonce, 'publisher'>): boolean {
+  return auMois(m) && m.publisher === 'agent';
+}
+
+const entier = (message: string) => (ctx: FieldContext<number | null>) => {
+  const v = ctx.value();
+  return v !== null && Number.isFinite(v) && !Number.isInteger(v) ? { kind: 'entier', message } : null;
+};
+
+/** Les règles du back, avec les messages de la page. Un champ masqué (sans objet pour ce logement) ne compte pas. */
+export const schemaAnnonce = schema<ModeleAnnonce>((p) => {
+  const location = (ctx: FieldContext<unknown>): FaconDeLouer => ({ furnished: ctx.valueOf(p.furnished), location: ctx.valueOf(p.location) });
+  const mois = (ctx: FieldContext<unknown>) => auMois(location(ctx));
+  const nuit = (ctx: FieldContext<unknown>) => aLaNuit(location(ctx));
+  const commission = (ctx: FieldContext<unknown>) => mois(ctx) && ctx.valueOf(p.publisher) === 'agent';
+  const nombreEntier = $localize`:@@annonce.entier:Indiquez un nombre entier.`;
+  const negatif = $localize`:@@annonce.negatif:Le montant ne peut pas être négatif.`;
+
+  // 1. Le logement.
+  required(p.publisher, { message: $localize`:@@annonce.publieurRequis:Dites si vous êtes le propriétaire ou un agent.` });
+  // « Non » (false) est une réponse : required() la prendrait pour un champ vide.
+  validate(p.furnished, ({ value }) =>
+    value() === null ? { kind: 'required', message: $localize`:@@annonce.meubleRequis:Dites si le logement est meublé.` } : null,
+  );
+  hidden(p.location, { when: (ctx) => ctx.valueOf(p.furnished) !== true });
+  required(p.location, {
+    message: $localize`:@@annonce.locationRequise:Choisissez comment vous le louez.`,
+    when: (ctx) => ctx.valueOf(p.furnished) === true,
+  });
+  required(p.type, { message: $localize`:@@annonce.typeRequis:Choisissez le type de logement.` });
+  required(p.quartier, { message: $localize`:@@annonce.quartierRequis:Choisissez le quartier dans la liste.` });
+  maxLength(p.landmark, REPERE_MAX, { message: $localize`:@@annonce.repereMax:120 caractères au plus.` });
+
+  // 3. Le prix, au mois.
+  for (const champ of [p.price_month, p.advance_months, p.deposit_months]) {
+    hidden(champ, { when: (ctx) => !mois(ctx) });
+    validate(champ, entier(nombreEntier));
+  }
+  const loyerPlage = $localize`:@@annonce.loyerPlage:Le loyer doit être entre 5\u00a0000 et 5\u00a0000\u00a0000\u00a0FCFA.`;
+  required(p.price_month, { message: $localize`:@@annonce.loyerRequis:Indiquez le loyer par mois.`, when: mois });
+  min(p.price_month, LOYER[0], { message: loyerPlage });
+  max(p.price_month, LOYER[1], { message: loyerPlage });
+  const avancePlage = $localize`:@@annonce.avancePlage:L'avance doit être entre 0 et 24 mois.`;
+  required(p.advance_months, { message: $localize`:@@annonce.avanceRequise:Indiquez l'avance en mois (0 s'il n'y en a pas).`, when: mois });
+  min(p.advance_months, 0, { message: avancePlage });
+  max(p.advance_months, AVANCE_MAX, { message: avancePlage });
+  const cautionPlage = $localize`:@@annonce.cautionPlage:La caution doit être entre 0 et 12 mois.`;
+  required(p.deposit_months, { message: $localize`:@@annonce.cautionRequise:Indiquez la caution en mois (0 s'il n'y en a pas).`, when: mois });
+  min(p.deposit_months, 0, { message: cautionPlage });
+  max(p.deposit_months, CAUTION_MAX, { message: cautionPlage });
+  hidden(p.agent_commission, { when: (ctx) => !commission(ctx) });
+  validate(p.agent_commission, entier(nombreEntier));
+  required(p.agent_commission, {
+    message: $localize`:@@annonce.commissionRequise:Indiquez votre commission (0 s'il n'y en a pas).`,
+    when: commission,
+  });
+  min(p.agent_commission, 0, { message: negatif });
+  max(p.agent_commission, COMMISSION_MAX, { message: $localize`:@@annonce.commissionMax:5\u00a0000\u00a0000\u00a0FCFA au plus.` });
+
+  // 3. Le prix, à la nuit.
+  for (const champ of [p.price_night, p.price_week, p.stay_deposit]) {
+    hidden(champ, { when: (ctx) => !nuit(ctx) });
+    validate(champ, entier(nombreEntier));
+  }
+  const nuitPlage = $localize`:@@annonce.nuitPlage:Le prix par nuit doit être entre 2\u00a0000 et 500\u00a0000\u00a0FCFA.`;
+  required(p.price_night, { message: $localize`:@@annonce.nuitRequise:Indiquez le prix par nuit.`, when: nuit });
+  min(p.price_night, NUIT[0], { message: nuitPlage });
+  max(p.price_night, NUIT[1], { message: nuitPlage });
+  validate(p.price_week, ({ value, valueOf }) => {
+    const semaine = value();
+    const prixNuit = valueOf(p.price_night);
+    return semaine !== null && prixNuit !== null && (semaine < prixNuit || semaine > 7 * prixNuit)
+      ? {
+          kind: 'semaine',
+          message: $localize`:@@annonce.semaine:Le prix à la semaine doit être entre le prix d'une nuit et celui de 7 nuits.`,
+        }
+      : null;
+  });
+  min(p.stay_deposit, 0, { message: negatif });
+  max(p.stay_deposit, CAUTION_SEJOUR_MAX, { message: $localize`:@@annonce.cautionSejourMax:1\u00a0000\u00a0000\u00a0FCFA au plus.` });
+
+  // 4. Les détails : les longueurs du back, espaces du bord retirées comme il le fait.
+  const titre = $localize`:@@annonce.titreLongueur:Le titre doit faire entre 5 et 90 caractères.`;
+  required(p.title, { message: titre });
+  maxLength(p.title, TITRE_MAX, { message: titre });
+  validate(p.title, ({ value }) => (value() !== '' && value().trim().length < TITRE_MIN ? { kind: 'longueur', message: titre } : null));
+  const description = $localize`:@@annonce.descriptionLongueur:La description doit faire entre 20 et 3\u00a0000 caractères.`;
+  required(p.description, { message: description });
+  maxLength(p.description, DESCRIPTION_MAX, { message: description });
+  validate(p.description, ({ value }) =>
+    value() !== '' && value().trim().length < DESCRIPTION_MIN ? { kind: 'longueur', message: description } : null,
+  );
+
+  // 5. Contact et envoi.
+  const whatsapp = $localize`:@@annonce.whatsappRequis:Indiquez votre numéro WhatsApp.`;
+  required(p.whatsapp_phone, { message: whatsapp });
+  validate(p.whatsapp_phone, ({ value }) => {
+    if (value() !== '' && value().trim() === '') {
+      return { kind: 'required', message: whatsapp };
+    }
+    const m = validerTelephone(value(), true);
+    return m ? { kind: 'telephone', message: m } : null;
+  });
+  validate(p.call_phone, ({ value }) => {
+    const m = validerTelephone(value(), false);
+    return m ? { kind: 'telephone', message: m } : null;
+  });
+  required(p.consent, { message: $localize`:@@annonce.accord:Vous devez accepter que vos numéros soient donnés.` });
+});
+
+/** Les champs de chaque étape, dans l'ordre de la page ; « photos » n'est pas dans le modèle (la file des photos). */
+export const CHAMPS_ETAPES: Readonly<Record<Etape, readonly string[]>> = {
+  1: ['publisher', 'furnished', 'location', 'type', 'quartier', 'landmark'],
+  2: ['photos'],
+  3: ['price_month', 'advance_months', 'deposit_months', 'agent_commission', 'price_night', 'price_week', 'stay_deposit'],
+  4: ['equipments', 'title', 'description'],
+  5: ['whatsapp_phone', 'call_phone', 'consent'],
+};
+
+/** L'étape d'un champ du back (« photos.0 » est celle des photos) ; un champ inconnu reste sur la dernière. */
+export function etapeDe(champ: string): Etape {
+  const nom = champ.split('.')[0];
+  return ETAPES.find((e) => CHAMPS_ETAPES[e].includes(nom)) ?? 5;
+}
+
+function nombre(v: number | null): number | null {
+  return v !== null && Number.isFinite(v) ? v : null;
+}
+
+function texte(v: string): string | null {
+  const t = v.trim();
+  return t === '' ? null : t;
+}
+
+function telephone(v: string): string | null {
+  const t = texte(v);
+  return t === null ? null : (normaliserTelephone(t) ?? t);
+}
+
+/**
+ * Ce qui part à l'API. Les champs sans objet pour ce logement (les prix de l'autre façon de louer, la commission d'un
+ * propriétaire) et les facultatifs vides valent null : le back les traite comme absents.
+ */
+export function champsDepuisModele(m: ModeleAnnonce, tokens: string[]): ChampsAnnonce & { consent: true } {
+  const mois = auMois(m);
+  const nuit = aLaNuit(m);
+  return {
+    publisher: m.publisher as Publieur,
+    furnished: m.furnished as boolean,
+    type: m.type as TypeLogement,
+    quartier: m.quartier as string,
+    landmark: texte(m.landmark),
+    photos: [...tokens],
+    price_month: mois ? nombre(m.price_month) : null,
+    advance_months: mois ? nombre(m.advance_months) : null,
+    deposit_months: mois ? nombre(m.deposit_months) : null,
+    agent_commission: avecCommission(m) ? nombre(m.agent_commission) : null,
+    price_night: nuit ? nombre(m.price_night) : null,
+    price_week: nuit ? nombre(m.price_week) : null,
+    stay_deposit: nuit ? nombre(m.stay_deposit) : null,
+    equipments: [...m.equipments],
+    title: m.title.trim(),
+    description: m.description.trim(),
+    whatsapp_phone: telephone(m.whatsapp_phone),
+    call_phone: telephone(m.call_phone),
+    consent: true,
+  };
+}
+
+/** « Studio meublé à Bastos », « Chambre à Melen » ; vide tant que le type ou le quartier manque. */
+export function titrePropose(type: TypeLogement | null, meuble: boolean | null, nomQuartier: string | null): string {
+  if (type === null || !nomQuartier) {
+    return '';
+  }
+  const nom = nomTypeMeuble(type, meuble === true);
+  return $localize`:@@annonce.titrePropose:${nom}:type: à ${nomQuartier}:quartier:`;
+}
+
+/** L'annonce telle que les visiteurs la verront dans les résultats. */
+export function carteApercu(m: ModeleAnnonce, nomQuartier: string, photo: PhotoCarte | null): Carte {
+  const mois = auMois(m);
+  const nuit = aLaNuit(m);
+  const loyer = mois ? nombre(m.price_month) : null;
+  const commission = avecCommission(m) ? nombre(m.agent_commission) : null;
+  const entree =
+    loyer === null ? null : calculerEntree(loyer, nombre(m.advance_months) ?? 0, nombre(m.deposit_months) ?? 0, commission);
+  return {
+    reference: '',
+    slug: '',
+    title: m.title.trim() || titrePropose(m.type, m.furnished, nomQuartier),
+    type: m.type ?? 'chambre',
+    furnished: m.furnished === true,
+    publisher: m.publisher ?? 'proprietaire',
+    quartier: { slug: m.quartier ?? '', name: nomQuartier },
+    photo,
+    price_month: loyer,
+    entry_total: entree?.total ?? null,
+    commission: entree && commission !== null ? commission : null,
+    price_night: nuit ? nombre(m.price_night) : null,
+    price_week: nuit ? nombre(m.price_week) : null,
+    stay: null,
+    published_at: null,
+    confirmed_at: null,
+    freshness_at: null,
+  };
+}

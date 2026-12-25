@@ -1,7 +1,8 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SessionService } from './commun/session.service';
-import { BarreMobile } from './ui/barre-mobile/barre-mobile';
+import { urlCourante } from './commun/url-courante';
+import { BarreMobile, surPublier } from './ui/barre-mobile/barre-mobile';
 import { EnTete } from './ui/en-tete/en-tete';
 import { HorsLigne } from './ui/hors-ligne/hors-ligne';
 import { Messages } from './ui/messages/messages';
@@ -14,9 +15,13 @@ import { Sprite } from './ui/sprite/sprite';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',
+  host: { '[class.sans-barre]': 'sansBarre()' },
 })
 export class App {
   private readonly contenu = viewChild.required<ElementRef<HTMLElement>>('contenu');
+  private readonly url = urlCourante();
+  /** Pendant la publication, la barre des onglets laisse la place à celle de la page, qui suit le défilement. */
+  protected readonly sansBarre = computed(() => surPublier(this.url()));
 
   constructor() {
     // Après le premier affichage : la page s'affiche sans attendre l'API, puis l'en-tête montre qui est connecté.

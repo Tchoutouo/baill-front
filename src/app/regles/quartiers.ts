@@ -11,3 +11,8 @@ export function quartiersPopulaires(quartiers: Quartier[], n = 8): Quartier[] {
     .sort((a, b) => annonces(b) - annonces(a) || a.name.localeCompare(b.name, 'fr'))
     .slice(0, n);
 }
+
+/** Pour chercher un quartier sans tenir compte des accents ni des majuscules. */
+export function sansAccents(texte: string): string {
+  return texte.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+}

@@ -1,0 +1,70 @@
+<header class="ptop">
+  <div class="ptop-row">
+    <button type="button" class="b" (click)="retour()" aria-label="Retour" i18n-aria-label="@@publier.retour"><bn-icone nom="i-back" /></button>
+    <h1 class="t" i18n="@@entete.publier">Publier une annonce</h1>
+    <span class="n" i18n="@@publier.etapeSur">Étape {{ etape() }} sur 5</span>
+  </div>
+  <div class="prog" aria-hidden="true">
+    @for (n of etapes; track n) {
+      <i [class.on]="n <= etape()"></i>
+    }
+  </div>
+</header>
+
+<form class="pbody" novalidate (submit)="valider($event)">
+  @if (retrouve()) {
+    <div class="retrouve" role="status">
+      <p i18n="@@publier.retrouve">Votre brouillon a été retrouvé.</p>
+      <button type="button" (click)="recommencer()" i18n="@@publier.recommencer">Recommencer</button>
+    </div>
+  }
+
+  @switch (etape()) {
+    @case (1) {
+      <bn-etape-logement [champs]="f" />
+    }
+    @case (2) {
+      <bn-etape-photos [photos]="photos" [erreur]="erreurPhotos()" />
+    }
+    @case (3) {
+      <bn-etape-prix [champs]="f" />
+    }
+    @case (4) {
+      <bn-etape-details [champs]="f" />
+    }
+    @case (5) {
+      <bn-etape-contact [champs]="f" [couverture]="couverture()" />
+    }
+  }
+
+  <div class="pbar">
+    @if (alerte(); as a) {
+      <div class="alerte" role="alert">
+        <p>{{ a.texte }}</p>
+        @if (a.revoirPhotos) {
+          <button type="button" (click)="revoirPhotos()" i18n="@@publier.revoirPhotos">Revoir les photos</button>
+        }
+      </div>
+    }
+    @if (garde()) {
+      <p class="saved"><bn-icone nom="i-check" /><span i18n="@@publier.garde">Brouillon gardé sur ce téléphone</span></p>
+    }
+    <button type="submit" class="btn-full" [attr.aria-disabled]="f().submitting() ? 'true' : null">
+      @if (etape() < 5) {
+        <ng-container i18n="@@publier.continuer">Continuer</ng-container>
+      } @else if (attentePhotos()) {
+        <ng-container i18n="@@publier.envoiPhotos">Envoi des photos… ({{ photos.tokens().length }} sur {{ photos.elements().length }})</ng-container>
+      } @else if (f().submitting()) {
+        <ng-container i18n="@@publier.envoiEnCours">Envoi de l'annonce…</ng-container>
+      } @else {
+        <ng-container i18n="@@publier.envoyer">Envoyer l'annonce</ng-container>
+      }
+    </button>
+  </div>
+</form>
+
+<bn-feuille #feuilleCode titre="Vérifiez votre numéro" i18n-titre="@@codeSms.verifiez" (fermee)="codeFerme()">
+  @if (codeOuvert()) {
+    <bn-code-sms class="dans-feuille" [telephone]="numeroCode()" [titreVerification]="false" (connecte)="connecte()" />
+  }
+</bn-feuille>

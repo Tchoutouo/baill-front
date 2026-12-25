@@ -5,6 +5,7 @@ import { ReferentielService } from '../../api/referentiel.service';
 import { NUITS_MAX, nuitsEntre } from '../../regles/calcul';
 import { nomMeuble, nomType } from '../../regles/etiquettes';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
+import { sansAccents } from '../../regles/quartiers';
 import { Icone } from '../../ui/icone/icone';
 import { iconeEquipement } from '../../ui/icone/icones';
 
@@ -43,11 +44,6 @@ function versModele(f: Filtres): ModeleFiltres {
 function montant(texte: string): number | null {
   const chiffres = texte.replace(/\D/g, '');
   return chiffres === '' ? null : Math.min(Number(chiffres), PRIX_MAX);
-}
-
-/** Pour chercher un quartier sans tenir compte des accents ni des majuscules. */
-function sansAccents(texte: string): string {
-  return texte.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
 }
 
 let suivant = 0;

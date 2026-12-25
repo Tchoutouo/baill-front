@@ -14,6 +14,11 @@ export function surFiche(url: string): boolean {
   return url.split(/[?#]/)[0].startsWith('/annonce/');
 }
 
+/** La publication a sa propre barre en bas (« Continuer », « Envoyer l'annonce »). */
+export function surPublier(url: string): boolean {
+  return url.split(/[?#]/)[0] === '/publier';
+}
+
 /** La barre du bas des petits écrans (moins de 900 px), fixée en bas, au-dessus de la zone du geste d'accueil. */
 @Component({
   selector: 'bn-barre-mobile',
@@ -94,5 +99,5 @@ export function surFiche(url: string): boolean {
 export class BarreMobile {
   private readonly url = urlCourante();
   protected readonly explorer = computed(() => dansExplorer(this.url()));
-  protected readonly cachee = computed(() => surFiche(this.url()));
+  protected readonly cachee = computed(() => surFiche(this.url()) || surPublier(this.url()));
 }

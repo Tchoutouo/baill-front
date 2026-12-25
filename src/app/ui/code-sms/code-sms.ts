@@ -23,7 +23,7 @@ import { User } from '../../api/modeles';
 import { SessionService } from '../../commun/session.service';
 import { AIDE_WHATSAPP } from '../../config';
 import { estAnglais } from '../../regles/langue';
-import { masquerTelephone, normaliserTelephone, telephoneLisible, validerTelephone } from '../../regles/telephone';
+import { masquerTelephone, normaliserTelephone, pourSaisie, validerTelephone } from '../../regles/telephone';
 
 type Etape = 'numero' | 'code' | 'noms';
 type CodeErreur =
@@ -70,15 +70,6 @@ function erreurAffichee(e: ErreurApi): Erreur {
   }
 }
 
-/** « 6 99 12 34 56 » pour un numéro camerounais : le champ affiche déjà +237. */
-function pourSaisie(telephone: string | null): string {
-  if (!telephone) {
-    return '';
-  }
-  const e164 = normaliserTelephone(telephone);
-  return e164 ? telephoneLisible(e164).replace(/^\+237 /, '') : telephone;
-}
-
 /**
  * La connexion par code SMS, en trois temps : le numéro, le code reçu, puis les noms pour un premier compte.
  * Émet `connecte` une fois la session ouverte.
@@ -93,6 +84,8 @@ function pourSaisie(telephone: string | null): string {
 export class CodeSms {
   /** Le numéro déjà connu (celui de l'annonce, du compte), pour pré-remplir le champ. */
   readonly telephone = input<string | null>(null);
+  /** Faux dans une feuille déjà titrée « Vérifiez votre numéro » : le titre n'est pas répété. */
+  readonly titreVerification = input(true);
   readonly connecte = output<User>();
 
   private readonly auth = inject(AuthApi);

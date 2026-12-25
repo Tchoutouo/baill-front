@@ -59,3 +59,12 @@ export function telephoneLisible(e164: string): string {
   const trouve = /^\+237(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(e164);
   return trouve ? `+237 ${trouve.slice(1).join(' ')}` : e164;
 }
+
+/** « 6 99 12 34 56 » pour un numéro camerounais, à mettre dans un champ qui affiche déjà +237. */
+export function pourSaisie(telephone: string | null): string {
+  if (!telephone) {
+    return '';
+  }
+  const e164 = normaliserTelephone(telephone);
+  return e164 ? telephoneLisible(e164).replace(/^\+237 /, '') : telephone;
+}

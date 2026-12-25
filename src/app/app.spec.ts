@@ -1,23 +1,27 @@
-import { LOCALE_ID, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Component, LOCALE_ID, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router, Routes } from '@angular/router';
 import { ReferentielService } from './api/referentiel.service';
 import { App } from './app';
 import { SessionService } from './commun/session.service';
 
 let verifierSession: ReturnType<typeof vi.fn<() => Promise<null>>>;
+let fixture: ComponentFixture<App>;
 
-async function monter(): Promise<HTMLElement> {
+@Component({ template: '' })
+class Vide {}
+
+async function monter(routes: Routes = []): Promise<HTMLElement> {
   verifierSession = vi.fn(async () => null);
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([]),
+      provideRouter(routes),
       { provide: LOCALE_ID, useValue: 'fr' },
       { provide: ReferentielService, useValue: { quartiersCarte: signal([]) } },
       { provide: SessionService, useValue: { verifierSession, utilisateur: signal(null) } },
     ],
   });
-  const fixture = TestBed.createComponent(App);
+  fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   return fixture.nativeElement as HTMLElement;
 }
@@ -42,6 +46,17 @@ describe('App', () => {
 
     expect(clic.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(element.querySelector('main#contenu'));
+  });
+
+  it('pendant la publication, aucune place gardée pour la barre du bas, que la page remplace', async () => {
+    const element = await monter([
+      { path: '', component: Vide },
+      { path: 'publier', component: Vide },
+    ]);
+    expect(element.classList.contains('sans-barre')).toBe(false);
+    await TestBed.inject(Router).navigateByUrl('/publier');
+    await fixture.whenStable();
+    expect(element.classList.contains('sans-barre')).toBe(true);
   });
 
   it('vérifie la session une fois, après le premier rendu', async () => {
