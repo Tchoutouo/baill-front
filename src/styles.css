@@ -181,3 +181,10 @@ h3 {
     scroll-behavior: auto !important;
   }
 }
+
+/* La barre compacte de l'accueil couvre le haut de l'écran : le focus clavier ne doit pas s'y cacher. */
+@media (max-width: 899.98px) {
+  html:has(.barre-compacte) {
+    scroll-padding-top: 64px;
+  }
+}

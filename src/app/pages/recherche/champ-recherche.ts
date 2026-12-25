@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, DestroyRef, inject, input, linkedSignal, signal } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, finalize, map, of } from 'rxjs';
@@ -77,6 +77,8 @@ const TEXTE_MAX = 200;
       border-radius: 20px;
       padding: 12px 10px 10px 15px;
       box-shadow: 0 10px 24px -18px rgba(23, 114, 69, 0.7);
+      /* Aligné à gauche même dans un bloc centré, comme l'accueil sur ordinateur. */
+      text-align: start;
     }
     .boite:has(input:focus-visible) {
       outline: 3px solid var(--green);
@@ -287,6 +289,8 @@ export class ChampRecherche {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly champ = viewChild.required<ElementRef<HTMLInputElement>>('champ');
+
   protected readonly texte = linkedSignal(() => this.phrase());
   protected readonly enCours = signal(false);
   protected readonly ecoute = signal(false);
@@ -296,6 +300,11 @@ export class ChampRecherche {
     $localize`:@@champ.exemple1:Studio meublé à Bastos pour le week-end`,
     $localize`:@@champ.exemple2:Appartement à Odza avec forage`,
   ];
+
+  /** Place le focus dans le champ, sans faire défiler : la page qui appelle s'en charge. */
+  focaliser(): void {
+    this.champ().nativeElement.focus({ preventScroll: true });
+  }
 
   protected envoyer(e: Event): void {
     e.preventDefault();

@@ -1,0 +1,395 @@
+:host {
+  display: block;
+  padding-bottom: 8px;
+}
+
+/* Téléphone : la marque, la recherche, puis les blocs l'un sous l'autre (accueil-complet.html, « En haut »). */
+.marque-mobile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 12px;
+  background: #fff;
+}
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 16px;
+}
+/* Une zone de 44 px pour le doigt. */
+.avatar::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+h1 {
+  margin: 0;
+  padding: 16px 16px 2px;
+  font-family: var(--f-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.sous-ligne {
+  margin: 0;
+  padding: 2px 16px 0;
+  color: var(--slate);
+  font-size: 13px;
+  line-height: 1.4;
+}
+bn-champ-recherche {
+  margin: 12px 14px 0;
+}
+
+.quartiers h2 {
+  margin: 0;
+  padding: 16px 16px 8px;
+  font-family: var(--f-ui);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.quartiers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 14px 16px;
+  list-style: none;
+}
+.quartiers a {
+  display: inline-block;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pilule);
+  background: #fff;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.quartiers a:hover {
+  border-color: var(--green);
+  color: var(--green-deep);
+}
+
+/* Le bandeau jaune : le seul élément voyant de la page. */
+.bandeau {
+  margin: 4px 14px 6px;
+  padding: 20px 18px 18px;
+  border-radius: 22px;
+  background: var(--taxi);
+  color: var(--ink);
+}
+.bandeau h2 {
+  margin: 0 0 12px;
+  font-family: var(--f-display);
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.bandeau p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.bandeau ul {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.bandeau li {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.bandeau li bn-icone {
+  margin-top: 2px;
+  font-size: 16px;
+  stroke-width: 2.6;
+}
+.bandeau a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bandeau a bn-icone {
+  font-size: 15px;
+}
+
+.bailleurs {
+  margin: 2px 14px 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+}
+.bailleurs h2 {
+  margin: 0 0 6px;
+  font-family: var(--f-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.bailleurs p {
+  margin: 0 0 14px;
+  color: var(--slate);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.bouton-sombre {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.bouton-sombre bn-icone {
+  font-size: 17px;
+}
+.apercu {
+  display: none;
+}
+
+/* La barre compacte, fixée en haut quand le champ principal est sorti de l'écran. */
+.barre-compacte {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 10px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  animation: descendre 0.2s ease-out;
+}
+.pilule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-pilule);
+  background: #fff;
+  color: var(--slate);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.pilule bn-icone {
+  color: var(--ink);
+  font-size: 16px;
+}
+@keyframes descendre {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barre-compacte {
+    animation: none;
+  }
+}
+
+/* Ordinateur : le haut en blanc, centré, puis les blocs sur la largeur de la page (accueil-complet.html, « Sur ordinateur »). */
+@media (min-width: 900px) {
+  .marque-mobile,
+  .barre-compacte {
+    display: none;
+  }
+  .haut {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 52px 40px 36px;
+    background: #fff;
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: 52px;
+    letter-spacing: -0.02em;
+  }
+  .sous-ligne {
+    margin: 0 0 24px;
+    padding: 0;
+    font-size: 17px;
+  }
+  bn-champ-recherche {
+    width: 100%;
+    max-width: 860px;
+    margin: 0;
+  }
+  .quartiers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .quartiers h2 {
+    margin-right: 2px;
+    padding: 0;
+    color: var(--slate);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .quartiers ul {
+    justify-content: center;
+    gap: 8px;
+    padding: 0;
+  }
+  .quartiers a {
+    padding: 8px 14px;
+    background: var(--bg);
+    font-size: 14px;
+  }
+
+  .suite {
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .rangee:has(section) {
+    padding: 30px 40px;
+  }
+
+  .bandeau {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 56px;
+    align-items: center;
+    margin: 6px 40px 10px;
+    padding: 46px 52px;
+    border-radius: 28px;
+  }
+  .bandeau h2 {
+    margin: 0;
+    font-size: 68px;
+    line-height: 0.96;
+    letter-spacing: -0.025em;
+  }
+  .bandeau p {
+    margin: 0 0 16px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  .bandeau ul {
+    margin: 0 0 20px;
+  }
+  .bandeau li {
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .bandeau li bn-icone {
+    font-size: 19px;
+  }
+  .bandeau a {
+    gap: 8px;
+    padding: 10px 16px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    font-size: 15.5px;
+    text-decoration: none;
+  }
+  .bandeau a:hover {
+    background: var(--ink);
+    color: var(--taxi);
+  }
+  .bandeau a bn-icone {
+    font-size: 17px;
+  }
+
+  .bailleurs {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 48px;
+    align-items: center;
+    margin: 10px 40px 44px;
+    padding: 36px 40px;
+    border-radius: 24px;
+  }
+  .bailleurs h2 {
+    margin: 0 0 10px;
+    font-size: 30px;
+    line-height: 1.1;
+  }
+  .bailleurs p {
+    max-width: 46ch;
+    margin: 0 0 22px;
+    font-size: 16.5px;
+    line-height: 1.5;
+  }
+  .bouton-sombre {
+    display: inline-flex;
+    padding: 13px 20px;
+    font-size: 15.5px;
+  }
+  .bouton-sombre:hover {
+    background: var(--green-deep);
+  }
+  .apercu {
+    display: block;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--bg);
+  }
+  .depot {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    border: 2px dashed #afc2b4;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--slate);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .depot > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .depot bn-icone {
+    font-size: 26px;
+  }
+  .apercu b {
+    display: block;
+    margin: 10px 0 2px;
+    font-size: 15px;
+  }
+  .apercu small {
+    display: block;
+    color: var(--slate);
+    font-size: 13px;
+  }
+}
