@@ -20,7 +20,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       width: 100%;
       height: 100%;
       stroke: currentColor;
-      fill: none;
+      fill: var(--icone-remplissage, none);
       stroke-linecap: round;
       stroke-linejoin: round;
     }
