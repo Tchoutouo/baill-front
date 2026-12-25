@@ -1,59 +1,97 @@
-# Bailleurnet
+# BailleurNet, le front
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+Le site de BailleurNet : des meublés à la nuit et des logements au mois, à Yaoundé. Angular 22, rendu côté serveur, en français et en anglais.
 
-## Development server
+## Lancer en local
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Il faut Node 24, et l'API (`baill-back`) lancée sur le port 8010 avec les annonces de démonstration (`php artisan migrate --seed`) et `FRONTEND_URL=http://127.0.0.1:4200` dans son `.env` : voir son README.
 
 ```bash
-ng generate component component-name
+npm ci
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Ouvrir http://127.0.0.1:4200, et pas `localhost` : le cookie de session de l'API n'est envoyé qu'à cette adresse.
+
+Le site en anglais : `npm run start:en`, à la même adresse.
+
+## Tests
 
 ```bash
-ng generate --help
+npm test
+npm run test:scripts
+npm run e2e
 ```
 
-## Building
+- `npm test` : les tests unitaires (Vitest).
+- `npm run test:scripts` : les tests des scripts de `scripts/`.
+- `npm run e2e` : les parcours de bout en bout (Playwright). Ils lancent leur propre API sur le port 8012, avec la base `baill_e2e` vidée à chaque fois, et le front sur le port 4300.
 
-To build the project run:
+## Traductions
+
+Les textes sont écrits en français dans le code et marqués pour la traduction. Après un changement de texte :
 
 ```bash
-ng build
+npm run i18n
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Puis compléter `src/locale/messages.en.json` : le script dit quelles traductions manquent et lesquelles ne servent plus.
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Rendu côté serveur
 
 ```bash
-ng test
+npm run build
+npm run serve:ssr
 ```
 
-## Running end-to-end tests
+Le serveur écoute alors sur http://127.0.0.1:4000.
 
-For end-to-end (e2e) testing, run:
+## Variables du serveur
+
+| Variable | Rôle | Par défaut |
+| --- | --- | --- |
+| `PORT` | Le port d'écoute. | `4000` |
+| `API_URL_INTERNE` | L'adresse de l'API vue du serveur, sans `/api/v1` (`http://web` dans le docker-compose du back). | L'adresse publique du build (`BN_API_URL`). |
+| `NG_ALLOWED_HOSTS` | Des noms d'hôte acceptés en plus de ceux du build, séparés par des virgules. | Aucun : le build accepte `localhost`, `127.0.0.1`, `bailleurnet.com` et `www.bailleurnet.com`. |
+| `PROXIES_DE_CONFIANCE` | Les proxys dont on croit l'adresse du visiteur qu'ils transmettent, dans la syntaxe « trust proxy » d'Express. | `loopback, linklocal, uniquelocal` |
+
+## Réglages au build
+
+Dans `angular.json`, sous `define`, pour chaque configuration :
+
+- `BN_API_URL` : l'adresse publique de l'API (`https://api.bailleurnet.com/api/v1` en production).
+- `BN_SITE_URL` : l'adresse du site (`https://bailleurnet.com`), pour les liens canoniques, le plan du site et `robots.txt`.
+- `BN_AIDE_WHATSAPP` : le numéro WhatsApp d'aide de l'équipe, par exemple `+237 6XX XX XX XX`. Il est vide pour l'instant, et les liens d'aide (pied de page, écran du code SMS, Mes annonces) n'apparaissent pas : **l'équipe doit le remplir** avant la mise en ligne.
+
+## Docker
 
 ```bash
-ng e2e
+docker build -t bailleurnet-front:latest .
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+C'est l'image qu'attend le `docker-compose.prod.yml` du back (service `front`). Le serveur y tourne sous l'utilisateur `node`, écoute sur le port 4000, et Docker vérifie qu'il répond en lisant `/robots.txt`.
 
-## Additional Resources
+Pour l'essayer seule avec l'API locale, sur http://127.0.0.1:4310. Avec Docker Engine sous Linux :
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```bash
+docker run --rm --network host -e PORT=4310 -e API_URL_INTERNE=http://127.0.0.1:8010 bailleurnet-front:latest
+```
+
+Avec Docker Desktop, dont le réseau « host » est celui de sa machine virtuelle :
+
+```bash
+docker run --rm -p 127.0.0.1:4310:4310 -e PORT=4310 -e API_URL_INTERNE=http://host.docker.internal:8010 bailleurnet-front:latest
+```
+
+Le serveur rend alors les pages avec l'API locale ; dans le navigateur, le build de production appelle l'API publique (`BN_API_URL`).
+
+## Ancienne application
+
+L'ancien front est sur la branche `up-app` :
+
+```bash
+git switch up-app
+npm ci
+```
+
+Relancer `npm ci` après chaque changement de branche : les dépendances ne sont pas les mêmes.
