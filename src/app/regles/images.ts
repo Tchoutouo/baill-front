@@ -20,3 +20,20 @@ export function plusGrande(tailles: TaillePhoto[]): string | null {
 export function plusPetite(tailles: TaillePhoto[]): string | null {
   return parLargeur(tailles)[0]?.url ?? null;
 }
+
+/** Largeur minimale d'une photo d'annonce, la même que celle du back. */
+export const LARGEUR_MIN_PHOTO = 400;
+
+/**
+ * Taille de la photo réduite avant l'envoi : la largeur ramenée à `max` au plus, proportions gardées ;
+ * null sous 400 px de large.
+ */
+export function dimensionsCibles(largeur: number, hauteur: number, max = 1600): { largeur: number; hauteur: number } | null {
+  if (largeur < LARGEUR_MIN_PHOTO) {
+    return null;
+  }
+  if (largeur <= max) {
+    return { largeur, hauteur };
+  }
+  return { largeur: max, hauteur: Math.round((hauteur * max) / largeur) };
+}
