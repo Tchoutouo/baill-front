@@ -1,0 +1,92 @@
+import { formatDate } from '@angular/common';
+import { estAnglais } from './langue';
+
+// Yaoundé : UTC+1 toute l'année, sans heure d'été. Toutes les dates se lisent à ce calendrier,
+// quel que soit le fuseau du téléphone ou du serveur.
+const FUSEAU = '+0100';
+const DECALAGE_MS = 3_600_000;
+const JOUR_MS = 86_400_000;
+const JOUR_SEUL = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Le jour du calendrier de Yaoundé (AAAA-MM-JJ) pour un instant. */
+export function jourYaounde(instant: Date): string {
+  return new Date(instant.getTime() + DECALAGE_MS).toISOString().slice(0, 10);
+}
+
+/** Les jours de calendrier de `de` à `a` (jours AAAA-MM-JJ), négatif si `a` vient avant ; NaN si l'un ne se lit pas. */
+export function joursEntre(de: string, a: string): number {
+  return Math.round((minuit(a) - minuit(de)) / JOUR_MS);
+}
+
+function minuit(jour: string): number {
+  if (!JOUR_SEUL.test(jour)) {
+    return NaN;
+  }
+  const t = Date.UTC(Number(jour.slice(0, 4)), Number(jour.slice(5, 7)) - 1, Number(jour.slice(8, 10)));
+  // Le 30 février n'existe pas : Date.UTC le changerait en 2 mars.
+  return new Date(t).toISOString().slice(0, 10) === jour ? t : NaN;
+}
+
+/** Un jour seul devient midi à Yaoundé : formaté en +0100, il reste ce jour-là quel que soit le fuseau du poste. */
+function instant(jourOuIso: string): string {
+  return JOUR_SEUL.test(jourOuIso) ? `${jourOuIso}T12:00:00+01:00` : jourOuIso;
+}
+
+/** « il y a 3 jours », « hier », « la semaine dernière »… compté en jours du calendrier de Yaoundé. */
+export function ilYA(iso: string, maintenant: Date, locale: string): string {
+  // Une date un peu en avance (horloge du téléphone) compte pour aujourd'hui.
+  const jours = Math.max(0, joursEntre(jourYaounde(new Date(iso)), jourYaounde(maintenant)));
+  const texte = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const passe = (n: number) => (n === 0 ? 0 : -n);
+  if (jours < 7) {
+    return texte.format(passe(jours), 'day');
+  }
+  if (jours < 30) {
+    return texte.format(passe(Math.floor(jours / 7)), 'week');
+  }
+  if (jours < 365) {
+    return texte.format(passe(Math.floor(jours / 30)), 'month');
+  }
+  return texte.format(passe(Math.floor(jours / 365)), 'year');
+}
+
+/** « Ven. 8 janv. » ou « Fri 8 Jan », pour un jour (AAAA-MM-JJ) ou un instant. */
+export function dateCourte(jour: string, locale: string): string {
+  const texte = formatDate(instant(jour), 'EEE d MMM', locale, FUSEAU);
+  return texte.charAt(0).toLocaleUpperCase(locale) + texte.slice(1);
+}
+
+/** « Du 8 au 11 janv. », « Du 30 janv. au 2 févr. » ; en anglais « 8–11 Jan », « 30 Jan – 2 Feb ». */
+export function plageDates(arrivee: string, depart: string, locale: string): string {
+  const { j1, m1, j2, m2, memeMois } = bornes(arrivee, depart, 'MMM', locale);
+  if (estAnglais(locale)) {
+    return memeMois ? `${j1}\u2013${j2} ${m2}` : `${j1} ${m1} \u2013 ${j2} ${m2}`;
+  }
+  return memeMois ? `Du ${j1} au ${j2} ${m2}` : `Du ${j1} ${m1} au ${j2} ${m2}`;
+}
+
+/** « du 8 au 11 janvier », « du 30 janvier au 2 février » ; en anglais « from 8 to 11 January ». */
+export function datesLongues(arrivee: string, depart: string, locale: string): string {
+  const { j1, m1, j2, m2, memeMois } = bornes(arrivee, depart, 'MMMM', locale);
+  if (estAnglais(locale)) {
+    return memeMois ? `from ${j1} to ${j2} ${m2}` : `from ${j1} ${m1} to ${j2} ${m2}`;
+  }
+  return memeMois ? `du ${j1} au ${j2} ${m2}` : `du ${j1} ${m1} au ${j2} ${m2}`;
+}
+
+function bornes(arrivee: string, depart: string, formatMois: string, locale: string) {
+  const jour = (j: string) => formatDate(instant(j), 'd', locale, FUSEAU);
+  const mois = (j: string) => formatDate(instant(j), formatMois, locale, FUSEAU);
+  const cle = (j: string) => formatDate(instant(j), 'yyyy-MM', 'en', FUSEAU);
+  return { j1: jour(arrivee), m1: mois(arrivee), j2: jour(depart), m2: mois(depart), memeMois: cle(arrivee) === cle(depart) };
+}
+
+/** Depuis quand (jour ou instant) : en mois entiers, puis en années entières à partir de 12 mois. */
+export function anciennete(depuis: string, maintenant: Date): { unite: 'mois' | 'ans'; n: number } {
+  const debut = JOUR_SEUL.test(depuis) ? depuis : jourYaounde(new Date(depuis));
+  const fin = jourYaounde(maintenant);
+  const [a1, m1, j1] = debut.split('-').map(Number);
+  const [a2, m2, j2] = fin.split('-').map(Number);
+  const mois = Math.max(0, (a2 - a1) * 12 + (m2 - m1) - (j2 < j1 ? 1 : 0));
+  return mois >= 12 ? { unite: 'ans', n: Math.floor(mois / 12) } : { unite: 'mois', n: mois };
+}

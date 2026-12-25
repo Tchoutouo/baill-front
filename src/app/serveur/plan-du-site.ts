@@ -1,4 +1,5 @@
 import { PlanDuSite } from '../api/modeles';
+import { jourYaounde } from '../regles/dates';
 
 const XML: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
 
@@ -6,13 +7,10 @@ function echapper(texte: string): string {
   return texte.replace(/[&<>"']/g, (c) => XML[c]);
 }
 
-/** La date du jour à Yaoundé (AAAA-MM-JJ), ou null si la date ne se lit pas. */
+/** Le jour de Yaoundé (AAAA-MM-JJ) d'une date de l'API, ou null si elle ne se lit pas. */
 function jourAYaounde(iso: string): string | null {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Douala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  return Number.isNaN(date.getTime()) ? null : jourYaounde(date);
 }
 
 /**
