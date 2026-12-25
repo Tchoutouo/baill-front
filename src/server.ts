@@ -4,13 +4,22 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
+import compression from 'compression';
 import express from 'express';
 import { join } from 'node:path';
+import { ipVisiteur } from './app/serveur/ip';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+
+// Pages et fichiers compressés, avant tout le reste.
+app.use(compression());
+
+// Derrière le proxy (nginx, Docker), req.ip est l'adresse du visiteur, lue dans X-Forwarded-For.
+// PROXIES_DE_CONFIANCE suit la syntaxe « trust proxy » d'Express ; par défaut, les adresses locales et privées.
+app.set('trust proxy', process.env['PROXIES_DE_CONFIANCE'] ?? 'loopback, linklocal, uniquelocal');
 
 /**
  * Example Express Rest API endpoints can be defined here.
@@ -39,8 +48,9 @@ app.use(
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
+  // REQUEST_CONTEXT : l'adresse du visiteur, transmise à l'API par serveurInterceptor.
   angularApp
-    .handle(req)
+    .handle(req, { ip: ipVisiteur(req.ip) })
     .then((response) =>
       response ? writeResponseToNodeResponse(response, res) : next(),
     )

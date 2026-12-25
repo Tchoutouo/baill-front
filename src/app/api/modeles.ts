@@ -1,0 +1,290 @@
+// Les types du contrat de l'API (plan du back, « Contrat de l'API »). Les noms des champs sont ceux de l'API.
+
+export type Periode = 'mois' | 'nuit';
+export type TypeLogement = 'chambre' | 'studio' | 'appartement' | 'maison';
+export type Publieur = 'proprietaire' | 'agent';
+export type StatutAnnonce = 'brouillon' | 'en_attente' | 'en_ligne' | 'refusee' | 'masquee' | 'louee' | 'retiree';
+export type RaisonMasquage = 'disponibilite' | 'equipe';
+export type Motif = 'frais_de_visite' | 'deja_loue' | 'prix_faux' | 'photos_fausses' | 'arnaque' | 'autre';
+export type Role = 'super_admin' | 'admin' | 'annonceur';
+export type StatutCompte = 'actif' | 'bloque';
+export type Decision =
+  | 'accepte'
+  | 'refuse'
+  | 'modifications_acceptees'
+  | 'modifications_refusees'
+  | 'masque'
+  | 'retire'
+  | 'remis'
+  | 'signalements_classes';
+
+export interface TaillePhoto {
+  w: number;
+  url: string;
+}
+
+export interface PhotoCarte {
+  color: string | null;
+  width: number | null;
+  height: number | null;
+  sizes: TaillePhoto[];
+}
+
+export interface Photo extends PhotoCarte {
+  token: string;
+  status: 'en_cours' | 'prete' | 'echec';
+}
+
+export interface QuartierCourt {
+  slug: string;
+  name: string;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Carte {
+  reference: string;
+  slug: string;
+  title: string;
+  type: TypeLogement;
+  furnished: boolean;
+  publisher: Publieur;
+  quartier: QuartierCourt;
+  /** La couverture. */
+  photo: PhotoCarte | null;
+  price_month: number | null;
+  entry_total: number | null;
+  /** Celle de l'agent, comprise dans entry_total ; null pour un propriétaire ou sans prix au mois. */
+  commission: number | null;
+  price_night: number | null;
+  price_week: number | null;
+  /** Si l'arrivée et le départ sont donnés et qu'il y a un prix par nuit. */
+  stay: { nights: number; total: number } | null;
+  published_at: string | null;
+  confirmed_at: string | null;
+  freshness_at: string | null;
+}
+
+export interface Equipement {
+  code: string;
+  label_fr: string;
+  label_en: string;
+}
+
+/** L'argent à verser à l'entrée, tel que l'API le calcule. */
+export interface EntreeCalculee {
+  advance: number;
+  deposit: number;
+  commission: number | null;
+  total: number;
+}
+
+export interface Entree extends EntreeCalculee {
+  advance_months: number;
+  deposit_months: number;
+}
+
+export interface Fiche extends Omit<Carte, 'quartier' | 'stay'> {
+  /** map : position du quartier ou de son quartier de rattachement. */
+  quartier: QuartierCourt & { map: Point | null };
+  description: string;
+  landmark: string | null;
+  photos: PhotoCarte[];
+  equipments: Equipement[];
+  entry: Entree | null;
+  stay_deposit: number | null;
+  stay: { nights: number; nights_cost: number; deposit: number; total: number } | null;
+  publisher_info: { kind: Publieur; first_name: string | null; initial: string | null; member_since: string | null };
+}
+
+export interface StatsOnglet {
+  count: number;
+  /** null sous 5 annonces. */
+  median: number | null;
+}
+
+export interface Quartier {
+  slug: string;
+  name: string;
+  map: Point | null;
+  /** Slug du quartier de rattachement. */
+  parent: string | null;
+  neighbors: QuartierCourt[];
+  /** null pour un quartier rattaché. */
+  stats: { mois: StatsOnglet; nuit: StatsOnglet } | null;
+}
+
+export interface MetaPage {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface Page<T> {
+  data: T[];
+  meta: MetaPage;
+}
+
+export type FiltreRetirable = 'type' | 'meuble' | 'quartier' | 'min' | 'max' | 'equipements';
+
+export interface PageRecherche {
+  data: Carte[];
+  meta: MetaPage & {
+    tabs: { mois: number; nuit: number };
+    /** null dès que la liste a un résultat. */
+    neighbors: { quartiers: QuartierCourt[]; data: Carte[] } | null;
+    /** Pour chaque filtre présent, le nombre d'annonces sans ce seul filtre ; null dès que la liste a un résultat. */
+    without_filter: Partial<Record<FiltreRetirable, number>> | null;
+  };
+}
+
+/** Les filtres de la recherche, tels que l'adresse de la page les porte (tâche 7). */
+export interface Filtres {
+  periode: Periode;
+  type: TypeLogement | null;
+  meuble: boolean | null;
+  quartier: string[];
+  min: number | null;
+  max: number | null;
+  equipements: string[];
+  arrivee: string | null;
+  depart: string | null;
+}
+
+/** Les filtres compris dans une phrase (« comprendre »). */
+export interface FiltresCompris {
+  periode: Periode | null;
+  type: TypeLogement | null;
+  meuble: boolean | null;
+  quartier: QuartierCourt[];
+  min: number | null;
+  max: number | null;
+  arrivee: string | null;
+  depart: string | null;
+  nuits: number | null;
+  equipements: string[];
+  non_compris: string;
+}
+
+export interface Comprehension {
+  filters: FiltresCompris;
+  source: 'regles' | 'regles+ia';
+  tabs: { mois: number; nuit: number };
+}
+
+export interface User {
+  id: number;
+  phone: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  role: Role;
+  locale: string;
+  created_at: string | null;
+  /** Listes de l'équipe seulement. */
+  status?: StatutCompte;
+  listings_count?: number;
+}
+
+/** Les champs d'une annonce que le bailleur remplit (tâche 9 du back). */
+export interface ChampsAnnonce {
+  publisher: Publieur;
+  furnished: boolean;
+  type: TypeLogement;
+  /** Slug du quartier. */
+  quartier: string;
+  landmark: string | null;
+  /** Jetons des photos, dans l'ordre. */
+  photos: string[];
+  price_month: number | null;
+  advance_months: number | null;
+  deposit_months: number | null;
+  agent_commission: number | null;
+  price_night: number | null;
+  price_week: number | null;
+  stay_deposit: number | null;
+  /** Codes des équipements. */
+  equipments: string[];
+  title: string;
+  description: string;
+  whatsapp_phone: string | null;
+  call_phone: string | null;
+}
+
+export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos'> {
+  photos: Photo[];
+  reference: string;
+  slug: string;
+  status: StatutAnnonce;
+  hidden_reason: RaisonMasquage | null;
+  refusal: { code: string; label: string | null; text: string | null } | null;
+  pending: { fields: string[]; since: string | null } | null;
+  counters: { views: number; whatsapp: number; calls: number };
+  entry: EntreeCalculee | null;
+  submitted_at: string | null;
+  published_at: string | null;
+  confirmed_at: string | null;
+  /** Date du masquage sans confirmation. */
+  confirm_before: string | null;
+}
+
+export interface Proprietaire {
+  id: number;
+  phone: string;
+  first_name: string | null;
+  last_name: string | null;
+  status: StatutCompte;
+}
+
+export interface AnnonceEquipe extends AnnonceBailleur {
+  owner: Proprietaire & { created_at: string | null };
+  /** Valeurs en ligne des champs en relecture. */
+  live: Partial<Omit<ChampsAnnonce, 'photos'> & { photos: Photo[] }> | null;
+  history: {
+    decision: Decision;
+    reason_code: string | null;
+    reason_text: string | null;
+    /** null pour une action du bailleur ou du système. */
+    by: { first_name: string | null; last_name: string | null } | null;
+    at: string | null;
+  }[];
+  open_reports: number;
+}
+
+export interface SignalementEquipe {
+  annonce: { reference: string; title: string; status: StatutAnnonce; hidden_reason: RaisonMasquage | null; owner: Proprietaire };
+  reports: { reason: Motif; comment: string | null; reporter_phone: string | null; created_at: string | null }[];
+  visit_fee: boolean;
+  since: string | null;
+}
+
+export interface Tableau {
+  en_ligne: number;
+  en_attente: number;
+  signalements_ouverts: number;
+  contacts_semaine: number;
+}
+
+export interface MotifRefus {
+  code: string;
+  label_fr: string;
+  label_en: string;
+}
+
+export interface LienConfirmation {
+  reference: string;
+  title: string;
+  type: TypeLogement;
+  quartier: QuartierCourt;
+  status: StatutAnnonce;
+  hidden_reason: RaisonMasquage | null;
+}
+
+export interface PlanDuSite {
+  quartiers: { ville: string; slug: string }[];
+  annonces: { reference: string; slug: string; ville: string; quartier: string; updated_at: string | null }[];
+}
