@@ -6,7 +6,8 @@ import { annonceBailleur } from './annonces';
 /** Le bailleur des annonces de test : Brice Talla, actif, inscrit le 10 mars 2026. */
 export const proprietaire = {
   id: 7,
-  phone: '+237677001122',
+  phone: '+237677001122' as string | null,
+  email: null as string | null,
   first_name: 'Brice',
   last_name: 'Talla',
   status: 'actif' as const,
@@ -56,6 +57,7 @@ export function utilisateur(changements: Partial<User> = {}): User {
     first_name: 'Nadine',
     last_name: 'Mbarga',
     email: null,
+    email_verified: false,
     role: 'annonceur',
     locale: 'fr',
     created_at: '2026-05-02T10:00:00+01:00',

@@ -8,15 +8,19 @@ import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import { dateLongue } from '../../regles/dates';
-import { telephoneLisible } from '../../regles/telephone';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Pagination } from '../../ui/pagination/pagination';
-import { Confirmer, MESSAGES_EQUIPE, nomComplet, nomRole, sessionPerdue } from './commun';
+import { Confirmer, contactLisible, MESSAGES_EQUIPE, nomComplet, nomRole, sessionPerdue } from './commun';
 import { numeroPage } from './relecture';
 
 /** Les chiffres d'une recherche par numéro ; moins de deux chiffres, c'est la liste complète. */
-export function chiffresRecherche(saisie: string | null | undefined): string | null {
-  const chiffres = (saisie ?? '').replace(/\D/g, '');
+export function texteRecherche(saisie: string | null | undefined): string | null {
+  const texte = (saisie ?? '').trim();
+  // Avec « @ » ou une lettre, un morceau d'email, cherché tel quel (comme le back) ; sinon les chiffres du numéro.
+  if (/[@\p{L}]/u.test(texte)) {
+    return texte.length >= 2 ? texte : null;
+  }
+  const chiffres = texte.replace(/\D/g, '');
   return chiffres.length >= 2 ? chiffres : null;
 }
 
@@ -34,21 +38,21 @@ export function chiffresRecherche(saisie: string | null | undefined): string | n
       <h1 i18n="@@equipe.utilisateurs">Utilisateurs</h1>
       <form class="recherche" role="search" novalidate (submit)="chercher($event)">
         <div class="champ">
-          <label for="recherche-numero" i18n="@@equipe.numero">Numéro</label>
-          <input id="recherche-numero" type="search" inputmode="tel" autocomplete="off" [value]="saisie()" (input)="saisir($event)" />
+          <label for="recherche-numero" i18n="@@equipe.numeroOuEmail">Numéro ou email</label>
+          <input id="recherche-numero" type="search" autocomplete="off" [value]="saisie()" (input)="saisir($event)" />
         </div>
         <button type="submit" class="bouton principal" i18n="@@equipe.chercher">Chercher</button>
       </form>
 
       @if (liste.hasValue()) {
         @if (comptes().length === 0) {
-          <p class="vide" i18n="@@equipe.utilisateurs.vide">Aucun compte ne correspond à ce numéro.</p>
+          <p class="vide" i18n="@@equipe.utilisateurs.aucun">Aucun compte ne correspond à cette recherche.</p>
         } @else {
           <ul class="liste">
             @for (u of comptes(); track u.id) {
               <li class="utilisateur carte">
                 <div class="qui">
-                  <b>{{ nom(u) }}</b>&ngsp;<span class="numero">{{ numero(u.phone) }}</span>
+                  <b>{{ nom(u) }}</b>&ngsp;<span class="numero">{{ contact(u) }}</span>
                 </div>
                 &ngsp;<div class="infos">
                   <span class="pill">{{ role(u) }}</span>&ngsp;<span class="pill" [class.ko]="u.status === 'bloque'" [class.on]="u.status !== 'bloque'">{{
@@ -151,7 +155,7 @@ export class Utilisateurs {
   private readonly feuille = viewChild.required<Feuille>('feuille');
 
   protected readonly numeroPage = computed(() => numeroPage(this.page()));
-  private readonly recherche = computed(() => chiffresRecherche(this.telephone()));
+  private readonly recherche = computed(() => texteRecherche(this.telephone()));
   protected readonly liste = rxResource({
     params: () => ({ telephone: this.recherche(), page: this.numeroPage() }),
     stream: ({ params }) => this.api.utilisateurs(params.telephone, params.page),
@@ -171,8 +175,8 @@ export class Utilisateurs {
     return nomComplet(u);
   }
 
-  protected numero(phone: string): string {
-    return telephoneLisible(phone);
+  protected contact(u: User): string {
+    return contactLisible(u);
   }
 
   protected role(u: User): string {
@@ -199,7 +203,7 @@ export class Utilisateurs {
     e.preventDefault();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { telephone: chiffresRecherche(this.saisie()), page: null },
+      queryParams: { telephone: texteRecherche(this.saisie()), page: null },
       queryParamsHandling: 'merge',
     });
   }

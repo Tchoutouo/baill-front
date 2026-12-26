@@ -178,10 +178,14 @@ export interface Comprehension {
 
 export interface User {
   id: number;
-  phone: string;
+  /** Null pour un compte créé avec Google ou un email. */
+  phone: string | null;
+  /** Les numéros confirmés par SMS (+237…) : réponses du compte connecté seulement. */
+  confirmed_phones?: string[];
   first_name: string | null;
   last_name: string | null;
   email: string | null;
+  email_verified: boolean;
   role: Role;
   locale: string;
   created_at: string | null;
@@ -234,7 +238,8 @@ export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos'> {
 
 export interface Proprietaire {
   id: number;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   first_name: string | null;
   last_name: string | null;
   status: StatutCompte;

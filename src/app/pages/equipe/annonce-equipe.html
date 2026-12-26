@@ -13,9 +13,9 @@
     @if (bailleur(); as b) {
       <p class="bailleur">
         @if (b.inscrit) {
-          <span i18n="@@equipe.annonce.bailleur">Bailleur&nbsp;: {{ b.nom }}, {{ b.numero }}, inscrit le {{ b.inscrit }}</span>
+          <span i18n="@@equipe.annonce.bailleur">Bailleur&nbsp;: {{ b.nom }}, {{ b.contact }}, inscrit le {{ b.inscrit }}</span>
         } @else {
-          <span i18n="@@equipe.annonce.bailleurSansDate">Bailleur&nbsp;: {{ b.nom }}, {{ b.numero }}</span>
+          <span i18n="@@equipe.annonce.bailleurSansDate">Bailleur&nbsp;: {{ b.nom }}, {{ b.contact }}</span>
         }
         @if (b.bloque) {
           &ngsp;<span class="pill ko" i18n="@@equipe.compteBloque">Compte bloqué</span>

@@ -5,9 +5,14 @@ import { Motif, RaisonMasquage, Role, StatutAnnonce } from '../../api/modeles';
 import { SessionService } from '../../commun/session.service';
 import { telephoneLisible } from '../../regles/telephone';
 
-/** « Brice Talla » ; sans nom, le numéro lisible. */
-export function nomComplet(p: { first_name: string | null; last_name: string | null; phone: string }): string {
-  return [p.first_name, p.last_name].filter((n) => n && n.trim() !== '').join(' ') || telephoneLisible(p.phone);
+/** « Brice Talla » ; sans nom, le contact. */
+export function nomComplet(p: { first_name: string | null; last_name: string | null; phone: string | null; email?: string | null }): string {
+  return [p.first_name, p.last_name].filter((n) => n && n.trim() !== '').join(' ') || contactLisible(p);
+}
+
+/** Le numéro lisible ; un compte créé avec Google ou un email peut ne pas en avoir : son email, sinon « — ». */
+export function contactLisible(p: { phone: string | null; email?: string | null }): string {
+  return p.phone ? telephoneLisible(p.phone) : p.email || '—';
 }
 
 /** L'état d'une annonce, pour l'équipe : le masquage dit par qui. */

@@ -7,7 +7,9 @@
         <ng-container i18n="@@compte.titre">Mon compte</ng-container>
       }
     </h1>
-    <p class="numero" i18n="@@compte.numero">Numéro&nbsp;: {{ lisible(u.phone) }}</p>
+    @if (u.phone) {
+      <p class="numero" i18n="@@compte.numero">Numéro&nbsp;: {{ lisible(u.phone) }}</p>
+    }
 
     <ul class="raccourcis">
       <li>

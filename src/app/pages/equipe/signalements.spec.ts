@@ -9,6 +9,7 @@ import {
   champ,
   dialogue,
   propre,
+  proprietaire,
   refusApi,
   signalementEquipe,
   taper,
@@ -28,7 +29,7 @@ const autre = signalementEquipe({
     title: 'Studio à Essos',
     status: 'masquee',
     hidden_reason: 'equipe',
-    owner: { id: 8, phone: '+237655443322', first_name: 'Joël', last_name: 'Abena', status: 'bloque' },
+    owner: { id: 8, phone: '+237655443322', email: null, first_name: 'Joël', last_name: 'Abena', status: 'bloque' },
   },
   reports: [{ reason: 'prix_faux', comment: null, reporter_phone: null, created_at: '2026-12-22T10:00:00+01:00' }],
   visit_fee: false,
@@ -92,6 +93,13 @@ describe('Signalements', () => {
     );
     expect(propre(fiche('BN-5000')!.querySelector('.rapports li')?.textContent)).toBe("Le prix n'est pas le bon Sans numéro le 22 décembre 2026");
     expect(fiche('BN-4821')!.querySelector('a')?.getAttribute('href')).toBe('/equipe/annonces/BN-4821');
+  });
+
+  it("affiche l'email d'un bailleur sans numéro", async () => {
+    const annonce = { ...signalementEquipe().annonce, owner: { ...proprietaire, phone: null, email: 'awa@exemple.cm' } };
+    signalements = vi.fn(() => of(unePage([signalementEquipe({ annonce })])));
+    await ouvrir();
+    expect(propre(fiche('BN-4821')!.textContent)).toContain('Bailleur : Brice Talla, awa@exemple.cm');
   });
 
   it("les actions selon l'annonce et son bailleur", async () => {

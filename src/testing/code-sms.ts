@@ -8,6 +8,8 @@ export const brice: User = {
   first_name: 'Brice',
   last_name: 'Talla',
   email: null,
+  email_verified: false,
+  confirmed_phones: ['+237677001122'],
   role: 'annonceur',
   locale: 'fr',
   created_at: null,

@@ -19,7 +19,7 @@ import { Feuille } from '../../ui/feuille/feuille';
 import { FicheCorps } from '../fiche/fiche-corps';
 import { DatesSejour } from '../fiche/vrai-prix';
 import { Introuvable } from '../introuvable/introuvable';
-import { MESSAGES_EQUIPE, nomComplet, nomEtat, NoteEquipe, sessionPerdue, teinteEtat } from './commun';
+import { contactLisible, MESSAGES_EQUIPE, nomComplet, nomEtat, NoteEquipe, sessionPerdue, teinteEtat } from './commun';
 
 /**
  * Les décisions possibles, selon l'état : en attente ou avec des modifications proposées, « Accepter » et « Refuser » ;
@@ -188,7 +188,7 @@ export class PageAnnonceEquipe {
     const o = this.annonce.value().owner;
     return {
       nom: nomComplet(o),
-      numero: telephoneLisible(o.phone),
+      contact: contactLisible(o),
       inscrit: o.created_at ? dateLongue(o.created_at, this.locale) : null,
       bloque: o.status === 'bloque',
     };

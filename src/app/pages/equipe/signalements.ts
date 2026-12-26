@@ -11,7 +11,7 @@ import { dateLongue } from '../../regles/dates';
 import { telephoneLisible } from '../../regles/telephone';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Pagination } from '../../ui/pagination/pagination';
-import { Confirmer, MESSAGES_EQUIPE, nomComplet, nomEtat, nomMotif, NoteEquipe, sessionPerdue, teinteEtat } from './commun';
+import { Confirmer, contactLisible, MESSAGES_EQUIPE, nomComplet, nomEtat, nomMotif, NoteEquipe, sessionPerdue, teinteEtat } from './commun';
 import { numeroPage } from './relecture';
 
 type ActionSignalement =
@@ -45,7 +45,7 @@ type ActionSignalement =
                   }
                 </p>
                 <p class="meta">
-                  <span i18n="@@equipe.annonce.bailleurSansDate">Bailleur&nbsp;: {{ nom(s.annonce.owner) }}, {{ numero(s.annonce.owner.phone) }}</span>
+                  <span i18n="@@equipe.annonce.bailleurSansDate">Bailleur&nbsp;: {{ nom(s.annonce.owner) }}, {{ contact(s.annonce.owner) }}</span>
                   @if (s.annonce.owner.status === 'bloque') {
                     &ngsp;<span class="pill ko" i18n="@@equipe.compteBloque">Compte bloqué</span>
                   }
@@ -233,6 +233,11 @@ export class Signalements {
     return nomComplet(p);
   }
 
+  protected contact(p: Proprietaire): string {
+    return contactLisible(p);
+  }
+
+  /** Le numéro de la personne qui a signalé. */
   protected numero(phone: string): string {
     return telephoneLisible(phone);
   }

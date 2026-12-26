@@ -7,9 +7,9 @@ import { User } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
-import { normaliserTelephone, telephoneLisible, validerTelephone } from '../../regles/telephone';
+import { normaliserTelephone, validerTelephone } from '../../regles/telephone';
 import { Feuille } from '../../ui/feuille/feuille';
-import { Confirmer, MESSAGES_EQUIPE, nomComplet, nomRole, sessionPerdue } from './commun';
+import { Confirmer, contactLisible, MESSAGES_EQUIPE, nomComplet, nomRole, sessionPerdue } from './commun';
 
 const INTERDIT = () => $localize`:@@equipe.membres.interdit:Impossible sur votre propre compte ou sur un super admin.`;
 
@@ -74,7 +74,7 @@ const INTERDIT = () => $localize`:@@equipe.membres.interdit:Impossible sur votre
           @for (m of liste.value(); track m.id) {
             <li class="membre carte">
               <div>
-                <b>{{ nomDe(m) }}</b>&ngsp;<span class="numero">{{ lisible(m.phone) }}</span>&ngsp;<span class="pill">{{ role(m) }}</span>
+                <b>{{ nomDe(m) }}</b>&ngsp;<span class="numero">{{ contact(m) }}</span>&ngsp;<span class="pill">{{ role(m) }}</span>
               </div>
               @if (retirable(m)) {
                 &ngsp;<button type="button" class="bouton danger" [disabled]="enCours()" (click)="demanderRetrait(m)" i18n="@@equipe.membres.retirer">Retirer de l'équipe</button>
@@ -157,8 +157,8 @@ export class Membres {
     return nomComplet(m);
   }
 
-  protected lisible(phone: string): string {
-    return telephoneLisible(phone);
+  protected contact(m: User): string {
+    return contactLisible(m);
   }
 
   protected role(m: User): string {

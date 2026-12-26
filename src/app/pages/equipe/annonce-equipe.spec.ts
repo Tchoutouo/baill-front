@@ -182,6 +182,11 @@ describe('PageAnnonceEquipe', () => {
     expect(lien?.getAttribute('href')).toBe('/equipe/signalements');
   });
 
+  it("affiche l'email d'un bailleur sans numéro", async () => {
+    await ouvrir(annonceEquipe({ owner: { ...annonceEquipe().owner, phone: null, email: 'awa@exemple.cm' } }));
+    expect(page()).toContain('Bailleur : Brice Talla, awa@exemple.cm, inscrit le 10 mars 2026');
+  });
+
   it("l'aperçu de la fiche, tel que les visiteurs la verront", async () => {
     await ouvrir();
     expect(propre(el.querySelector('bn-fiche-corps .titre')?.textContent)).toBe('Chambre moderne');

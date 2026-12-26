@@ -52,15 +52,35 @@ describe('Utilisateurs', () => {
   it('cherche avec les chiffres tapés', async () => {
     const el = await ouvrir();
     expect(utilisateurs).toHaveBeenLastCalledWith(null, 1);
-    taper(champ(el, 'Numéro'), '6 99 12');
+    taper(champ(el, 'Numéro ou email'), '6 99 12');
     bouton(el, 'Chercher').click();
     await stable();
     expect(utilisateurs).toHaveBeenLastCalledWith('69912', 1);
     // Un seul chiffre : la liste complète.
-    taper(champ(harness.routeNativeElement!, 'Numéro'), '6');
+    taper(champ(harness.routeNativeElement!, 'Numéro ou email'), '6');
     bouton(harness.routeNativeElement!, 'Chercher').click();
     await stable();
     expect(utilisateurs).toHaveBeenLastCalledWith(null, 1);
+  });
+
+  it('cherche un email tel quel, sans les espaces autour', async () => {
+    const el = await ouvrir();
+    taper(champ(el, 'Numéro ou email'), ' Awa@Exemple ');
+    bouton(el, 'Chercher').click();
+    await stable();
+    expect(utilisateurs).toHaveBeenLastCalledWith('Awa@Exemple', 1);
+    expect(harness.routeNativeElement!.querySelector('input[type="search"]')?.getAttribute('inputmode')).toBeNull();
+    // Des lettres seules cherchent aussi dans les emails.
+    taper(champ(harness.routeNativeElement!, 'Numéro ou email'), 'ngono');
+    bouton(harness.routeNativeElement!, 'Chercher').click();
+    await stable();
+    expect(utilisateurs).toHaveBeenLastCalledWith('ngono', 1);
+  });
+
+  it("affiche l'email d'un bailleur sans numéro", async () => {
+    utilisateurs = vi.fn(() => of(unePage([utilisateur({ phone: null, email: 'awa@exemple.cm' })])));
+    const el = await ouvrir();
+    expect(propre(ligne(el, 'Nadine').textContent)).toContain('Nadine Mbarga awa@exemple.cm Annonceur');
   });
 
   it('chaque compte : nom, numéro, rôle, état, annonces, inscription', async () => {

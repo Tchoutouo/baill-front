@@ -22,6 +22,7 @@ const brice: User = {
   first_name: 'Brice',
   last_name: 'Talla',
   email: null,
+  email_verified: false,
   role: 'annonceur',
   locale: 'fr',
   created_at: null,
@@ -109,6 +110,12 @@ describe('Compte', () => {
     expect(champ('English').checked).toBe(false);
     expect(TestBed.inject(Title).getTitle()).toBe('Mon compte | BailleurNet');
     expect(TestBed.inject(Meta).getTag('name="robots"')?.content).toBe('noindex,follow');
+  });
+
+  it('sans numéro, pas de ligne « Numéro »', async () => {
+    await creer({ ...brice, phone: null, email: 'awa@exemple.cm' });
+    expect(el.querySelector('.numero')).toBeNull();
+    expect(texte('h1')).toBe('Bonjour Brice');
   });
 
   it('sans prénom : « Mon compte »', async () => {

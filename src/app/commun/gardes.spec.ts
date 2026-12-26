@@ -15,7 +15,7 @@ describe('gardes', () => {
   });
 
   function avec(role: Role): void {
-    utilisateur = { id: 1, phone: '+237699123456', first_name: 'Brice', last_name: 'Talla', email: null, role, locale: 'fr', created_at: null };
+    utilisateur = { id: 1, phone: '+237699123456', first_name: 'Brice', last_name: 'Talla', email: null, email_verified: false, role, locale: 'fr', created_at: null };
   }
 
   /** Le résultat de la garde : true, ou l'adresse de redirection. */
