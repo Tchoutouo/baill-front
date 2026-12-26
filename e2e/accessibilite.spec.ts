@@ -7,7 +7,17 @@ test('aucune violation AA', async ({ page }) => {
   const fiche = await page.locator('bn-carte-annonce a.lien').first().getAttribute('href');
   expect(fiche).toBeTruthy();
 
-  const adresses = ['/', '/recherche?periode=mois', fiche ?? '', '/publier', '/connexion', '/favoris', '/comment-ca-marche'];
+  const adresses = [
+    '/',
+    '/recherche?periode=mois',
+    fiche ?? '',
+    '/publier',
+    '/connexion',
+    '/connexion?mode=inscription',
+    '/mot-de-passe/nouveau?token=essai&email=awa%40exemple.cm',
+    '/favoris',
+    '/comment-ca-marche',
+  ];
   const violations: string[] = [];
   for (const adresse of adresses) {
     await page.goto(adresse);

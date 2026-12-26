@@ -18,7 +18,8 @@ test('signaler une annonce', async ({ page, browser }) => {
   // Les frais de visite passent en tête de la liste de l'équipe.
   const equipe = await autreContexte(browser);
   const admin = await equipe.newPage();
-  await seConnecter(admin, superAdmin());
+  const { numero, motDePasse } = superAdmin();
+  await seConnecter(admin, numero, motDePasse);
   await admin.goto('/equipe/signalements');
   const premier = admin.locator('article.signalee').first();
   await expect(premier).toContainText(reference);

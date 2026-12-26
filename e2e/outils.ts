@@ -3,7 +3,7 @@ import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs'
 import { join } from 'node:path';
 
 export const ADRESSE = 'http://127.0.0.1:4300';
-/** Le numéro du super admin du lancement, écrit par global-setup.ts. */
+/** Le numéro et le mot de passe du super admin du lancement, écrits par global-setup.ts. */
 export const FICHIER_ETAT = join(__dirname, '.etat.json');
 const JOURNAL = join(__dirname, '../../baill-back/storage/logs/laravel.log');
 
@@ -84,35 +84,12 @@ export async function lireCode(numero: string, deja = 0): Promise<string> {
   }
 }
 
-/**
- * Se connecte par /connexion : numéro, code lu dans le journal, puis prénom et nom à la première connexion.
- * Le back impose une minute entre deux codes pour un même numéro (le super admin sert à plusieurs parcours) :
- * si le code est demandé trop tôt, attendre le délai annoncé puis redemander.
- */
-export async function seConnecter(page: Page, numero: string, noms?: { prenom: string; nom: string }): Promise<void> {
+/** Se connecte par /connexion avec un email ou un numéro et son mot de passe, puis attend de quitter /connexion. */
+export async function seConnecter(page: Page, identifiant: string, motDePasse: string): Promise<void> {
   await page.goto('/connexion');
-  await page.getByLabel('Numéro de téléphone').fill(numero.replace(/^\+237/, ''));
-  const champCode = page.getByLabel('Code à 6 chiffres');
-  const tropTot = page.getByText(/Attendez \d+ secondes? avant de redemander un code\./);
-  for (let essai = 1; ; essai++) {
-    const deja = codesEnvoyes(numero).length;
-    await page.getByRole('button', { name: 'Recevoir le code' }).click();
-    await expect(champCode.or(tropTot)).toBeVisible({ timeout: 15_000 });
-    if (await champCode.isVisible()) {
-      await champCode.fill(await lireCode(numero, deja));
-      break;
-    }
-    if (essai === 3) {
-      throw new Error(`Code refusé trois fois pour ${numero}.`);
-    }
-    const secondes = Number(/(\d+)/.exec(await tropTot.innerText())?.[1] ?? '60');
-    await page.waitForTimeout((secondes + 1) * 1000);
-  }
-  if (noms) {
-    await page.getByLabel('Prénom').fill(noms.prenom);
-    await page.getByLabel('Nom', { exact: true }).fill(noms.nom);
-    await page.getByRole('button', { name: 'Continuer' }).click();
-  }
+  await page.getByLabel('Email ou numéro').fill(identifiant);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(motDePasse);
+  await page.getByRole('main').getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith('/connexion'), { timeout: 20_000 });
 }
 
@@ -134,7 +111,8 @@ export async function photoTest(page: Page): Promise<Buffer> {
   }
 }
 
-/** Le numéro du super admin créé par global-setup.ts pour ce lancement. */
-export function superAdmin(): string {
-  return (JSON.parse(readFileSync(FICHIER_ETAT, 'utf8')) as { superAdmin: string }).superAdmin;
+/** Le super admin créé par global-setup.ts pour ce lancement : son numéro et son mot de passe. */
+export function superAdmin(): { numero: string; motDePasse: string } {
+  const etat = JSON.parse(readFileSync(FICHIER_ETAT, 'utf8')) as { superAdmin: string; motDePasse: string };
+  return { numero: etat.superAdmin, motDePasse: etat.motDePasse };
 }

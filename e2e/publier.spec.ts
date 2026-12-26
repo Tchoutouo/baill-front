@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { autreContexte, expect, lireCode, numeroAleatoire, photoTest, seConnecter, superAdmin, test } from './outils';
 
 /** 40 caractères. */
@@ -39,17 +40,23 @@ test("publier, relire, voir l'annonce en ligne", async ({ page, browser }) => {
   await continuer();
 
   await expect(page.getByText('Étape 5 sur 5')).toBeVisible();
-  await page.getByLabel('Numéro WhatsApp').fill(numero.replace(/^\+237/, ''));
+  // Nom exact : la feuille « Confirmez votre numéro WhatsApp », fermée, porte aussi ces mots.
+  await page.getByLabel('Numéro WhatsApp', { exact: true }).fill(numero.replace(/^\+237/, ''));
   await page.getByText("J'accepte que ces numéros soient donnés", { exact: false }).click();
   await page.getByRole('button', { name: "Envoyer l'annonce" }).click();
 
-  // Première connexion de ce numéro, dans la feuille : code, puis prénom et nom.
-  const feuille = page.locator('dialog[open]');
-  await feuille.getByRole('button', { name: 'Recevoir le code' }).click();
-  await feuille.getByLabel('Code à 6 chiffres').fill(await lireCode(numero));
-  await feuille.getByLabel('Prénom').fill('Paul');
-  await feuille.getByLabel('Nom', { exact: true }).fill('Parcours');
-  await feuille.getByRole('button', { name: 'Continuer' }).click();
+  // Pas encore de compte : la feuille propose d'en créer un, le numéro WhatsApp déjà dans « Email ou numéro ».
+  const inscription = page.getByRole('dialog', { name: 'Créez votre compte' });
+  await expect(inscription.getByLabel('Email ou numéro')).not.toHaveValue('');
+  await inscription.getByLabel('Prénom').fill('Paul');
+  await inscription.getByLabel('Nom', { exact: true }).fill('Parcours');
+  await inscription.getByLabel('Mot de passe', { exact: true }).fill(randomBytes(12).toString('base64url'));
+  await inscription.getByRole('button', { name: 'Créer mon compte' }).click();
+
+  // Puis le numéro WhatsApp, confirmé une fois par SMS.
+  const confirmation = page.getByRole('dialog', { name: 'Confirmez votre numéro WhatsApp' });
+  await confirmation.getByRole('button', { name: 'Recevoir le code' }).click();
+  await confirmation.getByLabel('Code à 6 chiffres').fill(await lireCode(numero));
   await page.waitForURL(/\/compte\/annonces\?envoyee=BN-\d+/, { timeout: 30_000 });
   const reference = new URL(page.url()).searchParams.get('envoyee') ?? '';
   const carte = page.locator('article.annonce', { hasText: reference });
@@ -58,7 +65,8 @@ test("publier, relire, voir l'annonce en ligne", async ({ page, browser }) => {
   // L'équipe relit et accepte.
   const equipe = await autreContexte(browser);
   const relecteur = await equipe.newPage();
-  await seConnecter(relecteur, superAdmin());
+  const admin = superAdmin();
+  await seConnecter(relecteur, admin.numero, admin.motDePasse);
   await relecteur.goto('/equipe/relecture');
   await relecteur.locator('a.annonce', { hasText: reference }).click();
   await relecteur.getByRole('button', { name: 'Accepter', exact: true }).click();
