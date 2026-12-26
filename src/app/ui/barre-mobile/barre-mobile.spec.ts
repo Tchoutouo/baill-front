@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { BarreMobile } from './barre-mobile';
@@ -70,5 +70,14 @@ describe('BarreMobile', () => {
 
   it('reste visible hors des fiches', async () => {
     expect((await surLaPage('/recherche')).classList.contains('cachee')).toBe(false);
+  });
+
+  it("cachée, elle ne crée pas ses liens : rien à hydrater sur une fiche, et ils reviennent en la quittant", async () => {
+    const element = await surLaPage('/annonce/BN-2317/studio');
+    expect(element.querySelector('nav')).toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/recherche');
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(element.classList.contains('cachee')).toBe(false);
+    expect(element.querySelectorAll('nav a').length).toBe(4);
   });
 });

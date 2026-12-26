@@ -26,7 +26,7 @@ function carte(n: number): Carte {
   };
 }
 
-async function monter(annonces: Carte[], minimum?: number): Promise<HTMLElement> {
+async function monter(annonces: Carte[], minimum?: number, prioritaires?: number): Promise<HTMLElement> {
   TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LOCALE_ID, useValue: 'fr' }] });
   const fixture = TestBed.createComponent(Rangee);
   fixture.componentRef.setInput('titre', 'Meublés à la nuit');
@@ -36,6 +36,9 @@ async function monter(annonces: Carte[], minimum?: number): Promise<HTMLElement>
   fixture.componentRef.setInput('periode', 'nuit');
   if (minimum !== undefined) {
     fixture.componentRef.setInput('minimum', minimum);
+  }
+  if (prioritaires !== undefined) {
+    fixture.componentRef.setInput('prioritaires', prioritaires);
   }
   await fixture.whenStable();
   return fixture.nativeElement;
@@ -62,5 +65,22 @@ describe('Rangee', () => {
   it('un autre minimum', async () => {
     const e = await monter([carte(1)], 1);
     expect(e.querySelectorAll('bn-carte-annonce').length).toBe(1);
+  });
+
+  it('les photos des premières cartes se chargent tout de suite quand la rangée est en haut de la page', async () => {
+    const avecPhoto = (n: number): Carte => ({
+      ...carte(n),
+      photo: { color: '#cfd9d1', width: 800, height: 600, sizes: [{ w: 400, url: `/p/${n}/400.webp` }] },
+    });
+    const chargements = (e: HTMLElement) =>
+      [...e.querySelectorAll('bn-carte-annonce img')].map((img) => `${img.getAttribute('loading')} ${img.getAttribute('fetchpriority')}`);
+
+    expect(chargements(await monter([avecPhoto(1), avecPhoto(2), avecPhoto(3)], undefined, 2))).toEqual([
+      'eager high',
+      'eager high',
+      'lazy null',
+    ]);
+    TestBed.resetTestingModule();
+    expect(chargements(await monter([avecPhoto(1), avecPhoto(2), avecPhoto(3)]))).toEqual(['lazy null', 'lazy null', 'lazy null']);
   });
 });

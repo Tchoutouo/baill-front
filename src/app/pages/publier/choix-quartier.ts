@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { FormValueControl } from '@angular/forms/signals';
 import { ReferentielService } from '../../api/referentiel.service';
-import { sansAccents } from '../../regles/quartiers';
+import { ordreAlphabetique, sansAccents } from '../../regles/quartiers';
 
 interface Entree {
   slug: string;
@@ -163,7 +163,7 @@ export class ChoixQuartier implements FormValueControl<string | null> {
 
   private readonly tous = computed<Entree[]>(() =>
     [...this.referentiel.quartiers()]
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+      .sort((a, b) => ordreAlphabetique(a.name, b.name))
       .map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
   );
   protected readonly visibles = computed(() => {

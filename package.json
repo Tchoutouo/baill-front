@@ -10,7 +10,8 @@
     "test:scripts": "node --test scripts/*.test.mjs",
     "i18n": "ng extract-i18n --format json --output-path src/locale && node scripts/i18n-verifier.mjs",
     "icones": "node scripts/icones.mjs",
-    "serve:ssr": "node dist/bailleurnet/server/server.mjs"
+    "serve:ssr": "node dist/bailleurnet/server/server.mjs",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "private": true,
   "packageManager": "npm@11.17.0",
@@ -34,6 +35,7 @@
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@angular/localize": "22.3.4",
+    "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/figtree": "5.3.1",
     "@fontsource-variable/gabarito": "5.3.1",
     "@playwright/test": "1.66.1",
@@ -41,6 +43,7 @@
     "@types/express": "^5.0.1",
     "@types/node": "^22.12.0",
     "jsdom": "^31.0.0",
+    "lighthouse": "13.9.1",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"

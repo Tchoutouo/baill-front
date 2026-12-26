@@ -64,7 +64,16 @@
           >
           <ul class="cartes">
             @for (c of p.data; track c.reference; let i = $index) {
-              <li><bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [prioritaire]="i < 2" [sizes]="tailles" /></li>
+              <li>
+                @if (i < 2) {
+                  <bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [prioritaire]="true" [sizes]="tailles" />
+                } @else {
+                  <!-- Sous la ligne de flottaison du téléphone : hydratées une à une quand elles deviennent visibles. -->
+                  @defer (on immediate; hydrate on viewport) {
+                    <bn-carte-annonce [annonce]="c" [periode]="periode()" [dates]="dates()" [sizes]="tailles" />
+                  }
+                }
+              </li>
             }
           </ul>
           <bn-pagination [page]="recherche().page" [derniere]="p.meta.last_page" />

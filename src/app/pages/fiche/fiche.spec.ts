@@ -101,6 +101,13 @@ function carte(n: number): Carte {
 /** Laisse Angular rafraîchir la vue après un clic ou un événement. */
 const tic = () => new Promise((r) => setTimeout(r));
 
+/** requestIdleCallback remplacé : le travail lancé « quand le navigateur est libre » attend qu'on le lance. */
+function retenirTachesLibres(): () => void {
+  const enAttente: (() => void)[] = [];
+  vi.stubGlobal('requestIdleCallback', (f: () => void) => enAttente.push(f));
+  return () => enAttente.splice(0).forEach((f) => f());
+}
+
 /** Le texte d'un élément, les blancs du gabarit réduits ; les espaces insécables des prix restent. */
 function texte(el: HTMLElement, selecteur: string): string {
   return el.querySelector(selecteur)?.textContent?.replace(/[ \t\n\r]+/g, ' ').trim() ?? '';
@@ -172,6 +179,7 @@ describe('Fiche', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'clipboard');
   });
@@ -267,15 +275,30 @@ describe('Fiche', () => {
   });
 
   it('une vue par session', async () => {
+    const libre = retenirTachesLibres();
     configurer();
     await ouvrir(CHEMIN);
+    libre();
     expect(vue).toHaveBeenCalledTimes(1);
     expect(vue).toHaveBeenCalledWith('BN-2317');
     expect(JSON.parse(sessionStorage.getItem('bn.vues') ?? 'null')).toEqual(['BN-2317']);
 
     // Une seconde fiche créée dans la même session : la vue est déjà comptée.
     await ouvrir('/annonce/bn-2317');
+    libre();
     expect(vue).toHaveBeenCalledTimes(1);
+  });
+
+  it("la copie hors connexion et le compteur de vues attendent que le navigateur soit libre : ils sortent de l'hydratation", async () => {
+    const libre = retenirTachesLibres();
+    configurer();
+    await ouvrir(CHEMIN);
+    expect(vue).not.toHaveBeenCalled();
+    expect(localStorage.getItem('bn.hors-ligne')).toBeNull();
+
+    libre();
+    expect(vue).toHaveBeenCalledExactlyOnceWith('BN-2317');
+    expect((JSON.parse(localStorage.getItem('bn.hors-ligne') ?? '[]') as DonneesFiche[]).map((f) => f.reference)).toEqual(['BN-2317']);
   });
 
   it('aucune vue comptée sur le serveur', async () => {
@@ -288,8 +311,11 @@ describe('Fiche', () => {
 
   it('une erreur du compteur de vues est ignorée', async () => {
     configurer();
+    const libre = retenirTachesLibres();
     vue.mockReturnValue(throwError(() => new ErreurApi(429, 'trop_de_demandes', 'Trop de demandes.')));
     const el = await ouvrir(CHEMIN);
+    libre();
+    await stable();
     expect(vue).toHaveBeenCalledTimes(1);
     expect(texte(el, 'h1')).toBe('Studio meublé lumineux');
   });
@@ -447,8 +473,10 @@ describe('Fiche', () => {
   });
 
   it('chaque fiche chargée est gardée pour la consulter hors connexion', async () => {
+    const libre = retenirTachesLibres();
     configurer();
     await ouvrir(CHEMIN);
+    libre();
     const gardees = JSON.parse(localStorage.getItem('bn.hors-ligne') ?? '[]') as DonneesFiche[];
     expect(gardees.map((f) => f.reference)).toEqual(['BN-2317']);
     expect(gardees[0].description).toBe("Studio lumineux au deuxième étage d'une résidence calme.");

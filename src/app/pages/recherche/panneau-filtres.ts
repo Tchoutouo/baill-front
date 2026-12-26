@@ -5,7 +5,7 @@ import { ReferentielService } from '../../api/referentiel.service';
 import { NUITS_MAX, nuitsEntre } from '../../regles/calcul';
 import { nomMeuble, nomType } from '../../regles/etiquettes';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
-import { sansAccents } from '../../regles/quartiers';
+import { ordreAlphabetique, sansAccents } from '../../regles/quartiers';
 import { Icone } from '../../ui/icone/icone';
 import { iconeEquipement } from '../../ui/icone/icones';
 
@@ -113,7 +113,7 @@ export class PanneauFiltres {
   protected readonly rechercheQuartier = signal('');
 
   protected readonly quartiers = computed(() =>
-    [...this.referentiel.quartiers()].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
+    [...this.referentiel.quartiers()].sort((a, b) => ordreAlphabetique(a.name, b.name)).map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
   );
   private readonly cleRecherche = computed(() => sansAccents(this.rechercheQuartier().trim()));
 

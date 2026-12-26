@@ -38,7 +38,11 @@ describe('ReferentielService', () => {
       ],
     });
     await stable();
+    const compare = vi.spyOn(String.prototype, 'localeCompare');
     expect(service.quartiersCarte().map((q) => q.slug)).toEqual(['bastos', 'etoa-meki', 'tsinga']);
+    // Trié sans localeCompare : son premier appel coûte 10 ms pendant l'hydratation de chaque page.
+    expect(compare).not.toHaveBeenCalled();
+    compare.mockRestore();
     expect(service.quartiers()).toHaveLength(4);
     expect(service.quartier('obili')?.parent).toBe('melen');
     expect(service.nomQuartier('etoa-meki')).toBe('Étoa-Meki');

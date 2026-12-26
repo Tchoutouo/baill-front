@@ -1,12 +1,10 @@
 import { DOCUMENT, isPlatformBrowser, Location } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
-  Injector,
   input,
   linkedSignal,
   LOCALE_ID,
@@ -24,6 +22,7 @@ import { Fiche as DonneesFiche, Periode } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
 import { FavorisService } from '../../commun/favoris.service';
 import { HorsLigneService } from '../../commun/hors-ligne.service';
+import { quandLibre } from '../../commun/quand-libre';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SITE_URL } from '../../config';
@@ -84,7 +83,6 @@ export class Fiche {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
-  private readonly injector = inject(Injector);
   private readonly messages = inject(MessagesService);
   private readonly seo = inject(Seo);
   private readonly locale = inject(LOCALE_ID);
@@ -200,19 +198,20 @@ export class Fiche {
       });
     });
 
-    // Dans le navigateur : chaque fiche chargée est gardée, pour être relue sans connexion.
+    // Dans le navigateur : chaque fiche chargée est gardée, pour être relue sans connexion. Rien ne presse : quand le
+    // navigateur est libre, hors de l'hydratation de la fiche.
     effect(() => {
       if (this.navigateur && this.annonce.hasValue()) {
         const f = this.annonce.value();
-        untracked(() => this.horsLigne.garder(f));
+        untracked(() => quandLibre(() => this.horsLigne.garder(f)));
       }
     });
 
-    // Une vue par session, comptée dans le navigateur seulement, et jamais pour une copie.
+    // Une vue par session, comptée dans le navigateur seulement, jamais pour une copie, et quand le navigateur est libre.
     effect(() => {
       const ref = this.annonce.hasValue() ? this.annonce.value().reference : undefined;
       if (ref && this.navigateur) {
-        untracked(() => afterNextRender(() => this.compterVue(ref), { injector: this.injector }));
+        untracked(() => quandLibre(() => this.compterVue(ref)));
       }
     });
   }

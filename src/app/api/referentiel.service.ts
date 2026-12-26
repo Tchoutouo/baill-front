@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
 import { API_BASE } from '../config';
+import { ordreAlphabetique } from '../regles/quartiers';
 import { Equipement, Quartier } from './modeles';
 
 function donnees<T>(reponse: unknown): T[] {
@@ -30,7 +31,7 @@ export class ReferentielService {
   readonly quartiersCarte = computed<Quartier[]>(() =>
     this.quartiers()
       .filter((q) => q.map !== null && q.parent === null)
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+      .sort((a, b) => ordreAlphabetique(a.name, b.name)),
   );
 
   readonly equipements = computed<Equipement[]>(() => (this.ressourceEquipements.hasValue() ? this.ressourceEquipements.value() : []));

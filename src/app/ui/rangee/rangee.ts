@@ -20,8 +20,8 @@ import { CarteAnnonce } from '../carte-annonce/carte-annonce';
           }
         </div>
         <ul class="liste">
-          @for (annonce of annonces(); track annonce.reference) {
-            <li><bn-carte-annonce [annonce]="annonce" [periode]="periode()" [sizes]="tailles" /></li>
+          @for (annonce of annonces(); track annonce.reference; let i = $index) {
+            <li><bn-carte-annonce [annonce]="annonce" [periode]="periode()" [sizes]="tailles" [prioritaire]="i < prioritaires()" /></li>
           }
         </ul>
       </section>
@@ -109,6 +109,8 @@ export class Rangee {
   readonly annonces = input.required<Carte[]>();
   readonly periode = input.required<Periode>();
   readonly minimum = input(3);
+  /** Les premières cartes dont la photo se charge tout de suite : celles d'une rangée visible dès l'arrivée sur la page. */
+  readonly prioritaires = input(0);
 
   /** Une carte fait 214 px de large sur téléphone, un quart de la page sur ordinateur. */
   protected readonly tailles = '(min-width: 900px) 25vw, 214px';

@@ -93,6 +93,30 @@
                 "BN_SITE_URL": "'http://127.0.0.1:4200'",
                 "BN_AIDE_WHATSAPP": "''"
               }
+            },
+            "e2e": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "700kB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "6kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "localize": true,
+              "i18nMissingTranslation": "error",
+              "define": {
+                "BN_API_URL": "'http://127.0.0.1:8012/api/v1'",
+                "BN_SITE_URL": "'http://127.0.0.1:4300'",
+                "BN_AIDE_WHATSAPP": "''"
+              },
+              "serviceWorker": false,
+              "outputPath": "dist/e2e"
             }
           },
           "defaultConfiguration": "production"

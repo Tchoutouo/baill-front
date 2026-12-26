@@ -32,22 +32,43 @@ function instant(jourOuIso: string): string {
   return JOUR_SEUL.test(jourOuIso) ? `${jourOuIso}T12:00:00+01:00` : jourOuIso;
 }
 
+// Les mots d'Intl.RelativeTimeFormat (numeric: 'auto'), écrits ici : sa première construction coûte 15 ms
+// pendant l'hydratation de la fiche, quatre fois plus sur un téléphone d'entrée de gamme.
+// Pour chaque unité : la forme pour 1, puis celle pour plusieurs, où # devient le nombre.
+const IL_Y_A = {
+  fr: {
+    aujourdhui: 'aujourd\u2019hui',
+    jour: ['hier', 'il y a # jours'],
+    semaine: ['la semaine dernière', 'il y a # semaines'],
+    mois: ['le mois dernier', 'il y a # mois'],
+    an: ['l\u2019année dernière', 'il y a # ans'],
+  },
+  en: {
+    aujourdhui: 'today',
+    jour: ['yesterday', '# days ago'],
+    semaine: ['last week', '# weeks ago'],
+    mois: ['last month', '# months ago'],
+    an: ['last year', '# years ago'],
+  },
+} as const;
+
 /** « il y a 3 jours », « hier », « la semaine dernière »… compté en jours du calendrier de Yaoundé. */
 export function ilYA(iso: string, maintenant: Date, locale: string): string {
   // Une date un peu en avance (horloge du téléphone) compte pour aujourd'hui.
   const jours = Math.max(0, joursEntre(jourYaounde(new Date(iso)), jourYaounde(maintenant)));
-  const texte = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const passe = (n: number) => (n === 0 ? 0 : -n);
-  if (jours < 7) {
-    return texte.format(passe(jours), 'day');
+  const mots = IL_Y_A[estAnglais(locale) ? 'en' : 'fr'];
+  if (jours === 0) {
+    return mots.aujourdhui;
   }
-  if (jours < 30) {
-    return texte.format(passe(Math.floor(jours / 7)), 'week');
-  }
-  if (jours < 365) {
-    return texte.format(passe(Math.floor(jours / 30)), 'month');
-  }
-  return texte.format(passe(Math.floor(jours / 365)), 'year');
+  const [n, unite] =
+    jours < 7
+      ? [jours, mots.jour]
+      : jours < 30
+        ? [Math.floor(jours / 7), mots.semaine]
+        : jours < 365
+          ? [Math.floor(jours / 30), mots.mois]
+          : [Math.floor(jours / 365), mots.an];
+  return n === 1 ? unite[0] : unite[1].replace('#', String(n));
 }
 
 /** « Ven. 8 janv. » ou « Fri 8 Jan », pour un jour (AAAA-MM-JJ) ou un instant. */

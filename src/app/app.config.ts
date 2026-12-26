@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideClientHydration, withEventReplay, withI18nSupport } from '@angular/platform-browser';
+import { provideClientHydration, withI18nSupport, withIncrementalHydration } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { credentialsInterceptor, erreursInterceptor, serveurInterceptor } from './api/intercepteurs';
@@ -15,7 +15,7 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
-    provideClientHydration(withI18nSupport(), withEventReplay()),
+    provideClientHydration(withI18nSupport(), withIncrementalHydration()),
     // Dans cet ordre : erreursInterceptor reçoit aussi le délai dépassé de serveurInterceptor.
     provideHttpClient(withInterceptors([erreursInterceptor, serveurInterceptor, credentialsInterceptor])),
     // Hors du serveur de développement : enregistré quand l'app est stable, ou au plus tard après 30 secondes.

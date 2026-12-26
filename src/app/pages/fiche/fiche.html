@@ -31,16 +31,19 @@
       </div>
     </bn-fiche-corps>
 
-    <bn-rangee
-      class="similaires"
-      titre="Annonces similaires"
-      i18n-titre="@@fiche.similaires"
-      lien="/recherche"
-      [parametres]="{ periode: periodeAffichee(), quartier: f.quartier.slug }"
-      [annonces]="cartesSimilaires()"
-      [periode]="periodeAffichee()"
-      [minimum]="1"
-    />
+    <!-- Sous la ligne de flottaison : hydratées quand elles deviennent visibles. -->
+    @defer (on immediate; hydrate on viewport) {
+      <bn-rangee
+        class="similaires"
+        titre="Annonces similaires"
+        i18n-titre="@@fiche.similaires"
+        lien="/recherche"
+        [parametres]="{ periode: periodeAffichee(), quartier: f.quartier.slug }"
+        [annonces]="cartesSimilaires()"
+        [periode]="periodeAffichee()"
+        [minimum]="1"
+      />
+    }
 
     <!-- Sous 900 px, le prix et « Contacter » restent en bas de l'écran. -->
     <div class="barre-contact">

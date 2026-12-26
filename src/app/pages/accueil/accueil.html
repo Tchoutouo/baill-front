@@ -31,53 +31,65 @@
 <div class="suite">
   <bn-rangee class="rangee" titre="Dernières annonces consultées" i18n-titre="@@accueil.consultees" [annonces]="consultees()" [minimum]="1" periode="mois" />
 
-  <bn-rangee
-    class="rangee"
-    titre="Meublés à la nuit"
-    i18n-titre="@@accueil.nuit"
-    lien="/recherche"
-    [parametres]="{ periode: 'nuit' }"
-    [annonces]="nuit() ?? []"
-    periode="nuit"
-  />
+  <!-- Mêmes données sur le serveur et sur le téléphone : chaque partie est hydratée quand elle devient visible.
+       Les annonces consultées et la carte d'installation dépendent du téléphone : hydratées tout de suite.
+       La rangée des meublés apparaît dès l'arrivée sur un téléphone : ses premières photos se chargent tout de suite. -->
+  @defer (on immediate; hydrate on viewport) {
+    <bn-rangee
+      class="rangee"
+      titre="Meublés à la nuit"
+      i18n-titre="@@accueil.nuit"
+      lien="/recherche"
+      [parametres]="{ periode: 'nuit' }"
+      [annonces]="nuit() ?? []"
+      periode="nuit"
+      [prioritaires]="2"
+    />
+  }
 
-  <section class="bandeau">
-    <h2 i18n="@@accueil.bandeau.titre">La visite est toujours gratuite.</h2>
-    <div>
-      <p i18n="@@accueil.bandeau.texte">Personne n'a le droit de vous faire payer une visite sur BailleurNet. Si on vous le demande, signalez l'annonce&nbsp;: nous la retirons.</p>
-      <ul>
-        <li><bn-icone nom="i-check" /><span i18n="@@accueil.bandeau.relue">Chaque annonce est relue par notre équipe avant d'être en ligne.</span></li>
-        <li><bn-icone nom="i-check" /><span i18n="@@accueil.bandeau.prix">Le prix affiché est le vrai prix&nbsp;: caution, avance et commission comprises.</span></li>
-      </ul>
-      <a routerLink="/comment-ca-marche" fragment="signaler"><bn-icone nom="i-flag" /><span i18n="@@pied.signaler">Comment signaler une annonce</span></a>
-    </div>
-  </section>
-
-  <bn-rangee
-    class="rangee"
-    titre="Logements au mois"
-    i18n-titre="@@accueil.mois"
-    lien="/recherche"
-    [parametres]="{ periode: 'mois' }"
-    [annonces]="mois() ?? []"
-    periode="mois"
-  />
-
-  <section class="bailleurs">
-    <div>
-      <h2 i18n="@@accueil.bailleurs.titre">Vous louez un logement ou un meublé&nbsp;?</h2>
-      <p i18n="@@accueil.bailleurs.texte">Publiez votre annonce en quelques minutes. Les intéressés vous écrivent directement sur WhatsApp.</p>
-      <a class="bouton-sombre" routerLink="/publier"><bn-icone nom="i-plus" /><span i18n="@@entete.publier">Publier une annonce</span></a>
-    </div>
-    <!-- L'aperçu d'une annonce à remplir, comme sur la maquette : une illustration, sans rien à lire de plus. -->
-    <div class="apercu" aria-hidden="true">
-      <div class="depot">
-        <span><bn-icone nom="i-camera" /><span i18n="@@accueil.bailleurs.photos">Vos photos ici</span></span>
+  @defer (on immediate; hydrate on viewport) {
+    <section class="bandeau">
+      <h2 i18n="@@accueil.bandeau.titre">La visite est toujours gratuite.</h2>
+      <div>
+        <p i18n="@@accueil.bandeau.texte">Personne n'a le droit de vous faire payer une visite sur BailleurNet. Si on vous le demande, signalez l'annonce&nbsp;: nous la retirons.</p>
+        <ul>
+          <li><bn-icone nom="i-check" /><span i18n="@@accueil.bandeau.relue">Chaque annonce est relue par notre équipe avant d'être en ligne.</span></li>
+          <li><bn-icone nom="i-check" /><span i18n="@@accueil.bandeau.prix">Le prix affiché est le vrai prix&nbsp;: caution, avance et commission comprises.</span></li>
+        </ul>
+        <a routerLink="/comment-ca-marche" fragment="signaler"><bn-icone nom="i-flag" /><span i18n="@@pied.signaler">Comment signaler une annonce</span></a>
       </div>
-      <b i18n="@@accueil.bailleurs.logement">Votre logement</b>
-      <small i18n="@@accueil.bailleurs.champs">Quartier, prix, somme à l'entrée, contact WhatsApp</small>
-    </div>
-  </section>
+    </section>
+  }
+
+  @defer (on immediate; hydrate on viewport) {
+    <bn-rangee
+      class="rangee"
+      titre="Logements au mois"
+      i18n-titre="@@accueil.mois"
+      lien="/recherche"
+      [parametres]="{ periode: 'mois' }"
+      [annonces]="mois() ?? []"
+      periode="mois"
+    />
+  }
+
+  @defer (on immediate; hydrate on viewport) {
+    <section class="bailleurs">
+      <div>
+        <h2 i18n="@@accueil.bailleurs.titre">Vous louez un logement ou un meublé&nbsp;?</h2>
+        <p i18n="@@accueil.bailleurs.texte">Publiez votre annonce en quelques minutes. Les intéressés vous écrivent directement sur WhatsApp.</p>
+        <a class="bouton-sombre" routerLink="/publier"><bn-icone nom="i-plus" /><span i18n="@@entete.publier">Publier une annonce</span></a>
+      </div>
+      <!-- L'aperçu d'une annonce à remplir, comme sur la maquette : une illustration, sans rien à lire de plus. -->
+      <div class="apercu" aria-hidden="true">
+        <div class="depot">
+          <span><bn-icone nom="i-camera" /><span i18n="@@accueil.bailleurs.photos">Vos photos ici</span></span>
+        </div>
+        <b i18n="@@accueil.bailleurs.logement">Votre logement</b>
+        <small i18n="@@accueil.bailleurs.champs">Quartier, prix, somme à l'entrée, contact WhatsApp</small>
+      </div>
+    </section>
+  }
 
   <bn-carte-installer />
 </div>

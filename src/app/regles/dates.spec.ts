@@ -37,7 +37,37 @@ describe('ilYA', () => {
   });
 
   it("une date un peu en avance (horloge du téléphone) reste « aujourd'hui »", () => {
-    expect(ilYA('2027-01-08T09:05:00+01:00', MAINTENANT, 'fr')).toBe('aujourd\u2019hui');
+    expect(ilYA('2027-01-08T09:05:00+01:00', MAINTENANT, 'fr')).toBe('aujourd’hui');
+  });
+
+  it('chaque forme, en français et en anglais', () => {
+    const formes: [string, string, string][] = [
+      ['2027-01-08T08:00:00+01:00', 'aujourd’hui', 'today'],
+      ['2027-01-07T10:00:00+01:00', 'hier', 'yesterday'],
+      ['2027-01-02T10:00:00+01:00', 'il y a 6 jours', '6 days ago'],
+      ['2027-01-01T10:00:00+01:00', 'la semaine dernière', 'last week'],
+      ['2026-12-25T10:00:00+01:00', 'il y a 2 semaines', '2 weeks ago'],
+      ['2026-12-10T10:00:00+01:00', 'il y a 4 semaines', '4 weeks ago'],
+      ['2026-12-09T10:00:00+01:00', 'le mois dernier', 'last month'],
+      ['2026-11-01T10:00:00+01:00', 'il y a 2 mois', '2 months ago'],
+      ['2026-01-09T10:00:00+01:00', 'il y a 12 mois', '12 months ago'],
+      ['2026-01-08T10:00:00+01:00', 'l’année dernière', 'last year'],
+      ['2024-11-01T10:00:00+01:00', 'il y a 2 ans', '2 years ago'],
+    ];
+    for (const [quand, fr, en] of formes) {
+      expect(ilYA(quand, MAINTENANT, 'fr')).toBe(fr);
+      expect(ilYA(quand, MAINTENANT, 'en')).toBe(en);
+    }
+  });
+
+  it("sans Intl.RelativeTimeFormat : sa première construction coûte 15 ms pendant l'hydratation de la fiche", () => {
+    const construit = vi.spyOn(Intl, 'RelativeTimeFormat');
+    try {
+      expect(ilYA('2027-01-05T10:00:00+01:00', MAINTENANT, 'fr')).toBe('il y a 3 jours');
+      expect(construit).not.toHaveBeenCalled();
+    } finally {
+      construit.mockRestore();
+    }
   });
 });
 

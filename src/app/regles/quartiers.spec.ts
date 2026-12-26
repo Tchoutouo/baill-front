@@ -1,5 +1,5 @@
 import { Quartier } from '../api/modeles';
-import { quartiersPopulaires } from './quartiers';
+import { ordreAlphabetique, quartiersPopulaires } from './quartiers';
 
 function quartier(slug: string, name: string, mois: number, nuit: number, modif: Partial<Quartier> = {}): Quartier {
   return {
@@ -46,5 +46,37 @@ describe('quartiersPopulaires', () => {
     const quartiers = [quartier('odza', 'Odza', 0, 0), quartier('melen', 'Melen', 14, 2)];
     quartiersPopulaires(quartiers);
     expect(quartiers.map((q) => q.slug)).toEqual(['odza', 'melen']);
+  });
+
+  it('à égalité, sans localeCompare', () => {
+    const compare = vi.spyOn(String.prototype, 'localeCompare');
+    try {
+      const quartiers = [quartier('melen', 'Melen', 1, 0), quartier('etoa-meki', 'Étoa-Meki', 1, 0), quartier('essos', 'Essos', 1, 0)];
+      expect(quartiersPopulaires(quartiers).map((q) => q.slug)).toEqual(['essos', 'etoa-meki', 'melen']);
+      expect(compare).not.toHaveBeenCalled();
+    } finally {
+      compare.mockRestore();
+    }
+  });
+});
+
+describe('ordreAlphabetique', () => {
+  it('accents et majuscules ignorés', () => {
+    expect(['Melen', 'étoa-Meki', 'Essos', 'Bastos', 'émana'].sort(ordreAlphabetique)).toEqual(['Bastos', 'émana', 'Essos', 'étoa-Meki', 'Melen']);
+  });
+
+  it("l'espace et le trait d'union avant les lettres, les chiffres un par un : l'ordre de localeCompare en français", () => {
+    const noms = ['Mvogbi', 'Mvog-Ada', 'Quartier 2', 'Mvog Mbi', 'Ékounou', 'Mvog-Atangana Mballa', 'Ekoumdoum', 'Quartier 10'];
+    expect([...noms].sort(ordreAlphabetique)).toEqual([...noms].sort((a, b) => a.localeCompare(b, 'fr')));
+  });
+
+  it("sans localeCompare : son premier appel construit un classement ICU qui coûte 10 ms pendant l'hydratation", () => {
+    const compare = vi.spyOn(String.prototype, 'localeCompare');
+    try {
+      expect(ordreAlphabetique('Essos', 'Étoa-Meki')).toBeLessThan(0);
+      expect(compare).not.toHaveBeenCalled();
+    } finally {
+      compare.mockRestore();
+    }
   });
 });

@@ -1,10 +1,20 @@
 <a class="evitement" href="#contenu" (click)="allerAuContenu($event)" i18n="@@app.evitement">Aller au contenu</a>
-<bn-sprite />
+<!-- Statique : rendu par le serveur et jamais hydraté. -->
+@defer (on immediate; hydrate never) {
+  <bn-sprite />
+}
 <bn-hors-ligne />
-<bn-en-tete />
+<!-- Masqué sous 900 px : hydraté quand il devient visible, donc jamais sur un téléphone. -->
+@defer (on immediate; hydrate on viewport) {
+  <bn-en-tete />
+}
 <main id="contenu" tabindex="-1" #contenu>
   <router-outlet />
 </main>
-<bn-pied />
+<!-- Rendu tout de suite ; venu du serveur, hydraté au repos, après la page : le lien de langue suit l'URL,
+     il ne reste pas longtemps sur la page d'avant. -->
+@defer (on immediate; hydrate on idle) {
+  <bn-pied />
+}
 <bn-barre-mobile />
 <bn-messages />

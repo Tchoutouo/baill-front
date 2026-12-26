@@ -29,21 +29,24 @@ export function avecSaBarre(url: string): boolean {
   imports: [RouterLink, RouterLinkActive, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.cachee]': 'cachee()' },
+  // Cachée, la barre ne crée pas ses liens : rien à rendre ni à hydrater sur une fiche, où elle coûtait 20 ms.
   template: `
-    <nav class="barre" aria-label="Navigation principale" i18n-aria-label="@@entete.navigation">
-      <a routerLink="/" [class.on]="explorer()" [attr.aria-current]="explorer() ? 'page' : null">
-        <bn-icone nom="i-compass" /><span i18n="@@barre.explorer">Explorer</span>
-      </a>
-      <a routerLink="/favoris" routerLinkActive="on" ariaCurrentWhenActive="page">
-        <bn-icone nom="i-heart" /><span i18n="@@barre.favoris">Favoris</span>
-      </a>
-      <a class="plus" routerLink="/publier" routerLinkActive="on" ariaCurrentWhenActive="page">
-        <bn-icone nom="i-plus" /><span i18n="@@barre.publier">Publier</span>
-      </a>
-      <a routerLink="/compte" routerLinkActive="on" ariaCurrentWhenActive="page">
-        <bn-icone nom="i-user" /><span i18n="@@barre.profil">Profil</span>
-      </a>
-    </nav>
+    @if (!cachee()) {
+      <nav class="barre" aria-label="Navigation principale" i18n-aria-label="@@entete.navigation">
+        <a routerLink="/" [class.on]="explorer()" [attr.aria-current]="explorer() ? 'page' : null">
+          <bn-icone nom="i-compass" /><span i18n="@@barre.explorer">Explorer</span>
+        </a>
+        <a routerLink="/favoris" routerLinkActive="on" ariaCurrentWhenActive="page">
+          <bn-icone nom="i-heart" /><span i18n="@@barre.favoris">Favoris</span>
+        </a>
+        <a class="plus" routerLink="/publier" routerLinkActive="on" ariaCurrentWhenActive="page">
+          <bn-icone nom="i-plus" /><span i18n="@@barre.publier">Publier</span>
+        </a>
+        <a routerLink="/compte" routerLinkActive="on" ariaCurrentWhenActive="page">
+          <bn-icone nom="i-user" /><span i18n="@@barre.profil">Profil</span>
+        </a>
+      </nav>
+    }
   `,
   styles: `
     :host {
