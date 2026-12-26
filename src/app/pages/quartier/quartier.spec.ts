@@ -72,7 +72,7 @@ const texte = (el: Element | null | undefined) => el?.textContent?.replace(/[ \t
 describe('QuartierPage', () => {
   let quartierApi: ReturnType<typeof vi.fn<(slug: string) => Observable<Quartier>>>;
   let rechercher: ReturnType<typeof vi.fn<(f: Filtres, page: number) => Observable<PageRecherche>>>;
-  let init: { status?: number };
+  let init: ResponseInit;
   let harness: RouterTestingHarness | undefined;
 
   function configurer(
@@ -223,6 +223,13 @@ describe('QuartierPage', () => {
     expect(texte(el.querySelector('h1'))).toBe("Cette page n'existe pas");
     expect(init.status).toBe(404);
     expect(rechercher).not.toHaveBeenCalled();
+  });
+
+  it('trop de demandes à l’API (429) : 503 avec Retry-After, jamais la page d’erreur en 200', async () => {
+    configurer({ erreur: new ErreurApi(429, 'trop_de_demandes', 'Trop de demandes.', {}, 30) });
+    await ouvrir('/yaounde/melen');
+    expect(init.status).toBe(503);
+    expect(new Headers(init.headers).get('Retry-After')).toBe('30');
   });
 
   it('API arrêtée : 503, puis Réessayer', async () => {

@@ -14,7 +14,8 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
-import { erreurDepuis, estIndisponible, estIntrouvable } from '../../api/erreurs';
+import { erreurDepuis, estIntrouvable } from '../../api/erreurs';
+import { signalerPanne } from '../../commun/panne-serveur';
 import { PageRecherche, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { Seo } from '../../commun/seo.service';
@@ -60,7 +61,7 @@ export class QuartierPage {
 
   protected readonly ressource = rxResource({
     params: () => this.quartier(),
-    stream: ({ params }) => this.api.quartier(params).pipe(tap({ error: (e: unknown) => this.signalerPanne(e) })),
+    stream: ({ params }) => this.api.quartier(params).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
   protected readonly q = computed(() => (this.ressource.hasValue() ? this.ressource.value() : null));
   protected readonly erreur = computed(() => (this.ressource.status() === 'error' ? erreurDepuis(this.ressource.error()) : null));
@@ -78,7 +79,7 @@ export class QuartierPage {
     stream: ({ params }) =>
       this.api
         .rechercher({ ...FILTRES_VIDES, periode: params.periode, quartier: [params.slug] }, params.page)
-        .pipe(tap({ error: (e: unknown) => this.signalerPanne(e) })),
+        .pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
 
   /** Les annonces affichées : pendant le chargement d'un autre onglet ou d'une autre page, les précédentes restent. */
@@ -149,11 +150,5 @@ export class QuartierPage {
           ? $localize`:@@quartier.nuit.une:1 à la nuit`
           : $localize`:@@quartier.nuit.plusieurs:${n(nuit)}:nombre: à la nuit`;
     return $localize`:@@quartier.nombres:${auMois}:auMois: et ${aLaNuit}:aLaNuit: pour l'instant.`;
-  }
-
-  private signalerPanne(e: unknown): void {
-    if (this.reponse && estIndisponible(erreurDepuis(e))) {
-      this.reponse.status = 503;
-    }
   }
 }

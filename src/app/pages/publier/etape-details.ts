@@ -52,7 +52,7 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
             </label>
           }
         </div>
-      } @else if (referentiel.erreur()) {
+      } @else if (referentiel.erreurEquipements()) {
         <p class="aide" i18n="@@publier.equipementsIndisponibles">La liste des équipements n'a pas pu être chargée. Vous pourrez les ajouter plus tard en modifiant l'annonce.</p>
       }
     </fieldset>

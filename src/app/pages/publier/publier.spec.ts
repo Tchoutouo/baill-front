@@ -556,6 +556,23 @@ describe('Publier', () => {
     expect(referentiel.rechargerQuartiers).toHaveBeenCalledTimes(1);
   });
 
+  it('détails : une liste des quartiers en panne ne fait pas dire que les équipements manquent', async () => {
+    brouillon(4);
+    referentiel.equipements.set([]);
+    referentiel.erreurQuartiers.set(true);
+    await creerPage();
+    expect(page()).toContain('Équipements');
+    expect(page()).not.toContain("La liste des équipements n'a pas pu être chargée.");
+  });
+
+  it('détails : la liste des équipements en panne, on le dit', async () => {
+    brouillon(4);
+    referentiel.equipements.set([]);
+    referentiel.erreurEquipements.set(true);
+    await creerPage();
+    expect(page()).toContain("La liste des équipements n'a pas pu être chargée.");
+  });
+
   it("liste des quartiers encore en route : pas de « Vérifiez l'orthographe »", async () => {
     referentiel.quartiers.set([]);
     await creerPage();

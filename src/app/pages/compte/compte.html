@@ -1,4 +1,4 @@
-@if (session.utilisateur(); as u) {
+@if (compte(); as u) {
   <section class="compte">
     <h1>
       @if (u.first_name) {
@@ -79,3 +79,5 @@
     <button type="button" class="deconnexion" (click)="deconnecter()" i18n="@@compte.deconnecter">Se déconnecter</button>
   </section>
 }
+
+<bn-feuille-code />

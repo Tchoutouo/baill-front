@@ -8,28 +8,24 @@ import {
   inject,
   Injector,
   input,
-  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { FieldTree, form, submit, TreeValidationResult } from '@angular/forms/signals';
+import { form, submit, TreeValidationResult } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { filter, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { BailleurApi } from '../../api/bailleur.api';
-import { ErreurApi, erreurDepuis, estIndisponible } from '../../api/erreurs';
+import { ErreurApi, erreurDepuis } from '../../api/erreurs';
 import { AnnonceBailleur } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import {
-  champDuModele,
   champsModifies,
   champsVisibles,
   Etape,
   ETAPES,
-  etapeDe,
   ModeleAnnonce,
   modeleDepuisAnnonce,
   schemaAnnonce,
@@ -37,6 +33,7 @@ import {
 import { FeuilleCode } from '../../ui/code-sms/feuille-code';
 import { Icone } from '../../ui/icone/icone';
 import { Introuvable } from '../introuvable/introuvable';
+import { envoiAnnonce } from '../publier/envoi-annonce';
 import { EtapeContact } from '../publier/etape-contact';
 import { EtapeDetails, suivreTitre } from '../publier/etape-details';
 import { EtapeLogement } from '../publier/etape-logement';
@@ -44,12 +41,6 @@ import { EtapePhotos } from '../publier/etape-photos';
 import { EtapePrix } from '../publier/etape-prix';
 import { FilePhotos } from '../publier/file-photos';
 import { modeleVide } from '../publier/publier';
-
-interface Alerte {
-  texte: string;
-  /** Avec le bouton « Revoir les photos ». */
-  revoirPhotos: boolean;
-}
 
 const ONGLETS: readonly { etape: Etape; nom: () => string }[] = [
   { etape: 1, nom: () => $localize`:@@publier.etape1:Le logement` },
@@ -59,8 +50,6 @@ const ONGLETS: readonly { etape: Etape; nom: () => string }[] = [
   { etape: 5, nom: () => $localize`:@@modifier.contact:Contact` },
 ];
 
-const auMoinsUnePhoto = () => $localize`:@@publier.auMoinsUnePhoto:Ajoutez au moins une photo.`;
-const photoEchouee = () => $localize`:@@publier.photoEchouee:Une photo n'a pas pu être envoyée\u00a0: réessayez-la ou retirez-la.`;
 const aucune = () => $localize`:@@modifier.aucune:Aucune modification.`;
 const envoyees = () =>
   $localize`:@@modifier.envoyees:Modifications envoyées. Elles seront en ligne après relecture\u00a0; la version actuelle reste visible.`;
@@ -246,13 +235,11 @@ export class ModifierAnnonce {
   protected readonly onglet = signal<Etape>(1);
   private readonly modele = signal<ModeleAnnonce>(modeleVide());
   protected readonly f = form(this.modele, schemaAnnonce);
-  /** Sous les photos : « Ajoutez au moins une photo. » ou un refus du serveur ; effacé dès qu'on ajoute ou retire une photo. */
-  protected readonly erreurPhotos = linkedSignal<number, string | null>({
-    source: () => this.photos.elements().length,
-    computation: () => null,
-  });
-  protected readonly alerte = signal<Alerte | null>(null);
-  protected readonly attentePhotos = signal(false);
+  private readonly envoi = envoiAnnonce(this.f, this.photos, (etape, versLaFaute) => this.aller(etape, versLaFaute), coupure);
+  /** Sous les photos : « Ajoutez au moins une photo. » ou un refus du serveur. */
+  protected readonly erreurPhotos = this.envoi.erreurPhotos;
+  protected readonly alerte = this.envoi.alerte;
+  protected readonly attentePhotos = this.envoi.attentePhotos;
   protected readonly couverture = computed(() => {
     const premiere = this.photos.elements()[0];
     return premiere?.etat === 'prete' ? premiere.photo : null;
@@ -263,16 +250,6 @@ export class ModifierAnnonce {
   private annonce: AnnonceBailleur | null = null;
   private avant: ModeleAnnonce = modeleVide();
   private tokensAvant: string[] = [];
-  private readonly etatPhotos = computed<'pretes' | 'erreur' | 'vide' | 'attente'>(() => {
-    if (this.photos.enErreur()) {
-      return 'erreur';
-    }
-    if (this.photos.elements().length === 0) {
-      return 'vide';
-    }
-    return this.photos.pretesAEnvoyer() ? 'pretes' : 'attente';
-  });
-  private readonly etatPhotos$ = toObservable(this.etatPhotos);
 
   constructor() {
     suivreTitre(this.f);
@@ -327,7 +304,7 @@ export class ModifierAnnonce {
     this.alerte.set(null);
     await submit(this.f, {
       action: () => this.envoyer(),
-      onInvalid: () => this.allerAuPremierChampEnFaute(),
+      onInvalid: () => this.envoi.allerAuPremierChampEnFaute(),
     });
   }
 
@@ -360,19 +337,7 @@ export class ModifierAnnonce {
     if (annonce === null) {
       return null;
     }
-    if (this.photos.elements().length === 0) {
-      this.erreurPhotos.set(auMoinsUnePhoto());
-      this.aller(2);
-      return null;
-    }
-    const photos = await this.attendrePhotos();
-    if (photos !== 'pretes') {
-      if (photos === 'vide') {
-        this.erreurPhotos.set(auMoinsUnePhoto());
-        this.aller(2);
-      } else if (photos === 'erreur') {
-        this.alerte.set({ texte: photoEchouee(), revoirPhotos: true });
-      }
+    if (!(await this.envoi.photosPretes())) {
       return null;
     }
     // Les mêmes champs jusqu'au bout, même s'il faut redemander le code en route.
@@ -407,78 +372,17 @@ export class ModifierAnnonce {
     }
   }
 
-  /** Attend que toutes les photos soient envoyées ; s'arrête dès qu'une échoue ou qu'il n'en reste plus. */
-  private async attendrePhotos(): Promise<'pretes' | 'erreur' | 'vide' | 'quitte'> {
-    const actuel = this.etatPhotos();
-    if (actuel !== 'attente') {
-      return actuel;
-    }
-    this.attentePhotos.set(true);
-    try {
-      await firstValueFrom(this.etatPhotos$.pipe(filter(() => this.etatPhotos() !== 'attente')));
-      const fin = this.etatPhotos();
-      return fin === 'attente' ? 'quitte' : fin;
-    } catch {
-      // La page a été quittée pendant l'attente.
-      return 'quitte';
-    } finally {
-      this.attentePhotos.set(false);
-    }
-  }
-
-  /** Un refus de l'API : les messages vont sous leurs champs, et la page ouvre l'onglet du premier. */
+  /** Un refus de l'API : annonce introuvable ou retirée ici, le reste comme à la publication. */
   private refus(e: ErreurApi): TreeValidationResult {
     if (e.statut === 404) {
       this.etat.set('introuvable');
-      return null;
-    }
-    if (e.statut === 422 && e.code === 'photos_introuvables') {
-      const tokens = e.donnees['tokens'];
-      this.photos.marquerDisparues(Array.isArray(tokens) ? tokens.filter((t): t is string => typeof t === 'string') : []);
-      this.aller(2);
       return null;
     }
     if (e.statut === 409) {
       this.alerte.set({ texte: e.code === 'annonce_retiree' ? retiree() : actionImpossible(), revoirPhotos: false });
       return null;
     }
-    const parChamp = Object.entries(e.champs).filter(([, messages]) => messages.length > 0);
-    if (e.statut !== 422 || parChamp.length === 0) {
-      this.alerte.set({ texte: estIndisponible(e) || !e.message ? coupure() : e.message, revoirPhotos: false });
-      return null;
-    }
-    const erreurs: { kind: string; message: string; fieldTree: FieldTree<unknown> }[] = [];
-    const autres: string[] = [];
-    let etape: Etape = 5;
-    for (const [nom, messages] of parChamp) {
-      const champ = champDuModele(this.f, nom);
-      etape = Math.min(etape, etapeDe(nom)) as Etape;
-      if (champ) {
-        erreurs.push({ kind: 'serveur', message: messages[0], fieldTree: champ });
-      } else if (etapeDe(nom) === 2) {
-        this.erreurPhotos.set(messages[0]);
-      } else {
-        autres.push(messages[0]);
-      }
-    }
-    if (autres.length > 0) {
-      this.alerte.set({ texte: autres.join(' '), revoirPhotos: false });
-    }
-    // submit() pose ces erreurs au retour de l'action : le focus attend le rendu de l'onglet.
-    this.aller(etape, true);
-    return erreurs;
-  }
-
-  private allerAuPremierChampEnFaute(): void {
-    for (const etape of ETAPES) {
-      if (etape === 2 ? this.photos.elements().length === 0 : champsVisibles(this.f, etape).some((c) => c().invalid())) {
-        if (etape === 2) {
-          this.erreurPhotos.set(auMoinsUnePhoto());
-        }
-        this.aller(etape, true);
-        return;
-      }
-    }
+    return this.envoi.refus(e);
   }
 
   /** Ouvre un onglet après un refus ; le focus va au premier champ en faute, ou au titre de l'étape. */

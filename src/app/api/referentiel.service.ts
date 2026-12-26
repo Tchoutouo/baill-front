@@ -36,10 +36,11 @@ export class ReferentielService {
 
   readonly equipements = computed<Equipement[]>(() => (this.ressourceEquipements.hasValue() ? this.ressourceEquipements.value() : []));
 
-  readonly erreur = computed(() => this.ressourceQuartiers.status() === 'error' || this.ressourceEquipements.status() === 'error');
-
   /** La liste des quartiers n'est pas venue : sans elle, on ne peut pas choisir le quartier d'une annonce. */
   readonly erreurQuartiers = computed(() => this.ressourceQuartiers.status() === 'error');
+
+  /** La liste des équipements n'est pas venue : l'annonce part sans, ils s'ajoutent plus tard. */
+  readonly erreurEquipements = computed(() => this.ressourceEquipements.status() === 'error');
 
   quartier(slug: string): Quartier | undefined {
     return this.quartiers().find((q) => q.slug === slug);

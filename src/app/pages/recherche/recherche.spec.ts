@@ -78,7 +78,7 @@ describe('Recherche', () => {
   let rechercher: ReturnType<typeof vi.fn<(f: Filtres, page: number) => Observable<PageRecherche>>>;
   let navigate: ReturnType<typeof vi.spyOn>;
   let harness: RouterTestingHarness;
-  let init: { status?: number };
+  let init: ResponseInit;
   let ecranLarge: ReturnType<typeof signal<boolean>>;
 
   /** large : la largeur que voit EcranService (la fenêtre de jsdom, 1024 px, applique toujours le CSS d'ordinateur). */
@@ -252,6 +252,14 @@ describe('Recherche', () => {
     expect(rechercher).toHaveBeenCalledTimes(2);
     expect(el.textContent).not.toContain("Les annonces ne peuvent pas s'afficher pour l'instant.");
     expect(el.querySelectorAll('bn-carte-annonce').length).toBe(1);
+  });
+
+  it('trop de demandes à l’API (429) : 503 avec Retry-After, jamais la page d’erreur en 200', async () => {
+    configurer({ avecReponse: true });
+    rechercher.mockReturnValue(throwError(() => new ErreurApi(429, 'trop_de_demandes', 'Trop de demandes.', {}, 30)));
+    await ouvrir('/recherche?periode=mois');
+    expect(init.status).toBe(503);
+    expect(new Headers(init.headers).get('Retry-After')).toBe('30');
   });
 
   it('une requête refusée (422) affiche le message sans répondre 503', async () => {

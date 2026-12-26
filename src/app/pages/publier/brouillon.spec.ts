@@ -55,6 +55,11 @@ describe('BrouillonService', () => {
     expect(service.lire()).toBeNull();
   });
 
+  it("l'heure de réception de chaque photo est gardée ; une heure illisible est oubliée", () => {
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, photos: [{ ...photo, recue: 1766690000000 }, { ...photo, recue: 'hier' }] }));
+    expect(service.lire()?.photos).toEqual([{ ...photo, recue: 1766690000000 }, photo]);
+  });
+
   it('un brouillon abîmé est remis en forme, champ par champ', () => {
     localStorage.setItem(
       'bn.brouillon',

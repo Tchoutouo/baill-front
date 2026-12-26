@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { CodeSmsFactice } from '../../../testing/code-sms';
+import { brice, CodeSmsFactice } from '../../../testing/code-sms';
 import { CodeSms } from './code-sms';
 import { FeuilleCode } from './feuille-code';
 
@@ -32,7 +32,7 @@ describe('FeuilleCode', () => {
     expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.telephone()).toBe('+237677001122');
     expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.titreVerification()).toBe(false);
     (fixture.nativeElement.querySelector('bn-code-sms button') as HTMLButtonElement).click();
-    expect(await reponse).toBe(true);
+    expect(await reponse).toEqual(brice);
     await stable();
     expect(dialogue().open).toBe(false);
   });
@@ -41,7 +41,7 @@ describe('FeuilleCode', () => {
     const reponse = fixture.componentInstance.demander(null);
     await stable();
     dialogue().close();
-    expect(await reponse).toBe(false);
+    expect(await reponse).toBeNull();
     await stable();
     expect(fixture.nativeElement.querySelector('bn-code-sms')).toBeNull();
   });

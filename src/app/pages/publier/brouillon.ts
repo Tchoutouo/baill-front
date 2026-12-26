@@ -5,13 +5,19 @@ import { Etape, ETAPES, Location, MODELE_VIDE, ModeleAnnonce } from '../../regle
 
 const CLE = 'bn.brouillon';
 
+/**
+ * Une photo du brouillon, avec l'heure où le serveur l'a reçue, en millisecondes : le serveur l'efface 24 heures après
+ * si aucune annonce ne l'a prise. Sans heure (brouillon plus ancien), celle du brouillon.
+ */
+export type PhotoGardee = Photo & { recue?: number };
+
 /** L'annonce en cours, gardée sur le téléphone. `enregistre` : l'heure de l'écriture, en millisecondes. */
 export interface Brouillon {
   version: 1;
   enregistre: number;
   etape: Etape;
   modele: ModeleAnnonce;
-  photos: Photo[];
+  photos: PhotoGardee[];
 }
 
 type Brut = Record<string, unknown>;
@@ -57,8 +63,18 @@ function modeleDepuis(v: Brut): ModeleAnnonce {
   };
 }
 
-function estPhoto(v: unknown): v is Photo {
+function estPhoto(v: unknown): v is PhotoGardee {
   return estObjet(v) && typeof v['token'] === 'string' && typeof v['status'] === 'string' && Array.isArray(v['sizes']);
+}
+
+/** Une heure de réception illisible est oubliée : la photo prend alors celle du brouillon. */
+function heureLisible(p: PhotoGardee): PhotoGardee {
+  if (p.recue === undefined || Number.isFinite(p.recue)) {
+    return p;
+  }
+  const photo = { ...p };
+  delete photo.recue;
+  return photo;
 }
 
 /** Le brouillon de la page Publier, dans le stockage du navigateur ; un brouillon illisible est ignoré. */
@@ -76,11 +92,10 @@ export class BrouillonService {
     if (etape === null || enregistre === null) {
       return null;
     }
-    return { version: 1, enregistre, etape, modele: modeleDepuis(b['modele']), photos: b['photos'].filter(estPhoto) };
+    return { version: 1, enregistre, etape, modele: modeleDepuis(b['modele']), photos: b['photos'].filter(estPhoto).map(heureLisible) };
   }
 
-  /** Sans effet si le stockage est plein ou interdit : le formulaire continue sans brouillon. */
-  /** Faux si le téléphone n'a pas pu le garder (stockage plein ou refusé). */
+  /** Faux si le téléphone n'a pas pu le garder (stockage plein ou refusé) : le formulaire continue sans brouillon. */
   ecrire(b: Brouillon): boolean {
     return this.stockage.ecrire(CLE, b);
   }

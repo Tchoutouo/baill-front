@@ -19,8 +19,8 @@ export function referentielFactice() {
     nomQuartier: (slug: string) => QUARTIERS.find((q) => q.slug === slug)?.name ?? null,
     chargerEquipements: vi.fn(),
     equipements: signal(EQUIPEMENTS),
-    erreur: signal(false),
     erreurQuartiers: signal(false),
+    erreurEquipements: signal(false),
     rechargerQuartiers: vi.fn(),
     libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
   };

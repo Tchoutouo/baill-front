@@ -4,6 +4,7 @@ import { ErreurApi, erreurDepuis, estIntrouvable } from '../../api/erreurs';
 import { Photo } from '../../api/modeles';
 import { PhotosApi } from '../../api/photos.api';
 import { plusPetite } from '../../regles/images';
+import { PhotoGardee } from './brouillon';
 import { ErreurPhoto, REDUIRE_PHOTO } from './reduire';
 
 export type EtatPhoto = 'reduction' | 'envoi' | 'traitement' | 'prete' | 'echec' | 'disparue';
@@ -15,6 +16,8 @@ export interface ElementPhoto {
   etat: EtatPhoto;
   pourcentage: number;
   photo: Photo | null;
+  /** L'heure où le serveur a reçu la photo, en millisecondes ; null avant. */
+  recue: number | null;
   erreur: string | null;
   /** Vrai si le JPEG réduit est encore en mémoire et qu'un nouvel envoi a une chance de passer. */
   reessayable: boolean;
@@ -100,7 +103,7 @@ export class FilePhotos implements OnDestroy {
       const id = this.nouvelId();
       this.internes.set(id, { fichier, blob: null, apercuLocal: null });
       this.aReduire.push(id);
-      return { id, apercu: '', etat: 'reduction', pourcentage: 0, photo: null, erreur: null, reessayable: false };
+      return { id, apercu: '', etat: 'reduction', pourcentage: 0, photo: null, recue: null, erreur: null, reessayable: false };
     });
     if (nouveaux.length > 0) {
       this.liste.update((l) => [...l, ...nouveaux]);
@@ -145,26 +148,29 @@ export class FilePhotos implements OnDestroy {
   }
 
   /**
-   * Reprend les photos d'un brouillon (`depuis` : l'heure du brouillon, en millisecondes). Relit celles qui ne sont pas
-   * prêtes, et toutes au-delà de 24 heures : le serveur a pu les effacer.
+   * Reprend les photos d'un brouillon (`depuis` : l'heure du brouillon, en millisecondes, pour les photos gardées sans
+   * leur heure de réception). Relit celles qui ne sont pas prêtes, et celles reçues il y a plus de 24 heures : le
+   * serveur a pu les effacer.
    */
-  restaurer(photos: Photo[], depuis: number): void {
+  restaurer(photos: PhotoGardee[], depuis: number): void {
     this.annulerTout();
-    const recent = Date.now() - depuis <= RELIRE_APRES;
+    const maintenant = Date.now();
     const elements = photos.slice(0, MAX_PHOTOS).map(
-      (photo): ElementPhoto => ({
+      ({ recue, ...photo }): ElementPhoto => ({
         id: this.nouvelId(),
         apercu: plusPetite(photo.sizes) ?? '',
         ...selonStatut(photo),
         pourcentage: 100,
         photo,
+        recue: recue ?? depuis,
         reessayable: false,
       }),
     );
     this.liste.set(elements);
     this.erreurDeFile.set(null);
     for (const element of elements) {
-      if (element.photo && (!recent || element.photo.status !== 'prete')) {
+      const ancienne = maintenant - (element.recue ?? depuis) > RELIRE_APRES;
+      if (element.photo && (ancienne || element.photo.status !== 'prete')) {
         this.relire(element.id, element.photo.token);
       }
     }
@@ -180,9 +186,9 @@ export class FilePhotos implements OnDestroy {
     );
   }
 
-  /** Les photos envoyées, dans l'ordre, pour le brouillon. */
-  photos(): Photo[] {
-    return this.photosEnvoyees(this.liste());
+  /** Les photos envoyées, dans l'ordre, avec leur heure de réception, pour le brouillon. */
+  photos(): PhotoGardee[] {
+    return this.liste().flatMap((e) => (envoyee(e) && e.photo ? [e.recue === null ? e.photo : { ...e.photo, recue: e.recue }] : []));
   }
 
   ngOnDestroy(): void {
@@ -270,7 +276,7 @@ export class FilePhotos implements OnDestroy {
         if (envoi.etat === 'progression') {
           this.modifier(id, { pourcentage: envoi.pourcentage });
         } else {
-          this.modifier(id, { ...selonStatut(envoi.photo), photo: envoi.photo, pourcentage: 100 });
+          this.modifier(id, { ...selonStatut(envoi.photo), photo: envoi.photo, recue: Date.now(), pourcentage: 100 });
           finir();
         }
       },

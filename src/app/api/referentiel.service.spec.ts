@@ -47,16 +47,16 @@ describe('ReferentielService', () => {
     expect(service.quartier('obili')?.parent).toBe('melen');
     expect(service.nomQuartier('etoa-meki')).toBe('Étoa-Meki');
     expect(service.nomQuartier('inconnu')).toBeNull();
-    expect(service.erreur()).toBe(false);
+    expect(service.erreurQuartiers()).toBe(false);
   });
 
-  it('listes vides tant que rien n’est arrivé, et erreur si l’API échoue', async () => {
+  it('listes vides tant que rien n’est arrivé, et erreurQuartiers si l’API échoue', async () => {
     const { service, ctrl } = monter();
     expect(service.quartiers()).toEqual([]);
     expect(service.quartiersCarte()).toEqual([]);
     ctrl.expectOne(`${BASE}/villes/yaounde/quartiers`).flush({ message: 'Erreur' }, { status: 500, statusText: 'Server Error' });
     await stable();
-    expect(service.erreur()).toBe(true);
+    expect(service.erreurQuartiers()).toBe(true);
     expect(service.quartiers()).toEqual([]);
   });
 
@@ -71,6 +71,19 @@ describe('ReferentielService', () => {
     await stable();
     expect(service.erreurQuartiers()).toBe(false);
     expect(service.quartiers().map((q) => q.slug)).toEqual(['melen']);
+  });
+
+  it('erreurEquipements ne dit que la panne des équipements', async () => {
+    const { service, ctrl } = monter();
+    ctrl.expectOne(`${BASE}/villes/yaounde/quartiers`).flush({ message: 'Erreur' }, { status: 500, statusText: 'Server Error' });
+    await stable();
+    expect(service.erreurQuartiers()).toBe(true);
+    service.chargerEquipements();
+    TestBed.tick();
+    expect(service.erreurEquipements()).toBe(false);
+    ctrl.expectOne(`${BASE}/equipements`).flush({ message: 'Erreur' }, { status: 500, statusText: 'Server Error' });
+    await stable();
+    expect(service.erreurEquipements()).toBe(true);
   });
 
   it('les équipements ne se chargent qu’au premier appel', async () => {

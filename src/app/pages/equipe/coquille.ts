@@ -6,11 +6,6 @@ import { urlCourante } from '../../commun/url-courante';
 type Onglet = 'tableau' | 'relecture' | 'signalements' | 'utilisateurs' | 'membres';
 
 /**
- * L'espace équipe : les onglets « Tableau », « Relecture », « Signalements », « Utilisateurs » et, pour le super admin,
- * « Équipe », au-dessus de la page ouverte. L'onglet de la page est marqué ; une annonce ouverte depuis la relecture
- * garde l'onglet « Relecture », comme section.
- */
-/**
  * Le défilement de la barre d'onglets qui montre l'onglet ouvert, au plus près (12 px de marge au bord),
  * ou null s'il est déjà en vue. Positions en pixels, comptées depuis le début de la barre.
  */
@@ -28,6 +23,11 @@ export function defilementPourOnglet(
   return null;
 }
 
+/**
+ * L'espace équipe : les onglets « Tableau », « Relecture », « Signalements », « Utilisateurs » et, pour le super admin,
+ * « Équipe », au-dessus de la page ouverte. L'onglet de la page est marqué ; une annonce ouverte depuis la relecture
+ * garde l'onglet « Relecture », comme section.
+ */
 @Component({
   selector: 'bn-equipe',
   imports: [RouterLink, RouterOutlet],

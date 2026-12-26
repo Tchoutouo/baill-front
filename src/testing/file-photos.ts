@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { Photo } from '../app/api/modeles';
+import { PhotoGardee } from '../app/pages/publier/brouillon';
 import { ElementPhoto, EtatPhoto } from '../app/pages/publier/file-photos';
 
 export function photoServeur(token: string): Photo {
@@ -14,6 +15,7 @@ export function element(token: string, etat: EtatPhoto = 'prete'): ElementPhoto 
     etat,
     pourcentage: etat === 'envoi' ? 40 : 100,
     photo: envoyee ? photoServeur(token) : null,
+    recue: envoyee ? 1766700000000 : null,
     erreur: etat === 'echec' ? 'Envoi interrompu. Touchez pour réessayer.' : null,
     reessayable: etat === 'echec',
   };
@@ -36,7 +38,7 @@ export function filePhotos() {
     retirer: vi.fn(),
     mettreEnPremier: vi.fn(),
     deplacer: vi.fn(),
-    restaurer: vi.fn<(photos: Photo[], depuis: number) => void>(),
+    restaurer: vi.fn<(photos: PhotoGardee[], depuis: number) => void>(),
     marquerDisparues: vi.fn<(tokens: string[]) => void>(),
     ngOnDestroy: vi.fn(),
   };

@@ -1,13 +1,17 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Meta, Title } from '@angular/platform-browser';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { brice as compteDuCode, CodeSmsFactice } from '../../../testing/code-sms';
 import { AuthApi, CorpsMoi } from '../../api/auth.api';
 import { ErreurApi } from '../../api/erreurs';
 import { User } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
+import { CodeSms } from '../../ui/code-sms/code-sms';
+import { FeuilleCode } from '../../ui/code-sms/feuille-code';
 import { Compte } from './compte';
 
 const tic = () => new Promise((r) => setTimeout(r));
@@ -35,7 +39,8 @@ describe('Compte', () => {
   beforeEach(() => {
     modifierMoi = vi.fn((corps: CorpsMoi) => of({ ...brice, ...corps }));
     deconnecter = vi.fn(async () => undefined);
-    expiree = vi.fn(() => undefined);
+    // Comme la vraie session : le compte est oublié.
+    expiree = vi.fn(() => utilisateur.set(null));
   });
 
   async function creer(u: User = brice, equipe = false): Promise<void> {
@@ -48,6 +53,7 @@ describe('Compte', () => {
         { provide: SessionService, useValue: { utilisateur, estEquipe: signal(equipe), connecte, deconnecter, expiree } },
       ],
     });
+    TestBed.overrideComponent(FeuilleCode, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
     fixture = TestBed.createComponent(Compte);
     await fixture.whenStable();
     el = fixture.nativeElement;
@@ -164,14 +170,49 @@ describe('Compte', () => {
     expect(champ('Nom').value).toBe('Talla Ngono');
   });
 
-  it('session expirée : on se reconnecte, puis retour au compte', async () => {
-    modifierMoi.mockReturnValue(throwError(() => new ErreurApi(401, null, 'Unauthenticated.')));
-    await creer();
+  const feuilleOuverte = () => propre(el.querySelector('dialog[open]')?.textContent);
+  const expiree401 = () => throwError(() => new ErreurApi(401, null, 'Unauthenticated.'));
+
+  it('session expirée : le code sur la page, la saisie gardée, puis le même profil', async () => {
+    modifierMoi.mockReturnValueOnce(expiree401());
+    await creer({ ...brice, phone: compteDuCode.phone });
     const aller = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await saisir('Prénom', 'Brice-Arthur');
     await cliquer('Enregistrer');
     expect(expiree).toHaveBeenCalledTimes(1);
-    expect(aller).toHaveBeenCalledWith('/connexion?retour=%2Fcompte');
-    expect(messages()).toEqual([{ texte: 'Votre session a expiré. Reconnectez-vous.', type: 'erreur' }]);
+    expect(feuilleOuverte()).toContain('Vérifiez votre numéro');
+    expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.telephone()).toBe(compteDuCode.phone);
+    expect(champ('Prénom').value).toBe('Brice-Arthur');
+
+    await cliquer('Code bon');
+    expect(modifierMoi).toHaveBeenCalledTimes(2);
+    expect(modifierMoi.mock.calls[1]).toEqual(modifierMoi.mock.calls[0]);
+    expect(modifierMoi.mock.calls[1][0].first_name).toBe('Brice-Arthur');
+    expect(aller).not.toHaveBeenCalled();
+    expect(messages()).toEqual([{ texte: 'Profil enregistré.', type: 'info' }]);
+    expect(champ('Prénom').value).toBe('Brice-Arthur');
+  });
+
+  it("session expirée, puis un autre numéro : ce profil n'est pas écrit sur l'autre compte", async () => {
+    modifierMoi.mockReturnValueOnce(expiree401());
+    await creer();
+    await saisir('Prénom', 'Brice-Arthur');
+    await cliquer('Enregistrer');
+    await cliquer('Code bon');
+    expect(modifierMoi).toHaveBeenCalledTimes(1);
+    expect(messages()).toEqual([{ texte: "Connecté avec un autre numéro : le profil n'a pas été enregistré.", type: 'erreur' }]);
+  });
+
+  it('session expirée, feuille fermée : rien ne part, la page et la saisie restent', async () => {
+    modifierMoi.mockReturnValueOnce(expiree401());
+    await creer();
+    await saisir('Prénom', 'Brice-Arthur');
+    await cliquer('Enregistrer');
+    el.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Fermer"]')!.click();
+    await stable();
+    expect(feuilleOuverte()).toBe('');
+    expect(modifierMoi).toHaveBeenCalledTimes(1);
+    expect(champ('Prénom').value).toBe('Brice-Arthur');
   });
 
   it("Espace équipe pour l'équipe seulement", async () => {

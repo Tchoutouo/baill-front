@@ -19,7 +19,7 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
-import { erreurDepuis, estIndisponible } from '../../api/erreurs';
+import { signalerPanne } from '../../commun/panne-serveur';
 import { Carte, FiltreRetirable, Filtres, PageRecherche, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { EcranService } from '../../commun/ecran';
@@ -81,7 +81,7 @@ export class Recherche {
 
   protected readonly resultats = rxResource({
     params: this.criteres,
-    stream: ({ params }) => this.api.rechercher(params.filtres, params.page).pipe(tap({ error: (e: unknown) => this.signalerPanne(e) })),
+    stream: ({ params }) => this.api.rechercher(params.filtres, params.page).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
 
   /** La page affichée : pendant le chargement suivant, la précédente reste à l'écran. */
@@ -263,12 +263,5 @@ export class Recherche {
       return;
     }
     this.hote.nativeElement.querySelector<HTMLElement>(this.ecran.large() ? '.plus' : '.filtres')?.focus();
-  }
-
-  /** Sur le serveur, une API arrêtée ou trop lente donne un 503 : jamais un 200 avec une page vide. */
-  private signalerPanne(e: unknown): void {
-    if (this.reponse && estIndisponible(erreurDepuis(e))) {
-      this.reponse.status = 503;
-    }
   }
 }

@@ -1,13 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { email, FieldTree, form, FormField, maxLength, required, submit, TreeValidationResult, validate } from '@angular/forms/signals';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AuthApi } from '../../api/auth.api';
-import { erreurDepuis } from '../../api/erreurs';
+import { AuthApi, CorpsMoi } from '../../api/auth.api';
+import { ErreurApi, erreurDepuis } from '../../api/erreurs';
+import { User } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import { telephoneLisible } from '../../regles/telephone';
+import { FeuilleCode } from '../../ui/code-sms/feuille-code';
 import { Icone } from '../../ui/icone/icone';
 
 interface Profil {
@@ -24,7 +26,7 @@ const MAX_NOM = 60;
 
 @Component({
   selector: 'bn-compte',
-  imports: [RouterLink, FormField, Icone],
+  imports: [RouterLink, FormField, Icone, FeuilleCode],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './compte.html',
   styleUrl: './compte.css',
@@ -32,19 +34,23 @@ const MAX_NOM = 60;
 export class Compte {
   private readonly auth = inject(AuthApi);
   private readonly messages = inject(MessagesService);
-  private readonly router = inject(Router);
   protected readonly session = inject(SessionService);
   protected readonly lisible = telephoneLisible;
+  private readonly feuilleCode = viewChild.required(FeuilleCode);
 
-  /** Le profil de l'utilisateur ; une fois enregistré, il revient de l'API tel qu'elle l'a gardé. */
-  private readonly modele = linkedSignal<Profil>(() => {
-    const u = this.session.utilisateur();
-    return {
+  /** Le compte d'avant une session expirée, le temps du code : la page et la saisie restent derrière la feuille. */
+  private readonly reconnexion = signal<User | null>(null);
+  protected readonly compte = computed(() => this.session.utilisateur() ?? this.reconnexion());
+
+  /** Le profil du compte ; une fois enregistré, il revient de l'API tel qu'elle l'a gardé. */
+  private readonly modele = linkedSignal<User | null, Profil>({
+    source: this.compte,
+    computation: (u) => ({
       first_name: u?.first_name ?? '',
       last_name: u?.last_name ?? '',
       email: u?.email ?? '',
       locale: u?.locale === 'en' ? 'en' : 'fr',
-    };
+    }),
   });
 
   protected readonly f = form(this.modele, (p) => {
@@ -100,33 +106,49 @@ export class Compte {
   private async envoyer(): Promise<TreeValidationResult> {
     const p = this.modele();
     const courriel = p.email.trim();
-    try {
-      const u = await firstValueFrom(
-        this.auth.modifierMoi({ first_name: p.first_name.trim(), last_name: p.last_name.trim(), email: courriel === '' ? null : courriel, locale: p.locale }),
-      );
-      this.session.connecte(u);
-      this.messages.afficher($localize`:@@compte.enregistre:Profil enregistré.`);
-      return null;
-    } catch (e) {
-      const erreur = erreurDepuis(e);
-      if (erreur.statut === 401) {
-        // La session a expiré côté API : on l'oublie ici aussi, puis on revient au compte après le code.
-        this.session.expiree();
-        this.messages.afficher($localize`:@@compte.expiree:Votre session a expiré. Reconnectez-vous.`, 'erreur');
-        void this.router.navigateByUrl('/connexion?retour=%2Fcompte');
+    const corps: CorpsMoi = { first_name: p.first_name.trim(), last_name: p.last_name.trim(), email: courriel === '' ? null : courriel, locale: p.locale };
+    for (;;) {
+      try {
+        const u = await firstValueFrom(this.auth.modifierMoi(corps));
+        this.session.connecte(u);
+        this.reconnexion.set(null);
+        this.messages.afficher($localize`:@@compte.enregistre:Profil enregistré.`);
         return null;
+      } catch (e) {
+        const erreur = erreurDepuis(e);
+        if (erreur.statut !== 401) {
+          return this.refus(erreur);
+        }
+        // La session a expiré côté API : le code dans une feuille, la page gardée derrière, puis le même profil.
+        const avant = this.compte();
+        this.reconnexion.set(avant);
+        this.session.expiree();
+        const apres = await this.feuilleCode().demander(avant?.phone ?? null);
+        if (apres === null) {
+          return null;
+        }
+        if (apres.phone !== avant?.phone) {
+          // Un autre compte : ce profil-ci ne s'écrit pas sur le sien.
+          this.reconnexion.set(null);
+          this.messages.afficher($localize`:@@compte.autreCompte:Connecté avec un autre numéro : le profil n'a pas été enregistré.`, 'erreur');
+          return null;
+        }
       }
-      const parChamp = Object.entries(erreur.champs).flatMap(([nom, messages]) =>
-        nom in this.champs && messages[0] ? [{ kind: 'serveur', message: messages[0], fieldTree: this.champs[nom as NomChamp] }] : [],
-      );
-      if (parChamp.length > 0) {
-        return parChamp;
-      }
-      this.messages.afficher(
-        $localize`:@@compte.echec:Le profil n'a pas pu être enregistré. Vérifiez votre connexion, puis réessayez.`,
-        'erreur',
-      );
-      return null;
     }
+  }
+
+  /** Un refus de l'API : les messages vont sous leurs champs, ou un message pour la page. */
+  private refus(erreur: ErreurApi): TreeValidationResult {
+    const parChamp = Object.entries(erreur.champs).flatMap(([nom, messages]) =>
+      nom in this.champs && messages[0] ? [{ kind: 'serveur', message: messages[0], fieldTree: this.champs[nom as NomChamp] }] : [],
+    );
+    if (parChamp.length > 0) {
+      return parChamp;
+    }
+    this.messages.afficher(
+      $localize`:@@compte.echec:Le profil n'a pas pu être enregistré. Vérifiez votre connexion, puis réessayez.`,
+      'erreur',
+    );
+    return null;
   }
 }

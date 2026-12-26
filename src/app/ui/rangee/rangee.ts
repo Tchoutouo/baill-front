@@ -102,9 +102,9 @@ import { CarteAnnonce } from '../carte-annonce/carte-annonce';
 })
 export class Rangee {
   readonly titre = input.required<string>();
-  /** Le chemin de « Tout voir », et ses paramètres de requête. */
-  /** Sans lien, pas de « Tout voir ». */
+  /** Le chemin de « Tout voir » ; sans lien, pas de « Tout voir ». */
   readonly lien = input<string | null>(null);
+  /** Les paramètres de requête du lien « Tout voir ». */
   readonly parametres = input<Params>({});
   readonly annonces = input.required<Carte[]>();
   readonly periode = input.required<Periode>();

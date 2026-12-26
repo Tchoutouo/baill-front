@@ -85,7 +85,14 @@ describe('FilePhotos', () => {
   afterEach(() => {
     URL.createObjectURL = urlOriginale.creer;
     URL.revokeObjectURL = urlOriginale.revoquer;
+    vi.restoreAllMocks();
   });
+
+  /** L'horloge arrêtée à cette heure, le temps du test. */
+  function arreterHorloge(t = 1766700000000): number {
+    vi.spyOn(Date, 'now').mockReturnValue(t);
+    return t;
+  }
 
   it('deux envois à la fois', async () => {
     file.ajouter([fichier('a.jpg'), fichier('b.jpg'), fichier('c.jpg')]);
@@ -270,6 +277,22 @@ describe('FilePhotos', () => {
     expect(file.elements()[1]).toMatchObject({ etat: 'prete', apercu: '/storage/p2-400.webp' });
   });
 
+  it('brouillon récent, photo reçue il y a plus de 24 heures : elle est relue, pas les autres', () => {
+    const t = arreterHorloge();
+    file.restaurer([{ ...photo('p1'), recue: t - 25 * HEURE }, { ...photo('p2'), recue: t - 2 * HEURE }], t - HEURE);
+    expect(lectures.map((l) => l.token)).toEqual(['p1']);
+  });
+
+  it('chaque photo garde son heure de réception ; sans elle, celle du brouillon', () => {
+    const t = arreterHorloge();
+    file.restaurer([{ ...photo('p1'), recue: t - 2 * HEURE }, photo('p2')], t - HEURE);
+    expect(lectures).toEqual([]);
+    const [p1, p2] = file.photos();
+    expect(p1.recue).toBe(t - 2 * HEURE);
+    expect(p2.recue).toBe(t - HEURE);
+    expect(file.elements()[0].photo).toEqual(photo('p1'));
+  });
+
   it('brouillon : une relecture sans réseau garde la photo', () => {
     file.restaurer([photo('p1')], Date.now() - 25 * HEURE);
     lectures[0].sujet.error(new ErreurApi(0, 'reseau', "L'API est injoignable."));
@@ -323,8 +346,12 @@ describe('FilePhotos', () => {
     await attendre();
     finir(0, photo('t1', 'en_cours'));
     envois[1].sujet.error(new ErreurApi(0, 'reseau', "L'API est injoignable."));
+    const t = arreterHorloge();
     finir(2, photo('t3'));
-    expect(file.photos()).toEqual([photo('t1', 'en_cours'), photo('t3')]);
+    expect(file.photos()).toEqual([
+      { ...photo('t1', 'en_cours'), recue: expect.any(Number) },
+      { ...photo('t3'), recue: t },
+    ]);
   });
 
   it('restaurer remplace la file en cours', async () => {

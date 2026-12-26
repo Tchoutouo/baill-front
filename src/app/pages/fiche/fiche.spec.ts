@@ -125,7 +125,7 @@ describe('Fiche', () => {
   let ficheApi: ReturnType<typeof vi.fn<(ref: string) => Observable<DonneesFiche>>>;
   let similaires: ReturnType<typeof vi.fn<(ref: string, periode: Periode) => Observable<Carte[]>>>;
   let vue: ReturnType<typeof vi.fn<(ref: string) => Observable<void>>>;
-  let init: { status?: number };
+  let init: ResponseInit;
   let harness: RouterTestingHarness;
 
   function configurer(
@@ -258,6 +258,14 @@ describe('Fiche', () => {
     const el = await ouvrir('/annonce/BN-99999');
     expect(texte(el, 'h1')).toBe("Cette page n'existe pas");
     expect(init.status).toBe(404);
+  });
+
+  it('trop de demandes à l’API (429) : 503 avec Retry-After, jamais la page d’erreur en 200', async () => {
+    configurer({ avecReponse: true });
+    ficheApi.mockReturnValueOnce(throwError(() => new ErreurApi(429, 'trop_de_demandes', 'Trop de demandes.', {}, 30)));
+    await ouvrir(CHEMIN);
+    expect(init.status).toBe(503);
+    expect(new Headers(init.headers).get('Retry-After')).toBe('30');
   });
 
   it('API arrêtée : 503 et Réessayer, jamais 404', async () => {

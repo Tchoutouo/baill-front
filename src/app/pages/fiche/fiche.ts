@@ -18,6 +18,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { erreurDepuis, estIndisponible, estIntrouvable } from '../../api/erreurs';
+import { signalerPanne } from '../../commun/panne-serveur';
 import { Fiche as DonneesFiche, Periode } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
 import { FavorisService } from '../../commun/favoris.service';
@@ -96,7 +97,7 @@ export class Fiche {
   /** Chargée une fois par référence : changer de dates ou de période ne la recharge pas. */
   protected readonly annonce = rxResource({
     params: () => this.ref().toUpperCase(),
-    stream: ({ params }) => this.api.fiche(params).pipe(tap({ error: (e: unknown) => this.signalerPanne(e) })),
+    stream: ({ params }) => this.api.fiche(params).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
 
   /** L'annonce chargée ; sans connexion, la copie gardée lors d'une visite précédente. */
@@ -311,12 +312,5 @@ export class Fiche {
     }
     this.api.vue(ref).subscribe({ error: () => undefined });
     this.stockage.ecrireSession(CLE_VUES, [...vues, ref]);
-  }
-
-  /** Sur le serveur, une API arrêtée ou trop lente donne un 503 : jamais un 200 vide, ni un 404 pour une annonce qui existe. */
-  private signalerPanne(e: unknown): void {
-    if (this.reponse && estIndisponible(erreurDepuis(e))) {
-      this.reponse.status = 503;
-    }
   }
 }
