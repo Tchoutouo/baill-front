@@ -1,0 +1,195 @@
+<form class="formulaire" novalidate (submit)="envoyer($event)">
+  @if (mode() === 'inscription') {
+    <label for="connexion-prenom" i18n="@@profil.prenom">Prénom</label>
+    <input
+      id="connexion-prenom"
+      type="text"
+      autocomplete="given-name"
+      [formField]="f.first_name"
+      [attr.aria-invalid]="message(f.first_name) ? true : null"
+      [attr.aria-describedby]="message(f.first_name) ? 'connexion-erreur-prenom' : null"
+    />
+    @if (message(f.first_name); as m) {
+      <p class="erreur" id="connexion-erreur-prenom">{{ m }}</p>
+    }
+
+    <label for="connexion-nom" i18n="@@profil.nom">Nom</label>
+    <input
+      id="connexion-nom"
+      type="text"
+      autocomplete="family-name"
+      [formField]="f.last_name"
+      [attr.aria-invalid]="message(f.last_name) ? true : null"
+      [attr.aria-describedby]="message(f.last_name) ? 'connexion-erreur-nom' : null"
+    />
+    @if (message(f.last_name); as m) {
+      <p class="erreur" id="connexion-erreur-nom">{{ m }}</p>
+    }
+  }
+
+  <label for="connexion-identifiant" i18n="@@connexion.identifiant">Email ou numéro</label>
+  <input
+    id="connexion-identifiant"
+    type="text"
+    autocomplete="username"
+    autocapitalize="none"
+    spellcheck="false"
+    [formField]="f.identifiant"
+    [attr.aria-invalid]="message(f.identifiant) ? true : null"
+    [attr.aria-describedby]="message(f.identifiant) ? 'connexion-erreur-identifiant' : null"
+  />
+  @if (message(f.identifiant); as m) {
+    <p class="erreur" id="connexion-erreur-identifiant">{{ m }}</p>
+  }
+  @if (mode() === 'inscription' && identifiantPris()) {
+    <button type="button" class="lien seul" (click)="changerMode('connexion')" i18n="@@connexion.meConnecter">Me connecter avec ce compte</button>
+  }
+
+  @if (mode() === 'oubli') {
+    <div class="statut" role="status">
+      @if (envoiCourant(); as e) {
+        @if (e.canal === 'email') {
+          <p i18n="@@connexion.lienEnvoye">Si un compte utilise cette adresse, un lien vient de partir. Il est valable 60 minutes.</p>
+        } @else {
+          <p>
+            <span i18n="@@connexion.codeEnvoye">Si un compte utilise ce numéro, un code vient de partir par SMS.</span>&ngsp;<span
+              i18n="@@codeSms.validite"
+              >{e.minutes, plural, =1 {Il est valable 1 minute.} other {Il est valable {{ e.minutes }} minutes.}}</span
+            >
+          </p>
+        }
+      }
+    </div>
+  }
+
+  @if (etapeCode()) {
+    <label for="connexion-code" i18n="@@connexion.code">Code reçu par SMS</label>
+    <input
+      id="connexion-code"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      [formField]="f.code"
+      [attr.aria-invalid]="message(f.code) ? true : null"
+      [attr.aria-describedby]="message(f.code) ? 'connexion-erreur-code' : null"
+    />
+    @if (message(f.code); as m) {
+      <p class="erreur" id="connexion-erreur-code">{{ m }}</p>
+    }
+  }
+
+  @if (mode() !== 'oubli' || etapeCode()) {
+    <label for="connexion-mot-de-passe">
+      @if (mode() === 'oubli') {
+        <ng-container i18n="@@connexion.nouveauMotDePasse">Nouveau mot de passe</ng-container>
+      } @else {
+        <ng-container i18n="@@connexion.motDePasse">Mot de passe</ng-container>
+      }
+    </label>
+    <div class="secret">
+      <input
+        id="connexion-mot-de-passe"
+        [type]="voir() ? 'text' : 'password'"
+        [attr.autocomplete]="mode() === 'connexion' ? 'current-password' : 'new-password'"
+        autocapitalize="none"
+        spellcheck="false"
+        [formField]="f.password"
+        [attr.aria-invalid]="message(f.password) ? true : null"
+        [attr.aria-describedby]="descriptionMotDePasse()"
+      />
+      <button type="button" class="voir" [attr.aria-pressed]="voir()" (click)="voir.set(!voir())">
+        <bn-icone nom="i-eye" /><span class="visuellement-cache" i18n="@@connexion.afficher">Afficher le mot de passe</span>
+      </button>
+    </div>
+    @if (mode() === 'inscription') {
+      <p class="aide" id="connexion-aide-mot-de-passe" i18n="@@connexion.aideMotDePasse">8 caractères au moins.</p>
+    }
+    @if (message(f.password); as m) {
+      <p class="erreur" id="connexion-erreur-mot-de-passe">{{ m }}</p>
+    }
+  }
+
+  <button type="submit" class="principal" [attr.aria-disabled]="occupe()">
+    @switch (mode()) {
+      @case ('connexion') {
+        <ng-container i18n="@@connexion.seConnecter">Se connecter</ng-container>
+      }
+      @case ('inscription') {
+        <ng-container i18n="@@connexion.creerMonCompte">Créer mon compte</ng-container>
+      }
+      @default {
+        @if (etapeCode()) {
+          <ng-container i18n="@@connexion.changer">Changer le mot de passe</ng-container>
+        } @else {
+          <ng-container i18n="@@connexion.recevoir">Recevoir un lien ou un code</ng-container>
+        }
+      }
+    }
+  </button>
+
+  @if (alerte(); as a) {
+    <div class="alerte" role="alert">
+      @switch (a.code) {
+        @case ('identifiants_invalides') {
+          <p i18n="@@connexion.incorrect">Email, numéro ou mot de passe incorrect.</p>
+        }
+        @case ('trop_de_tentatives') {
+          <p>
+            <span i18n="@@connexion.tropDEssais">Trop d'essais.</span>&ngsp;<span i18n="@@connexion.reessayerDans"
+              >{a.n, plural, =1 {Réessayez dans 1 seconde.} other {Réessayez dans {{ a.n }} secondes.}}</span
+            >
+          </p>
+        }
+        @case ('compte_bloque') {
+          <p i18n="@@connexion.bloque">Ce compte est bloqué. Pour en savoir plus, <a [attr.href]="lienAide" target="_blank" rel="noopener">écrivez à l'aide</a>.</p>
+        }
+        @case ('code_invalide') {
+          <p>
+            <span i18n="@@codeSms.codeIncorrect">Code incorrect.</span>
+            @if (a.n !== null) {
+              &ngsp;<span i18n="@@codeSms.essais">{a.n, plural, =1 {Il vous reste 1 essai.} other {Il vous reste {{ a.n }} essais.}}</span>
+            }
+          </p>
+        }
+        @case ('code_expire') {
+          <p i18n="@@codeSms.expire">Ce code a expiré. Demandez-en un nouveau.</p>
+        }
+        @case ('trop_d_essais') {
+          <p i18n="@@codeSms.tropDEssais">Trop d'essais avec ce code. Demandez-en un nouveau.</p>
+        }
+        @case ('trop_tot') {
+          <p i18n="@@codeSms.tropTot">{a.n, plural, =1 {Attendez 1 seconde avant de redemander un code.} other {Attendez {{ a.n }} secondes avant de redemander un code.}}</p>
+        }
+        @case ('trop_de_codes') {
+          <p i18n="@@codeSms.tropDeCodes">Trop de codes demandés pour ce numéro aujourd'hui. Réessayez demain.</p>
+        }
+        @case ('trop_de_demandes') {
+          <p i18n="@@codeSms.tropDeDemandes">Trop d'essais. Réessayez dans une minute.</p>
+        }
+        @default {
+          <p i18n="@@connexion.reseau">Connexion impossible pour le moment. Vérifiez votre réseau et réessayez.</p>
+        }
+      }
+    </div>
+  }
+
+  @switch (mode()) {
+    @case ('connexion') {
+      <button type="button" class="lien seul" (click)="changerMode('oubli')" i18n="@@connexion.oublie">Mot de passe oublié&nbsp;?</button>
+      <p class="bascule">
+        <span i18n="@@connexion.pasDeCompte">Pas encore de compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('inscription')" i18n="@@connexion.creerUnCompte">Créer un compte</button>
+      </p>
+    }
+    @case ('inscription') {
+      <p class="bascule">
+        <span i18n="@@connexion.dejaUnCompte">Déjà un compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('connexion')" i18n="@@connexion.seConnecter">Se connecter</button>
+      </p>
+    }
+    @default {
+      @if (etapeCode()) {
+        <button type="button" class="lien seul" [attr.aria-disabled]="occupe()" (click)="renvoyer()" i18n="@@codeSms.renvoyer">Renvoyer le code</button>
+      }
+      <button type="button" class="lien seul" (click)="changerMode('connexion')" i18n="@@connexion.retour">Retour à la connexion</button>
+    }
+  }
+</form>

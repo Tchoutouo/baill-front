@@ -1,0 +1,135 @@
+:host {
+  display: block;
+}
+label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+label:first-child {
+  margin-top: 0;
+}
+/* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
+input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.secret {
+  position: relative;
+}
+.secret input {
+  padding-right: 52px;
+}
+.voir {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--slate);
+  cursor: pointer;
+}
+.voir[aria-pressed='true'] {
+  color: var(--green-deep);
+}
+.voir bn-icone {
+  width: 20px;
+  height: 20px;
+}
+.aide {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+}
+.erreur {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.statut p {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.principal {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.alerte {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.alerte p {
+  margin: 0;
+}
+.alerte a {
+  color: inherit;
+  text-decoration: underline;
+}
+.lien {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--green-deep);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.seul {
+  display: block;
+  margin: 6px auto 0;
+}
+.bascule {
+  margin: 14px 0 0;
+  color: var(--slate);
+  font-size: 14.5px;
+  text-align: center;
+}
