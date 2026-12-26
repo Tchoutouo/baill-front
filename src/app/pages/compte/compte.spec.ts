@@ -4,14 +4,15 @@ import { Meta, Title } from '@angular/platform-browser';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { brice as compteDuCode, CodeSmsFactice } from '../../../testing/code-sms';
+import { brice as compteDuCode } from '../../../testing/code-sms';
+import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { AuthApi, CorpsMoi } from '../../api/auth.api';
 import { ErreurApi } from '../../api/erreurs';
 import { User } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
-import { CodeSms } from '../../ui/code-sms/code-sms';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion } from '../../ui/connexion/feuille-connexion';
+import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { Compte } from './compte';
 
 const tic = () => new Promise((r) => setTimeout(r));
@@ -54,7 +55,7 @@ describe('Compte', () => {
         { provide: SessionService, useValue: { utilisateur, estEquipe: signal(equipe), connecte, deconnecter, expiree } },
       ],
     });
-    TestBed.overrideComponent(FeuilleCode, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
+    TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
     fixture = TestBed.createComponent(Compte);
     await fixture.whenStable();
     el = fixture.nativeElement;
@@ -180,18 +181,18 @@ describe('Compte', () => {
   const feuilleOuverte = () => propre(el.querySelector('dialog[open]')?.textContent);
   const expiree401 = () => throwError(() => new ErreurApi(401, null, 'Unauthenticated.'));
 
-  it('session expirée : le code sur la page, la saisie gardée, puis le même profil', async () => {
+  it('session expirée : la connexion sur la page, la saisie gardée, puis le même profil', async () => {
     modifierMoi.mockReturnValueOnce(expiree401());
     await creer({ ...brice, phone: compteDuCode.phone });
     const aller = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     await saisir('Prénom', 'Brice-Arthur');
     await cliquer('Enregistrer');
     expect(expiree).toHaveBeenCalledTimes(1);
-    expect(feuilleOuverte()).toContain('Vérifiez votre numéro');
-    expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.telephone()).toBe(compteDuCode.phone);
+    expect(feuilleOuverte()).toContain('Connectez-vous');
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('6 77 00 11 22');
     expect(champ('Prénom').value).toBe('Brice-Arthur');
 
-    await cliquer('Code bon');
+    await cliquer('Connecté');
     expect(modifierMoi).toHaveBeenCalledTimes(2);
     expect(modifierMoi.mock.calls[1]).toEqual(modifierMoi.mock.calls[0]);
     expect(modifierMoi.mock.calls[1][0].first_name).toBe('Brice-Arthur');
@@ -200,14 +201,32 @@ describe('Compte', () => {
     expect(champ('Prénom').value).toBe('Brice-Arthur');
   });
 
-  it("session expirée, puis un autre numéro : ce profil n'est pas écrit sur l'autre compte", async () => {
+  it("un autre compte (autre id) : le profil n'est pas enregistré", async () => {
+    modifierMoi.mockReturnValueOnce(expiree401());
+    await creer({ ...brice, id: 8 });
+    await saisir('Prénom', 'Brice-Arthur');
+    await cliquer('Enregistrer');
+    await cliquer('Connecté');
+    expect(modifierMoi).toHaveBeenCalledTimes(1);
+    expect(messages()).toEqual([{ texte: "Connecté avec un autre compte : le profil n'a pas été enregistré.", type: 'erreur' }]);
+  });
+
+  it('le même compte avec un autre numéro (même id) : le profil est enregistré', async () => {
     modifierMoi.mockReturnValueOnce(expiree401());
     await creer();
     await saisir('Prénom', 'Brice-Arthur');
     await cliquer('Enregistrer');
-    await cliquer('Code bon');
-    expect(modifierMoi).toHaveBeenCalledTimes(1);
-    expect(messages()).toEqual([{ texte: "Connecté avec un autre numéro : le profil n'a pas été enregistré.", type: 'erreur' }]);
+    await cliquer('Connecté');
+    expect(modifierMoi).toHaveBeenCalledTimes(2);
+    expect(messages()).toEqual([{ texte: 'Profil enregistré.', type: 'info' }]);
+  });
+
+  it('session expirée, compte sans numéro : son email pré-remplit la connexion', async () => {
+    modifierMoi.mockReturnValueOnce(expiree401());
+    await creer({ ...brice, phone: null, email: 'awa@exemple.cm' });
+    await saisir('Prénom', 'Awa');
+    await cliquer('Enregistrer');
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('awa@exemple.cm');
   });
 
   it('session expirée, feuille fermée : rien ne part, la page et la saisie restent', async () => {

@@ -1,22 +1,33 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
-import { CodeSms } from '../../ui/code-sms/code-sms';
+import { FormulaireConnexion, ModeConnexion } from '../../ui/connexion/formulaire-connexion';
 
 /** Une adresse de ce site seulement : « /… », sans « // » ni « /\ » qui mèneraient ailleurs. */
 export function retourSur(retour: string | undefined): string {
   return retour !== undefined && /^\/(?![/\\])/.test(retour) ? retour : '/compte';
 }
 
+/** Le mode demandé par l'adresse (« ?mode=inscription » ou « ?mode=oubli ») ; tout le reste ouvre la connexion. */
+function modeDe(valeur: string | undefined): ModeConnexion {
+  return valeur === 'inscription' || valeur === 'oubli' ? valeur : 'connexion';
+}
+
+const TITRES: Record<ModeConnexion, () => string> = {
+  connexion: () => $localize`:@@entete.connexion:Se connecter`,
+  inscription: () => $localize`:@@connexion.creerUnCompte:Créer un compte`,
+  oubli: () => $localize`:@@connexion.motDePasseOublie:Mot de passe oublié`,
+};
+
 @Component({
   selector: 'bn-connexion',
-  imports: [CodeSms],
+  imports: [FormulaireConnexion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="connexion">
-      <h1 i18n="@@entete.connexion">Se connecter</h1>
-      <bn-code-sms (connecte)="continuer()" />
+      <h1>{{ titre() }}</h1>
+      <bn-formulaire-connexion [(mode)]="modeFormulaire" (connecte)="continuer()" />
     </section>
   `,
   styles: `
@@ -51,11 +62,20 @@ export function retourSur(retour: string | undefined): string {
 export class Connexion {
   /** La page à retrouver après la connexion (paramètre « retour » de l'adresse). */
   readonly retour = input<string>();
+  /** « inscription » ou « oubli » (paramètre « mode » de l'adresse), sinon la connexion. */
+  readonly mode = input<string>();
 
   private readonly router = inject(Router);
+  /** Le mode du formulaire : celui de l'adresse, puis celui qu'on choisit dans le formulaire. */
+  protected readonly modeFormulaire = linkedSignal(() => modeDe(this.mode()));
+  protected readonly titre = computed(() => TITRES[this.modeFormulaire()]());
 
   constructor() {
-    inject(Seo).definir({ titre: $localize`:@@entete.connexion:Se connecter`, chemin: '/connexion', indexer: false });
+    const seo = inject(Seo);
+    effect(() => {
+      const titre = this.titre();
+      untracked(() => seo.definir({ titre, chemin: '/connexion', indexer: false }));
+    });
     // Déjà connecté (un favori, le bouton Retour) : rien à faire ici.
     void inject(SessionService)
       .verifierSession()

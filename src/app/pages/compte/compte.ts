@@ -9,7 +9,7 @@ import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import { telephoneLisible } from '../../regles/telephone';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Icone } from '../../ui/icone/icone';
 
 interface Profil {
@@ -26,7 +26,7 @@ const MAX_NOM = 60;
 
 @Component({
   selector: 'bn-compte',
-  imports: [RouterLink, FormField, Icone, FeuilleCode],
+  imports: [RouterLink, FormField, Icone, FeuilleConnexion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './compte.html',
   styleUrl: './compte.css',
@@ -36,9 +36,9 @@ export class Compte {
   private readonly messages = inject(MessagesService);
   protected readonly session = inject(SessionService);
   protected readonly lisible = telephoneLisible;
-  private readonly feuilleCode = viewChild.required(FeuilleCode);
+  private readonly feuilleConnexion = viewChild.required(FeuilleConnexion);
 
-  /** Le compte d'avant une session expirée, le temps du code : la page et la saisie restent derrière la feuille. */
+  /** Le compte d'avant une session expirée, le temps de la connexion : la page et la saisie restent derrière la feuille. */
   private readonly reconnexion = signal<User | null>(null);
   protected readonly compte = computed(() => this.session.utilisateur() ?? this.reconnexion());
 
@@ -119,18 +119,18 @@ export class Compte {
         if (erreur.statut !== 401) {
           return this.refus(erreur);
         }
-        // La session a expiré côté API : le code dans une feuille, la page gardée derrière, puis le même profil.
+        // La session a expiré côté API : la connexion dans une feuille, la page gardée derrière, puis le même profil.
         const avant = this.compte();
         this.reconnexion.set(avant);
         this.session.expiree();
-        const apres = await this.feuilleCode().demander(avant?.phone ?? null);
+        const apres = await this.feuilleConnexion().demander({ identifiant: identifiantDe(avant) });
         if (apres === null) {
           return null;
         }
-        if (apres.phone !== avant?.phone) {
+        if (apres.id !== avant?.id) {
           // Un autre compte : ce profil-ci ne s'écrit pas sur le sien.
           this.reconnexion.set(null);
-          this.messages.afficher($localize`:@@compte.autreCompte:Connecté avec un autre numéro : le profil n'a pas été enregistré.`, 'erreur');
+          this.messages.afficher($localize`:@@compte.autreCompte:Connecté avec un autre compte : le profil n'a pas été enregistré.`, 'erreur');
           return null;
         }
       }

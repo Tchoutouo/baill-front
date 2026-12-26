@@ -30,7 +30,7 @@ import {
   modeleDepuisAnnonce,
   schemaAnnonce,
 } from '../../regles/annonce-form';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Icone } from '../../ui/icone/icone';
 import { Introuvable } from '../introuvable/introuvable';
 import { envoiAnnonce } from '../publier/envoi-annonce';
@@ -66,7 +66,7 @@ const coupure = () =>
  */
 @Component({
   selector: 'bn-modifier-annonce',
-  imports: [RouterLink, Icone, Introuvable, FeuilleCode, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
+  imports: [RouterLink, Icone, Introuvable, FeuilleConnexion, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
   providers: [FilePhotos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -149,7 +149,7 @@ const coupure = () =>
       }
     }
 
-    <bn-feuille-code />
+    <bn-feuille-connexion />
   `,
   styleUrls: ['../publier/publier.css'],
   styles: `
@@ -245,7 +245,7 @@ export class ModifierAnnonce {
     return premiere?.etat === 'prete' ? premiere.photo : null;
   });
 
-  private readonly feuilleCode = viewChild.required(FeuilleCode);
+  private readonly feuilleConnexion = viewChild.required(FeuilleConnexion);
   /** L'annonce telle qu'elle a été lue, pour ne renvoyer que ce qui change. */
   private annonce: AnnonceBailleur | null = null;
   private avant: ModeleAnnonce = modeleVide();
@@ -362,10 +362,10 @@ export class ModifierAnnonce {
         if (erreur.statut !== 401) {
           return this.refus(erreur);
         }
-        // Le numéro du compte, lu avant d'oublier la session, pré-remplit la connexion ; puis le même envoi.
-        const telephone = this.session.utilisateur()?.phone ?? null;
+        // Le numéro ou l'email du compte, lu avant d'oublier la session, pré-remplit la connexion ; puis le même envoi.
+        const identifiant = identifiantDe(this.session.utilisateur());
         this.session.expiree();
-        if (!(await this.feuilleCode().demander(telephone))) {
+        if (!(await this.feuilleConnexion().demander({ identifiant }))) {
           return null;
         }
       }

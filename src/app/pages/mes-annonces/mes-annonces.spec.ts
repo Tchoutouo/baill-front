@@ -6,14 +6,15 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { annonceBailleur } from '../../../testing/annonces';
-import { brice, CodeSmsFactice } from '../../../testing/code-sms';
+import { brice } from '../../../testing/code-sms';
+import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { ActionBailleur, BailleurApi } from '../../api/bailleur.api';
 import { AnnonceBailleur, User } from '../../api/modeles';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
 import { AIDE_WHATSAPP } from '../../config';
-import { CodeSms } from '../../ui/code-sms/code-sms';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion } from '../../ui/connexion/feuille-connexion';
+import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { MesAnnonces } from './mes-annonces';
 
 const tic = () => new Promise((r) => setTimeout(r));
@@ -58,7 +59,7 @@ describe('MesAnnonces', () => {
         { provide: AIDE_WHATSAPP, useValue: options.aide ?? '' },
       ],
     });
-    TestBed.overrideComponent(FeuilleCode, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
+    TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
     fixture = TestBed.createComponent(MesAnnonces);
     if (options.envoyee) {
       fixture.componentRef.setInput('envoyee', options.envoyee);
@@ -219,18 +220,28 @@ describe('MesAnnonces', () => {
     expect(document.activeElement).toBe(el.querySelector('h1'));
   });
 
-  it("session expirée pendant une action : le code, puis l'action rejouée", async () => {
+  it("session expirée pendant une action : la connexion, puis l'action rejouée", async () => {
     action.mockImplementationOnce(refusApi(401, 'non_connecte')).mockImplementationOnce(() => of(enLigne));
     await creerPage();
     await cliquer('Toujours libre', carte('BN-4821'));
     expect(expiree).toHaveBeenCalled();
-    expect(propre(feuilleOuverte()?.textContent)).toContain('Vérifiez votre numéro');
+    expect(propre(feuilleOuverte()?.textContent)).toContain('Connectez-vous');
     // Le numéro du compte, gardé avant que la session soit oubliée.
-    expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.telephone()).toBe(brice.phone);
-    await cliquer('Code bon');
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('6 77 00 11 22');
+    await cliquer('Connecté');
     expect(action).toHaveBeenCalledTimes(2);
     expect(action).toHaveBeenNthCalledWith(2, 'BN-4821', 'libre');
     expect(messages()).toContain("C'est noté : l'annonce est en ligne.");
+  });
+
+  it("session expirée, compte sans numéro : son email pré-remplit la connexion", async () => {
+    utilisateur.set({ ...brice, phone: null, email: 'awa@exemple.cm' });
+    action.mockImplementationOnce(refusApi(401, 'non_connecte')).mockImplementationOnce(() => of(enLigne));
+    await creerPage();
+    await cliquer('Toujours libre', carte('BN-4821'));
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('awa@exemple.cm');
+    await cliquer('Connecté');
+    expect(action).toHaveBeenCalledTimes(2);
   });
 
   it('annonce envoyée', async () => {

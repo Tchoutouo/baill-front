@@ -11,7 +11,7 @@ import { AIDE_WHATSAPP } from '../../config';
 import { dateCourte, dateLongue } from '../../regles/dates';
 import { estAnglais } from '../../regles/langue';
 import { lienAide } from '../../regles/whatsapp';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Icone } from '../../ui/icone/icone';
 import { Photo } from '../../ui/photo/photo';
@@ -56,7 +56,7 @@ const coupure = () => $localize`:@@mesAnnonces.coupure:L'action n'a pas pu être
  */
 @Component({
   selector: 'bn-mes-annonces',
-  imports: [RouterLink, Feuille, FeuilleCode, Icone, Photo],
+  imports: [RouterLink, Feuille, FeuilleConnexion, Icone, Photo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mes-annonces.html',
   styleUrl: './mes-annonces.css',
@@ -82,7 +82,7 @@ export class MesAnnonces {
   protected readonly actions = actionsPossibles;
 
   private readonly feuilleRetrait = viewChild.required<Feuille>('feuilleRetrait');
-  private readonly feuilleCode = viewChild.required(FeuilleCode);
+  private readonly feuilleConnexion = viewChild.required(FeuilleConnexion);
   private aRetirer: AnnonceBailleur | null = null;
 
   constructor() {
@@ -133,10 +133,10 @@ export class MesAnnonces {
             this.refus(erreur);
             return;
           }
-          // Le numéro du compte, lu avant d'oublier la session, pré-remplit la connexion.
-          const telephone = this.session.utilisateur()?.phone ?? null;
+          // Le numéro ou l'email du compte, lu avant d'oublier la session, pré-remplit la connexion.
+          const identifiant = identifiantDe(this.session.utilisateur());
           this.session.expiree();
-          if (!(await this.feuilleCode().demander(telephone))) {
+          if (!(await this.feuilleConnexion().demander({ identifiant }))) {
             return;
           }
         }

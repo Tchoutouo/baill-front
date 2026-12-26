@@ -6,7 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthApi } from '../../api/auth.api';
 import { User } from '../../api/modeles';
 import { SessionService } from '../../commun/session.service';
-import { CodeSms } from '../../ui/code-sms/code-sms';
+import { FormulaireConnexionFactice } from '../../../testing/connexion';
+import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { Connexion } from './connexion';
 
 @Component({ template: '' })
@@ -38,6 +39,7 @@ describe('Connexion', () => {
         { provide: AuthApi, useValue: {} },
       ],
     });
+    TestBed.overrideComponent(Connexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
   });
 
   async function ouvrir(url: string) {
@@ -48,17 +50,46 @@ describe('Connexion', () => {
     return { harness, aller };
   }
 
+  const formulaire = (harness: RouterTestingHarness) =>
+    harness.fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance as FormulaireConnexionFactice;
+  const titre = (harness: RouterTestingHarness) => harness.routeNativeElement?.querySelector('h1')?.textContent?.trim();
+
   function connecter(harness: RouterTestingHarness): void {
-    const feuille = harness.fixture.debugElement.query(By.directive(CodeSms));
-    (feuille.componentInstance as CodeSms).connecte.emit(brice);
+    formulaire(harness).connecte.emit(brice);
   }
 
   it('titre « Se connecter », et pas dans Google', async () => {
     const { harness } = await ouvrir('/connexion');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Se connecter');
-    expect(harness.routeNativeElement?.querySelector('bn-code-sms')).not.toBeNull();
+    expect(titre(harness)).toBe('Se connecter');
+    expect(formulaire(harness).mode()).toBe('connexion');
     expect(TestBed.inject(Title).getTitle()).toBe('Se connecter | BailleurNet');
     expect(TestBed.inject(Meta).getTag('name="robots"')?.content).toBe('noindex,follow');
+  });
+
+  it('?mode=inscription : titre « Créer un compte », formulaire en mode inscription', async () => {
+    const { harness } = await ouvrir('/connexion?mode=inscription');
+    expect(titre(harness)).toBe('Créer un compte');
+    expect(formulaire(harness).mode()).toBe('inscription');
+    expect(TestBed.inject(Title).getTitle()).toBe('Créer un compte | BailleurNet');
+  });
+
+  it('?mode=oubli : titre « Mot de passe oublié » ; un autre mode : la connexion', async () => {
+    const { harness } = await ouvrir('/connexion?mode=oubli');
+    expect(titre(harness)).toBe('Mot de passe oublié');
+    expect(formulaire(harness).mode()).toBe('oubli');
+    await harness.navigateByUrl('/connexion?mode=pirate');
+    await tic();
+    expect(titre(harness)).toBe('Se connecter');
+    expect(formulaire(harness).mode()).toBe('connexion');
+  });
+
+  it('le titre suit le mode choisi dans le formulaire', async () => {
+    const { harness } = await ouvrir('/connexion');
+    formulaire(harness).mode.set('inscription');
+    await tic();
+    await harness.fixture.whenStable();
+    expect(titre(harness)).toBe('Créer un compte');
+    expect(TestBed.inject(Title).getTitle()).toBe('Créer un compte | BailleurNet');
   });
 
   it('retour vers la page demandée', async () => {

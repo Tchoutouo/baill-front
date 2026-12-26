@@ -6,7 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import type { Mock, MockInstance } from 'vitest';
 import { annonceBailleur } from '../../../testing/annonces';
-import { brice, CodeSmsFactice } from '../../../testing/code-sms';
+import { brice } from '../../../testing/code-sms';
+import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos } from '../../../testing/file-photos';
 import { referentielFactice } from '../../../testing/referentiel';
 import { ActionBailleur, BailleurApi } from '../../api/bailleur.api';
@@ -14,8 +15,8 @@ import { AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
-import { CodeSms } from '../../ui/code-sms/code-sms';
-import { FeuilleCode } from '../../ui/code-sms/feuille-code';
+import { FeuilleConnexion } from '../../ui/connexion/feuille-connexion';
+import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { FilePhotos } from '../publier/file-photos';
 import { ModifierAnnonce } from './modifier';
 
@@ -66,7 +67,7 @@ describe('ModifierAnnonce', () => {
       remove: { providers: [FilePhotos] },
       add: { providers: [{ provide: FilePhotos, useValue: photos }] },
     });
-    TestBed.overrideComponent(FeuilleCode, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
+    TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(ModifierAnnonce);
     fixture.componentRef.setInput('ref', 'BN-4821');
@@ -172,17 +173,17 @@ describe('ModifierAnnonce', () => {
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);
   });
 
-  it('session expirée : le code, puis les mêmes champs', async () => {
+  it('session expirée : la connexion, puis les mêmes champs', async () => {
     modifier.mockImplementationOnce(refusApi(401, { code: 'non_connecte' })).mockImplementationOnce(() => of(annonce));
     await creerPage();
     await allerA('Le prix');
     await saisir('Loyer par mois (FCFA)', '30000');
     await enregistrer();
     expect(expiree).toHaveBeenCalled();
-    expect(propre(el.querySelector('dialog[open]')?.textContent)).toContain('Vérifiez votre numéro');
-    expect(fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance.telephone()).toBe(brice.phone);
+    expect(propre(el.querySelector('dialog[open]')?.textContent)).toContain('Connectez-vous');
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('6 77 00 11 22');
     expect(navigate).not.toHaveBeenCalled();
-    await cliquer('Code bon');
+    await cliquer('Connecté');
     expect(modifier).toHaveBeenCalledTimes(2);
     expect(modifier.mock.calls[1]).toEqual(modifier.mock.calls[0]);
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);
