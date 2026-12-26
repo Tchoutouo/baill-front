@@ -10,6 +10,18 @@
     @if (u.phone) {
       <p class="numero" i18n="@@compte.numero">Numéro&nbsp;: {{ lisible(u.phone) }}</p>
     }
+    @if (u.email) {
+      <p class="email">
+        <span i18n="@@compte.ligneEmail">Email&nbsp;: {{ u.email }}</span>&ngsp;@if (u.email_verified) {
+          <span class="etat confirme" i18n="@@compte.emailConfirme">confirmé</span>
+        } @else {
+          <span class="etat" i18n="@@compte.emailAConfirmer">à confirmer</span>
+        }
+      </p>
+      @if (!u.email_verified) {
+        <button type="button" class="renvoyer" [attr.aria-disabled]="renvoi() ? 'true' : null" (click)="renvoyerLien()" i18n="@@compte.renvoyerLien">Renvoyer le lien</button>
+      }
+    }
 
     <ul class="raccourcis">
       <li>
@@ -54,15 +66,24 @@
         <p class="erreur" id="compte-erreur-nom">{{ m }}</p>
       }
 
-      <label for="compte-courriel" i18n="@@compte.courriel">Courriel (facultatif)</label>
+      <label for="compte-courriel">
+        @if (u.phone) {
+          <ng-container i18n="@@compte.courriel">Email (facultatif)</ng-container>
+        } @else {
+          <ng-container i18n="@@compte.email">Email</ng-container>
+        }
+      </label>
       <input
         id="compte-courriel"
         type="email"
         autocomplete="email"
         [formField]="f.email"
         [attr.aria-invalid]="message(f.email) ? true : null"
-        [attr.aria-describedby]="message(f.email) ? 'compte-erreur-courriel' : null"
+        [attr.aria-describedby]="descriptionEmail()"
       />
+      @if (!u.email) {
+        <p class="aide" id="compte-aide-courriel" i18n="@@compte.ajouterEmail">Ajoutez un email&nbsp;: si vous oubliez votre mot de passe, un lien suffira, sans SMS.</p>
+      }
       @if (message(f.email); as m) {
         <p class="erreur" id="compte-erreur-courriel">{{ m }}</p>
       }

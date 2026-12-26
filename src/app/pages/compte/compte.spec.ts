@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Meta, Title } from '@angular/platform-browser';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { brice as compteDuCode } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { AuthApi, CorpsMoi } from '../../api/auth.api';
@@ -28,6 +28,8 @@ const brice: User = {
   locale: 'fr',
   created_at: null,
 };
+/** Un compte par email, sans numéro, email à confirmer. */
+const awa: User = { ...brice, phone: null, first_name: 'Awa', last_name: 'Ngo', email: 'awa@exemple.cm', email_verified: false };
 
 describe('Compte', () => {
   let fixture: ComponentFixture<Compte>;
@@ -37,9 +39,13 @@ describe('Compte', () => {
   let expiree: ReturnType<typeof vi.fn<() => void>>;
   let connecte: ReturnType<typeof vi.fn<(u: User) => void>>;
   let utilisateur: WritableSignal<User | null>;
+  let renvoyerEmail: ReturnType<typeof vi.fn<() => Observable<void>>>;
+  let moi: ReturnType<typeof vi.fn<() => Observable<User>>>;
 
   beforeEach(() => {
     modifierMoi = vi.fn((corps: CorpsMoi) => of({ ...brice, ...corps }));
+    renvoyerEmail = vi.fn(() => of(undefined));
+    moi = vi.fn(() => of({ ...awa, email_verified: true }));
     deconnecter = vi.fn(async () => undefined);
     // Comme la vraie session : le compte est oublié.
     expiree = vi.fn(() => utilisateur.set(null));
@@ -51,7 +57,7 @@ describe('Compte', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthApi, useValue: { modifierMoi } },
+        { provide: AuthApi, useValue: { modifierMoi, renvoyerEmail, moi } },
         { provide: SessionService, useValue: { utilisateur, estEquipe: signal(equipe), connecte, deconnecter, expiree } },
       ],
     });
@@ -66,6 +72,7 @@ describe('Compte', () => {
   const href = (nom: string) => [...el.querySelectorAll('a')].find((a) => propre(a.textContent) === nom)?.getAttribute('href');
   const erreurs = () => [...el.querySelectorAll('.erreur')].map((p) => propre(p.textContent));
   const messages = () => TestBed.inject(MessagesService).messages().map(({ texte, type }) => ({ texte, type }));
+  const feuilleOuverte = () => propre(el.querySelector('dialog[open]')?.textContent);
 
   function champ(nom: string): HTMLInputElement {
     const label = [...el.querySelectorAll('label')].find((l) => propre(l.textContent) === nom);
@@ -104,8 +111,8 @@ describe('Compte', () => {
     expect(texte('h2')).toBe('Mon profil');
     expect(champ('Prénom').value).toBe('Brice');
     expect(champ('Nom').value).toBe('Talla');
-    expect(champ('Courriel (facultatif)').value).toBe('');
-    expect(champ('Courriel (facultatif)').type).toBe('email');
+    expect(champ('Email (facultatif)').value).toBe('');
+    expect(champ('Email (facultatif)').type).toBe('email');
     expect(texte('legend')).toBe('Langue des SMS');
     expect(champ('Français').checked).toBe(true);
     expect(champ('English').checked).toBe(false);
@@ -135,36 +142,161 @@ describe('Compte', () => {
   it('les changements partent nettoyés', async () => {
     await creer();
     await saisir('Prénom', '  Brice-Aimé ');
-    await saisir('Courriel (facultatif)', ' brice@exemple.cm ');
+    await saisir('Email (facultatif)', ' brice@exemple.cm ');
     champ('English').click();
     await stable();
     await cliquer('Enregistrer');
     expect(modifierMoi).toHaveBeenCalledWith({ first_name: 'Brice-Aimé', last_name: 'Talla', email: 'brice@exemple.cm', locale: 'en' });
   });
 
-  it('champs requis et courriel : messages, aucun envoi, focus sur le premier', async () => {
+  it('champs requis et email : messages, aucun envoi, focus sur le premier', async () => {
     await creer();
     await saisir('Prénom', '   ');
     await saisir('Nom', '');
-    await saisir('Courriel (facultatif)', 'brice@');
+    await saisir('Email (facultatif)', 'brice@');
     await cliquer('Enregistrer');
-    expect(erreurs()).toEqual(['Indiquez votre prénom.', 'Indiquez votre nom.', 'Adresse de courriel invalide, par exemple nom@exemple.com.']);
+    expect(erreurs()).toEqual(['Indiquez votre prénom.', 'Indiquez votre nom.', 'Adresse email invalide, par exemple nom@exemple.com.']);
     expect(champ('Prénom').getAttribute('aria-invalid')).toBe('true');
     expect(champ('Prénom').maxLength).toBe(60);
     expect(document.activeElement).toBe(champ('Prénom'));
     expect(modifierMoi).not.toHaveBeenCalled();
   });
 
-  it('422 : les messages sous les champs', async () => {
+  it('email déjà pris : le message du serveur sous le champ', async () => {
     modifierMoi.mockReturnValue(
-      throwError(() => new ErreurApi(422, null, 'The given data was invalid.', { email: ['Ce courriel est déjà utilisé.'] })),
+      throwError(() => new ErreurApi(422, null, 'The given data was invalid.', { email: ['Cet email est déjà utilisé par un autre compte.'] })),
     );
     await creer();
-    await saisir('Courriel (facultatif)', 'brice@exemple.cm');
+    await saisir('Email (facultatif)', 'brice@exemple.cm');
     await cliquer('Enregistrer');
-    expect(erreurs()).toEqual(['Ce courriel est déjà utilisé.']);
-    expect(document.activeElement).toBe(champ('Courriel (facultatif)'));
+    expect(erreurs()).toEqual(['Cet email est déjà utilisé par un autre compte.']);
+    expect(document.activeElement).toBe(champ('Email (facultatif)'));
     expect(messages()).toEqual([]);
+  });
+
+  it('email confirmé : « Email : awa@exemple.cm » et la mention « confirmé », rien à renvoyer', async () => {
+    await creer({ ...awa, email_verified: true });
+    expect(texte('.email')).toBe('Email : awa@exemple.cm confirmé');
+    expect([...el.querySelectorAll('button')].some((b) => propre(b.textContent) === 'Renvoyer le lien')).toBe(false);
+  });
+
+  it('email à confirmer : la mention, et « Renvoyer le lien » renvoie le lien', async () => {
+    await creer(awa);
+    expect(texte('.email')).toBe('Email : awa@exemple.cm à confirmer');
+    await cliquer('Renvoyer le lien');
+    expect(renvoyerEmail).toHaveBeenCalledTimes(1);
+    expect(messages()).toEqual([{ texte: 'Lien envoyé à awa@exemple.cm. Il est valable 48 heures.', type: 'info' }]);
+  });
+
+  it('renvoyer : un clic de plus pendant l\'envoi ne renvoie pas un second lien', async () => {
+    const reponse = new Subject<void>();
+    renvoyerEmail.mockReturnValue(reponse);
+    await creer(awa);
+    await cliquer('Renvoyer le lien');
+    await cliquer('Renvoyer le lien');
+    expect(renvoyerEmail).toHaveBeenCalledTimes(1);
+    reponse.next();
+    reponse.complete();
+    await stable();
+    expect(messages()).toEqual([{ texte: 'Lien envoyé à awa@exemple.cm. Il est valable 48 heures.', type: 'info' }]);
+  });
+
+  it('renvoyer : déjà confirmé (409) → le compte relu, la mention devient « confirmé »', async () => {
+    renvoyerEmail.mockReturnValue(throwError(() => new ErreurApi(409, 'email_deja_confirme', 'Cet email est déjà confirmé.')));
+    await creer(awa);
+    await cliquer('Renvoyer le lien');
+    expect(moi).toHaveBeenCalledTimes(1);
+    expect(connecte).toHaveBeenCalledWith({ ...awa, email_verified: true });
+    expect(texte('.email')).toBe('Email : awa@exemple.cm confirmé');
+    expect(messages()).toEqual([{ texte: 'Votre email est confirmé.', type: 'info' }]);
+  });
+
+  it('renvoyer : trop de demandes (429) → « Trop de demandes. Réessayez dans une heure. »', async () => {
+    renvoyerEmail.mockReturnValue(throwError(() => new ErreurApi(429, null, 'Too Many Attempts.')));
+    await creer(awa);
+    await cliquer('Renvoyer le lien');
+    expect(messages()).toEqual([{ texte: 'Trop de demandes. Réessayez dans une heure.', type: 'erreur' }]);
+  });
+
+  it('renvoyer : sans réseau → un message, rien d\'autre', async () => {
+    renvoyerEmail.mockReturnValue(throwError(() => new ErreurApi(0, 'reseau', "L'API est injoignable.")));
+    await creer(awa);
+    await cliquer('Renvoyer le lien');
+    expect(messages()).toEqual([{ texte: "Le lien n'a pas pu partir. Vérifiez votre connexion, puis réessayez.", type: 'erreur' }]);
+    expect(connecte).not.toHaveBeenCalled();
+  });
+
+  it('renvoyer : session expirée (401) → la feuille de connexion, puis le même renvoi', async () => {
+    renvoyerEmail.mockReturnValueOnce(throwError(() => new ErreurApi(401, null, 'Unauthenticated.')));
+    await creer(awa);
+    await cliquer('Renvoyer le lien');
+    expect(expiree).toHaveBeenCalledTimes(1);
+    expect(feuilleOuverte()).toContain('Connectez-vous');
+    expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('awa@exemple.cm');
+    await cliquer('Connecté');
+    expect(renvoyerEmail).toHaveBeenCalledTimes(2);
+    expect(messages()).toEqual([{ texte: 'Lien envoyé à awa@exemple.cm. Il est valable 48 heures.', type: 'info' }]);
+  });
+
+  it('renvoyer : session expirée, un autre compte se connecte → rien ne part pour lui', async () => {
+    renvoyerEmail.mockReturnValueOnce(throwError(() => new ErreurApi(401, null, 'Unauthenticated.')));
+    await creer({ ...awa, id: 8 });
+    await cliquer('Renvoyer le lien');
+    await cliquer('Connecté');
+    expect(renvoyerEmail).toHaveBeenCalledTimes(1);
+    expect(messages()).toEqual([{ texte: "Connecté avec un autre compte\u00a0: le lien n'a pas été renvoyé.", type: 'erreur' }]);
+  });
+
+  it("sans email : la page propose d'en ajouter un", async () => {
+    await creer();
+    expect(el.querySelector('.email')).toBeNull();
+    expect(texte('#compte-aide-courriel')).toBe('Ajoutez un email : si vous oubliez votre mot de passe, un lien suffira, sans SMS.');
+    expect(champ('Email (facultatif)').getAttribute('aria-describedby')).toBe('compte-aide-courriel');
+  });
+
+  it("compte sans numéro : l'email est obligatoire", async () => {
+    await creer({ ...awa, email_verified: true });
+    expect(champ('Email').value).toBe('awa@exemple.cm');
+    expect(el.querySelector('#compte-aide-courriel')).toBeNull();
+    await saisir('Email', '');
+    await cliquer('Enregistrer');
+    expect(erreurs()).toEqual(["Gardez un email : c'est votre seul identifiant."]);
+    expect(document.activeElement).toBe(champ('Email'));
+    expect(modifierMoi).not.toHaveBeenCalled();
+  });
+
+  it("compte sans numéro : un email fait d'espaces est refusé de même", async () => {
+    await creer({ ...awa, email_verified: true });
+    await saisir('Email', '   ');
+    await cliquer('Enregistrer');
+    expect(erreurs()).toEqual(["Gardez un email : c'est votre seul identifiant."]);
+    expect(modifierMoi).not.toHaveBeenCalled();
+  });
+
+  it('compte avec numéro : « Email (facultatif) », et l\'effacer est permis', async () => {
+    await creer({ ...brice, email: 'brice@exemple.cm', email_verified: true });
+    await saisir('Email (facultatif)', '');
+    await cliquer('Enregistrer');
+    expect(modifierMoi).toHaveBeenCalledWith({ first_name: 'Brice', last_name: 'Talla', email: null, locale: 'fr' });
+    expect(messages()).toEqual([{ texte: 'Profil enregistré.', type: 'info' }]);
+  });
+
+  it('nouvel email enregistré : le message dit où part le lien, la mention passe à « à confirmer »', async () => {
+    // Comme l'API : l'email gardé en minuscules, à confirmer.
+    modifierMoi.mockImplementation((corps) => of({ ...brice, ...corps, email: corps.email?.toLowerCase() ?? null, email_verified: false }));
+    await creer();
+    await saisir('Email (facultatif)', ' Awa@Exemple.cm ');
+    await cliquer('Enregistrer');
+    expect(messages()).toEqual([{ texte: 'Profil enregistré. Un lien de confirmation vient de partir à awa@exemple.cm.', type: 'info' }]);
+    expect(texte('.email')).toBe('Email : awa@exemple.cm à confirmer');
+  });
+
+  it('email inchangé (seule la casse diffère) : « Profil enregistré. » seulement', async () => {
+    modifierMoi.mockImplementation((corps) => of({ ...awa, ...corps, email: corps.email?.toLowerCase() ?? null, email_verified: true }));
+    await creer({ ...awa, email_verified: true });
+    await saisir('Email', 'AWA@exemple.cm');
+    await cliquer('Enregistrer');
+    expect(messages()).toEqual([{ texte: 'Profil enregistré.', type: 'info' }]);
   });
 
   it('sans réseau : un message, le formulaire gardé', async () => {
@@ -178,7 +310,6 @@ describe('Compte', () => {
     expect(champ('Nom').value).toBe('Talla Ngono');
   });
 
-  const feuilleOuverte = () => propre(el.querySelector('dialog[open]')?.textContent);
   const expiree401 = () => throwError(() => new ErreurApi(401, null, 'Unauthenticated.'));
 
   it('session expirée : la connexion sur la page, la saisie gardée, puis le même profil', async () => {
@@ -208,7 +339,7 @@ describe('Compte', () => {
     await cliquer('Enregistrer');
     await cliquer('Connecté');
     expect(modifierMoi).toHaveBeenCalledTimes(1);
-    expect(messages()).toEqual([{ texte: "Connecté avec un autre compte : le profil n'a pas été enregistré.", type: 'erreur' }]);
+    expect(messages()).toEqual([{ texte: "Connecté avec un autre compte\u00a0: le profil n'a pas été enregistré.", type: 'erreur' }]);
   });
 
   it('le même compte avec un autre numéro (même id) : le profil est enregistré', async () => {
