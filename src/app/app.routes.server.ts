@@ -14,6 +14,9 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'confidentialite', renderMode: RenderMode.Server },
   // Connexion et compte dépendent du cookie de session, que seul le navigateur envoie à l'API.
   { path: 'connexion', renderMode: RenderMode.Client },
+  // Les liens reçus par email agissent sur le compte : jamais pendant un rendu serveur.
+  { path: 'mot-de-passe/nouveau', renderMode: RenderMode.Client },
+  { path: 'email/:id/:hash', renderMode: RenderMode.Client },
   { path: 'compte', renderMode: RenderMode.Client },
   { path: 'compte/annonces', renderMode: RenderMode.Client },
   { path: 'compte/annonces/:ref', renderMode: RenderMode.Client },

@@ -12,6 +12,11 @@ export const routes: Routes = [
   { path: 'conditions', loadComponent: () => import('./pages/simples/conditions').then((m) => m.Conditions) },
   { path: 'confidentialite', loadComponent: () => import('./pages/simples/confidentialite').then((m) => m.Confidentialite) },
   { path: 'connexion', loadComponent: () => import('./pages/connexion/connexion').then((m) => m.Connexion) },
+  {
+    path: 'mot-de-passe/nouveau',
+    loadComponent: () => import('./pages/mot-de-passe/nouveau-mot-de-passe').then((m) => m.NouveauMotDePasse),
+  },
+  { path: 'email/:id/:hash', loadComponent: () => import('./pages/email/confirmation-email').then((m) => m.ConfirmationEmail) },
   { path: 'compte', canActivate: [connecteGuard], loadComponent: () => import('./pages/compte/compte').then((m) => m.Compte) },
   {
     path: 'compte/annonces',
