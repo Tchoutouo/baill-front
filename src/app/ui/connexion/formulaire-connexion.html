@@ -1,4 +1,14 @@
 <form class="formulaire" novalidate (submit)="envoyer($event)">
+  @if (google.disponible && mode() !== 'oubli') {
+    <bn-bouton-google #boutonGoogle [texte]="mode() === 'inscription' ? 'signup_with' : 'continue_with'" (jeton)="avecGoogle($event)" />
+    @if (alerte()?.google) {
+      <ng-container *ngTemplateOutlet="blocAlerte" />
+    }
+    @if (boutonGoogle.visible()) {
+      <p class="ou" i18n="@@connexion.ou">ou</p>
+    }
+  }
+
   @if (mode() === 'inscription') {
     <label for="connexion-prenom" i18n="@@profil.prenom">Prénom</label>
     <input
@@ -127,6 +137,32 @@
     }
   </button>
 
+  @if (alerte() && !alerte()?.google) {
+    <ng-container *ngTemplateOutlet="blocAlerte" />
+  }
+
+  @switch (mode()) {
+    @case ('connexion') {
+      <button type="button" class="lien seul" (click)="changerMode('oubli')" i18n="@@connexion.oublie">Mot de passe oublié&nbsp;?</button>
+      <p class="bascule">
+        <span i18n="@@connexion.pasDeCompte">Pas encore de compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('inscription')" i18n="@@connexion.creerUnCompte">Créer un compte</button>
+      </p>
+    }
+    @case ('inscription') {
+      <p class="bascule">
+        <span i18n="@@connexion.dejaUnCompte">Déjà un compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('connexion')" i18n="@@connexion.seConnecter">Se connecter</button>
+      </p>
+    }
+    @default {
+      @if (etapeCode()) {
+        <button type="button" class="lien seul" [attr.aria-disabled]="occupe()" (click)="renvoyer()" i18n="@@codeSms.renvoyer">Renvoyer le code</button>
+      }
+      <button type="button" class="lien seul" (click)="changerMode('connexion')" i18n="@@connexion.retour">Retour à la connexion</button>
+    }
+  }
+</form>
+
+<ng-template #blocAlerte>
   @if (alerte(); as a) {
     <div class="alerte" role="alert">
       @switch (a.code) {
@@ -163,6 +199,18 @@
         @case ('trop_de_codes') {
           <p i18n="@@codeSms.tropDeCodes">Trop de codes demandés pour ce numéro aujourd'hui. Réessayez demain.</p>
         }
+        @case ('email_non_confirme') {
+          <p i18n="@@connexion.emailNonConfirme">Un compte utilise déjà cet email sans l'avoir confirmé. Connectez-vous avec votre mot de passe, ou utilisez «&nbsp;Mot de passe oublié&nbsp;».</p>
+          @if (a.email; as email) {
+            <button type="button" class="lien" (click)="oubliPour(email)" i18n="@@connexion.motDePasseOublie">Mot de passe oublié</button>
+          }
+        }
+        @case ('compte_google_different') {
+          <p i18n="@@connexion.googleDifferent">Ce compte est déjà lié à un autre compte Google.</p>
+        }
+        @case ('google_echec') {
+          <p i18n="@@connexion.googleEchec">La connexion avec Google n'a pas abouti. Réessayez, ou utilisez votre mot de passe.</p>
+        }
         @case ('trop_de_demandes') {
           <p i18n="@@codeSms.tropDeDemandes">Trop d'essais. Réessayez dans une minute.</p>
         }
@@ -172,24 +220,4 @@
       }
     </div>
   }
-
-  @switch (mode()) {
-    @case ('connexion') {
-      <button type="button" class="lien seul" (click)="changerMode('oubli')" i18n="@@connexion.oublie">Mot de passe oublié&nbsp;?</button>
-      <p class="bascule">
-        <span i18n="@@connexion.pasDeCompte">Pas encore de compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('inscription')" i18n="@@connexion.creerUnCompte">Créer un compte</button>
-      </p>
-    }
-    @case ('inscription') {
-      <p class="bascule">
-        <span i18n="@@connexion.dejaUnCompte">Déjà un compte&nbsp;?</span>&ngsp;<button type="button" class="lien" (click)="changerMode('connexion')" i18n="@@connexion.seConnecter">Se connecter</button>
-      </p>
-    }
-    @default {
-      @if (etapeCode()) {
-        <button type="button" class="lien seul" [attr.aria-disabled]="occupe()" (click)="renvoyer()" i18n="@@codeSms.renvoyer">Renvoyer le code</button>
-      }
-      <button type="button" class="lien seul" (click)="changerMode('connexion')" i18n="@@connexion.retour">Retour à la connexion</button>
-    }
-  }
-</form>
+</ng-template>

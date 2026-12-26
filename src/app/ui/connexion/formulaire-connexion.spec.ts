@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { brice } from '../../../testing/code-sms';
+import { GoogleFactice } from '../../../testing/connexion';
 import { AuthApi, CorpsInscription, ReponseOubli } from '../../api/auth.api';
 import { ErreurApi } from '../../api/erreurs';
 import { User } from '../../api/modeles';
@@ -8,6 +9,7 @@ import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
 import { AIDE_WHATSAPP } from '../../config';
 import { FormulaireConnexion, ModeConnexion } from './formulaire-connexion';
+import { GoogleIdentite } from './google';
 
 const tic = () => new Promise((r) => setTimeout(r));
 
@@ -20,7 +22,9 @@ describe('FormulaireConnexion', () => {
   let nouveauMotDePasse: ReturnType<
     typeof vi.fn<(corps: { identifiant: string; password: string; token?: string; code?: string }) => Observable<{ user: User }>>
   >;
+  let googleApi: ReturnType<typeof vi.fn<(credential: string, locale: string) => Observable<{ user: User; created: boolean }>>>;
   let connecteSession: ReturnType<typeof vi.fn<(u: User) => void>>;
+  let google: GoogleFactice;
   let emis: User[];
 
   beforeEach(() => {
@@ -28,15 +32,18 @@ describe('FormulaireConnexion', () => {
     inscrire = vi.fn(() => of({ user: brice, created: true }));
     oublie = vi.fn(() => of<ReponseOubli>({ canal: 'sms', expires_in: 600, resend_in: 60 }));
     nouveauMotDePasse = vi.fn(() => of({ user: brice }));
+    googleApi = vi.fn(() => of({ user: brice, created: false }));
     connecteSession = vi.fn();
+    google = new GoogleFactice();
   });
 
   async function creer(entrees: { mode?: ModeConnexion; identifiant?: string } = {}): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthApi, useValue: { connecter, inscrire, oublie, nouveauMotDePasse } },
+        { provide: AuthApi, useValue: { connecter, inscrire, oublie, nouveauMotDePasse, google: googleApi } },
         { provide: SessionService, useValue: { connecte: connecteSession } },
         { provide: AIDE_WHATSAPP, useValue: '+237 6 99 00 00 00' },
+        { provide: GoogleIdentite, useValue: google },
       ],
     });
     fixture = TestBed.createComponent(FormulaireConnexion);
@@ -355,5 +362,107 @@ describe('FormulaireConnexion', () => {
     expect(champ('Mot de passe').getAttribute('autocomplete')).toBe('new-password');
     expect(champ('Prénom').getAttribute('autocomplete')).toBe('given-name');
     expect(champ('Nom').getAttribute('autocomplete')).toBe('family-name');
+  });
+  describe('Google', () => {
+    const boutonGoogle = () => el.querySelector('bn-bouton-google');
+    const ou = () => el.querySelector('.ou');
+
+    it('Google : connecté', async () => {
+      await creer();
+      expect(boutonGoogle()).not.toBeNull();
+      expect(propre(ou()?.textContent)).toBe('ou');
+      google.repondre('jeton');
+      await stable();
+      expect(googleApi).toHaveBeenCalledWith('jeton', 'fr');
+      expect(connecteSession).toHaveBeenCalledWith(brice);
+      expect(emis).toEqual([brice]);
+      expect(messages()).toEqual([]);
+    });
+
+    it('Google : nouveau compte', async () => {
+      googleApi.mockReturnValue(of({ user: brice, created: true }));
+      await creer();
+      google.repondre('jeton');
+      await stable();
+      expect(messages()).toEqual(['Compte créé.']);
+      expect(emis).toEqual([brice]);
+    });
+
+    it('Google : email non confirmé', async () => {
+      googleApi.mockReturnValue(throwError(() => new ErreurApi(409, 'email_non_confirme', 'Non confirmé.', {}, null, { email: 'awa@gmail.com' })));
+      await creer();
+      await saisir('Mot de passe', 'secret-123');
+      google.repondre('jeton');
+      await stable();
+      expect(alerte()).toContain(
+        "Un compte utilise déjà cet email sans l'avoir confirmé. Connectez-vous avec votre mot de passe, ou utilisez « Mot de passe oublié ».",
+      );
+      expect(emis).toEqual([]);
+
+      await cliquer('Mot de passe oublié');
+      expect(fixture.componentInstance.mode()).toBe('oubli');
+      expect(champ('Email ou numéro').value).toBe('awa@gmail.com');
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('Google : déjà lié à un autre compte Google', async () => {
+      googleApi.mockReturnValue(throwError(() => new ErreurApi(409, 'compte_google_different', 'Déjà lié.')));
+      await creer();
+      google.repondre('jeton');
+      await stable();
+      expect(alerte()).toBe('Ce compte est déjà lié à un autre compte Google.');
+    });
+
+    it('Google : échec', async () => {
+      googleApi.mockReturnValue(throwError(() => new ErreurApi(422, 'google_invalide', 'Invalide.')));
+      await creer();
+      google.repondre('jeton');
+      await stable();
+      expect(alerte()).toBe("La connexion avec Google n'a pas abouti. Réessayez, ou utilisez votre mot de passe.");
+
+      googleApi.mockReturnValue(throwError(() => new ErreurApi(503, 'google_indisponible', 'Indisponible.')));
+      google.repondre('jeton');
+      await stable();
+      expect(alerte()).toBe("La connexion avec Google n'a pas abouti. Réessayez, ou utilisez votre mot de passe.");
+    });
+
+    it('Google : compte bloqué', async () => {
+      googleApi.mockReturnValue(throwError(() => new ErreurApi(403, 'compte_bloque', 'Bloqué.')));
+      await creer();
+      google.repondre('jeton');
+      await stable();
+      expect(alerte()).toContain('Ce compte est bloqué.');
+    });
+
+    it('sans Google : ni bouton ni « ou »', async () => {
+      google.disponible = false;
+      await creer();
+      expect(boutonGoogle()).toBeNull();
+      expect(ou()).toBeNull();
+      expect(champ('Email ou numéro')).toBeTruthy();
+    });
+
+    it('script de Google indisponible : ni bouton visible ni « ou »', async () => {
+      google.reponse = false;
+      await creer();
+      expect(boutonGoogle()?.classList.contains('visible')).toBe(false);
+      expect(ou()).toBeNull();
+      await saisir('Email ou numéro', '6 99 12 34 56');
+      await saisir('Mot de passe', 'secret-123');
+      await cliquer('Se connecter');
+      expect(connecter).toHaveBeenCalledWith('+237699123456', 'secret-123');
+    });
+
+    it('inscription : le bouton dit « S’inscrire avec Google »', async () => {
+      await creer();
+      expect(google.appels.at(-1)?.texte).toBe('continue_with');
+      await cliquer('Créer un compte');
+      expect(google.appels.at(-1)?.texte).toBe('signup_with');
+      await cliquer('Se connecter');
+      expect(google.appels.at(-1)?.texte).toBe('continue_with');
+      await cliquer('Mot de passe oublié ?');
+      expect(boutonGoogle()).toBeNull();
+      expect(ou()).toBeNull();
+    });
   });
 });

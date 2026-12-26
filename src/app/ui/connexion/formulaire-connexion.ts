@@ -14,6 +14,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FieldTree, form, FormField, hidden, maxLength, minLength, required, submit, validate } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { AuthApi, ReponseOubli } from '../../api/auth.api';
@@ -25,6 +26,8 @@ import { AIDE_WHATSAPP } from '../../config';
 import { lireIdentifiant, messageIdentifiant } from '../../regles/identifiant';
 import { estAnglais } from '../../regles/langue';
 import { Icone } from '../icone/icone';
+import { BoutonGoogle } from './bouton-google';
+import { GoogleIdentite } from './google';
 
 export type ModeConnexion = 'connexion' | 'inscription' | 'oubli';
 
@@ -61,12 +64,19 @@ type CodeAlerte =
   | 'trop_tot'
   | 'trop_de_codes'
   | 'trop_de_demandes'
+  | 'email_non_confirme'
+  | 'compte_google_different'
+  | 'google_echec'
   | 'reseau';
 
 interface Alerte {
   code: CodeAlerte;
   /** Essais restants (code_invalide) ou secondes à attendre (trop_tot, trop_de_tentatives). */
   n: number | null;
+  /** L'email du compte à confirmer (email_non_confirme). */
+  email?: string;
+  /** Une alerte de Google s'affiche sous son bouton, les autres sous le bouton du formulaire. */
+  google?: boolean;
 }
 
 /** Le lien ou le code parti pour « Mot de passe oublié », et pour quel identifiant. */
@@ -96,6 +106,15 @@ function alerteDepuis(e: ErreurApi): Alerte {
       return { code: e.code, n: nombre(e.donnees['attempts_left']) };
     case 'trop_tot':
       return attente(e, 'trop_tot');
+    case 'email_non_confirme': {
+      const email = e.donnees['email'];
+      return { code: e.code, n: null, ...(typeof email === 'string' && email !== '' ? { email } : {}) };
+    }
+    case 'compte_google_different':
+      return { code: e.code, n: null };
+    case 'google_invalide':
+    case 'google_indisponible':
+      return { code: 'google_echec', n: null };
     default:
       return e.statut === 429 ? attente(e, 'trop_de_tentatives') : { code: 'reseau', n: null };
   }
@@ -111,7 +130,7 @@ function octets(texte: string): number {
  */
 @Component({
   selector: 'bn-formulaire-connexion',
-  imports: [FormField, Icone],
+  imports: [FormField, Icone, BoutonGoogle, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './formulaire-connexion.html',
   styleUrl: './formulaire-connexion.css',
@@ -128,6 +147,7 @@ export class FormulaireConnexion {
   private readonly injector = inject(Injector);
   private readonly langue = estAnglais(inject(LOCALE_ID)) ? 'en' : 'fr';
   private readonly aide = inject(AIDE_WHATSAPP);
+  protected readonly google = inject(GoogleIdentite);
 
   protected readonly lienAide = (() => {
     const chiffres = this.aide.replace(/\D/g, '');
@@ -145,6 +165,7 @@ export class FormulaireConnexion {
   private readonly refus = signal<Partial<Record<NomChamp, { message: string; valeur: string }>>>({});
   private readonly envoi = signal<Envoi | null>(null);
   private readonly renvoiEnCours = signal(false);
+  private readonly googleEnCours = signal(false);
   protected readonly voir = signal(false);
 
   /** L'envoi de « Mot de passe oublié », s'il vaut pour l'identifiant affiché. */
@@ -214,7 +235,7 @@ export class FormulaireConnexion {
     password: this.f.password,
   };
 
-  protected readonly occupe = computed(() => this.f().submitting() || this.renvoiEnCours());
+  protected readonly occupe = computed(() => this.f().submitting() || this.renvoiEnCours() || this.googleEnCours());
 
   constructor() {
     // Changer de mode, ici ou depuis la page, garde l'identifiant et oublie le reste : mot de passe, code, messages.
@@ -280,6 +301,29 @@ export class FormulaireConnexion {
     } finally {
       this.renvoiEnCours.set(false);
     }
+  }
+
+  /** Le jeton remis par la fenêtre de Google, vérifié par l'API. */
+  protected async avecGoogle(credential: string): Promise<void> {
+    if (this.googleEnCours()) {
+      return;
+    }
+    this.alerte.set(null);
+    this.googleEnCours.set(true);
+    try {
+      const { user, created } = await firstValueFrom(this.auth.google(credential, this.langue));
+      this.reussite(user, created ? $localize`:@@connexion.compteCree:Compte créé.` : null);
+    } catch (e) {
+      this.alerte.set({ ...alerteDepuis(erreurDepuis(e)), google: true });
+    } finally {
+      this.googleEnCours.set(false);
+    }
+  }
+
+  /** Après « email non confirmé » chez Google : « Mot de passe oublié » avec cet email, dont le lien confirme l'email. */
+  protected oubliPour(email: string): void {
+    this.modele.update((m) => ({ ...m, identifiant: email }));
+    this.changerMode('oubli');
   }
 
   private async action(): Promise<null> {

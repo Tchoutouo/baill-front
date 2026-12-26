@@ -64,7 +64,8 @@
               "define": {
                 "BN_API_URL": "'https://api.bailleurnet.com/api/v1'",
                 "BN_SITE_URL": "'https://bailleurnet.com'",
-                "BN_AIDE_WHATSAPP": "''"
+                "BN_AIDE_WHATSAPP": "''",
+                "BN_GOOGLE_CLIENT_ID": "''"
               },
               "serviceWorker": "ngsw-config.json"
             },
@@ -78,7 +79,8 @@
               "define": {
                 "BN_API_URL": "'http://127.0.0.1:8010/api/v1'",
                 "BN_SITE_URL": "'http://127.0.0.1:4200'",
-                "BN_AIDE_WHATSAPP": "''"
+                "BN_AIDE_WHATSAPP": "''",
+                "BN_GOOGLE_CLIENT_ID": "''"
               }
             },
             "development-en": {
@@ -91,7 +93,8 @@
               "define": {
                 "BN_API_URL": "'http://127.0.0.1:8010/api/v1'",
                 "BN_SITE_URL": "'http://127.0.0.1:4200'",
-                "BN_AIDE_WHATSAPP": "''"
+                "BN_AIDE_WHATSAPP": "''",
+                "BN_GOOGLE_CLIENT_ID": "''"
               }
             },
             "e2e": {
@@ -113,7 +116,8 @@
               "define": {
                 "BN_API_URL": "'http://127.0.0.1:8012/api/v1'",
                 "BN_SITE_URL": "'http://127.0.0.1:4300'",
-                "BN_AIDE_WHATSAPP": "''"
+                "BN_AIDE_WHATSAPP": "''",
+                "BN_GOOGLE_CLIENT_ID": "''"
               },
               "serviceWorker": false,
               "outputPath": "dist/e2e"

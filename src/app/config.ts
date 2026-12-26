@@ -5,6 +5,7 @@ const PRODUCTION = {
   api: 'https://api.bailleurnet.com/api/v1',
   site: 'https://bailleurnet.com',
   aideWhatsapp: '',
+  googleClientId: '',
 };
 
 /** Adresse de l'API, « …/api/v1 » sans « / » final. Le serveur de rendu la remplace par l'adresse interne. */
@@ -23,6 +24,12 @@ export const SITE_URL = new InjectionToken<string>('SITE_URL', {
 export const AIDE_WHATSAPP = new InjectionToken<string>('AIDE_WHATSAPP', {
   providedIn: 'root',
   factory: () => (typeof BN_AIDE_WHATSAPP !== 'undefined' ? BN_AIDE_WHATSAPP : PRODUCTION.aideWhatsapp),
+});
+
+/** Identifiant du site chez Google (« ID client OAuth »), vide tant qu'il n'y en a pas : sans lui, pas de bouton Google. */
+export const GOOGLE_CLIENT_ID = new InjectionToken<string>('GOOGLE_CLIENT_ID', {
+  providedIn: 'root',
+  factory: () => (typeof BN_GOOGLE_CLIENT_ID !== 'undefined' ? BN_GOOGLE_CLIENT_ID : PRODUCTION.googleClientId),
 });
 
 /** Sur le serveur : l'API par le réseau interne si API_URL_INTERNE est donnée, sinon l'adresse publique. */

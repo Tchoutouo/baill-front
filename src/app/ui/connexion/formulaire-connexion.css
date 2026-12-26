@@ -7,8 +7,25 @@ label {
   font-size: 14px;
   font-weight: 700;
 }
-label:first-child {
+label:first-of-type {
   margin-top: 0;
+}
+/* Entre le bouton Google et le formulaire. */
+.ou {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--slate);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ou::before,
+.ou::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 /* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
 input {
@@ -110,6 +127,11 @@ input {
 .alerte a {
   color: inherit;
   text-decoration: underline;
+}
+.alerte .lien {
+  padding: 0;
+  color: inherit;
+  font-size: 14px;
 }
 .lien {
   min-height: 44px;
