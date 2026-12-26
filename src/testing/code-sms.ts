@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { User } from '../app/api/modeles';
 
-/** Le compte que la connexion simulée ouvre. */
+/** Le compte que la connexion simulée ouvre ; son numéro +237 677 00 11 22 est confirmé. */
 export const brice: User = {
   id: 7,
   phone: '+237677001122',
@@ -15,14 +15,13 @@ export const brice: User = {
   created_at: null,
 };
 
-/** À la place de la vraie connexion par SMS : un bouton qui émet « connecte ». */
+/** À la place de la vraie confirmation du numéro par SMS : un bouton qui émet « confirme ». */
 @Component({
   selector: 'bn-code-sms',
-  template: `<button type="button" (click)="connecte.emit(compte)">Code bon</button>`,
+  template: `<button type="button" (click)="confirme.emit(compte)">Code bon</button>`,
 })
 export class CodeSmsFactice {
-  readonly telephone = input<string | null>(null);
-  readonly titreVerification = input(true);
-  readonly connecte = output<User>();
+  readonly telephone = input.required<string>();
+  readonly confirme = output<User>();
   protected readonly compte = brice;
 }

@@ -143,11 +143,6 @@
   font-weight: 700;
   cursor: pointer;
 }
-/* Comme le contenu des autres feuilles (contact, signalement). */
-.dans-feuille {
-  display: block;
-  padding: 16px 20px 24px;
-}
 .btn-full[aria-disabled='true'] {
   background: var(--green-deep);
   cursor: progress;

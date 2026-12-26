@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import type { Mock, MockInstance } from 'vitest';
 import { annonceBailleur } from '../../../testing/annonces';
-import { brice } from '../../../testing/code-sms';
+import { brice, CodeSmsFactice } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos } from '../../../testing/file-photos';
 import { referentielFactice } from '../../../testing/referentiel';
@@ -15,6 +15,8 @@ import { AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
+import { CodeSms } from '../../ui/code-sms/code-sms';
+import { FeuilleNumero } from '../../ui/code-sms/feuille-numero';
 import { FeuilleConnexion } from '../../ui/connexion/feuille-connexion';
 import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { FilePhotos } from '../publier/file-photos';
@@ -68,6 +70,7 @@ describe('ModifierAnnonce', () => {
       add: { providers: [{ provide: FilePhotos, useValue: photos }] },
     });
     TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
+    TestBed.overrideComponent(FeuilleNumero, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(ModifierAnnonce);
     fixture.componentRef.setInput('ref', 'BN-4821');
@@ -184,6 +187,73 @@ describe('ModifierAnnonce', () => {
     expect(fixture.debugElement.query(By.directive(FormulaireConnexionFactice)).componentInstance.identifiant()).toBe('6 77 00 11 22');
     expect(navigate).not.toHaveBeenCalled();
     await cliquer('Connecté');
+    expect(modifier).toHaveBeenCalledTimes(2);
+    expect(modifier.mock.calls[1]).toEqual(modifier.mock.calls[0]);
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);
+  });
+
+  it('nouveau numéro WhatsApp pas confirmé : la feuille du numéro avant l\'envoi', async () => {
+    await creerPage();
+    await allerA('Contact');
+    await saisir('Numéro WhatsApp', '6 55 44 33 22');
+    await enregistrer();
+    expect(propre(el.querySelector('dialog[open] h2')?.textContent)).toBe('Confirmez votre numéro WhatsApp');
+    const code = fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance as CodeSmsFactice;
+    expect(code.telephone()).toBe('+237655443322');
+    expect(modifier).not.toHaveBeenCalled();
+    await cliquer('Code bon');
+    expect(modifier).toHaveBeenCalledTimes(1);
+    expect(modifier.mock.calls[0][1]).toMatchObject({ whatsapp_phone: '+237655443322' });
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);
+  });
+
+  it("nouveau numéro WhatsApp, feuille fermée : rien n'est envoyé, la saisie reste", async () => {
+    await creerPage();
+    await allerA('Contact');
+    await saisir('Numéro WhatsApp', '6 55 44 33 22');
+    await enregistrer();
+    el.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    await stable();
+    expect(modifier).not.toHaveBeenCalled();
+    expect(champ('Numéro WhatsApp').value).toBe('6 55 44 33 22');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('numéro inchangé : pas de feuille du numéro, même pas confirmé', async () => {
+    // Le numéro de l'annonce (+237 699 12 34 56) n'est pas dans la liste de Brice : il n'est pas renvoyé, rien à confirmer.
+    await creerPage();
+    await allerA('Le prix');
+    await saisir('Loyer par mois (FCFA)', '30000');
+    await enregistrer();
+    expect(el.querySelector('dialog[open]')).toBeNull();
+    expect(modifier).toHaveBeenCalledTimes(1);
+    expect(modifier.mock.calls[0][1]).not.toHaveProperty('whatsapp_phone');
+  });
+
+  it('nouveau numéro déjà confirmé par le compte : pas de feuille', async () => {
+    await creerPage();
+    await allerA('Contact');
+    await saisir('Numéro WhatsApp', '6 77 00 11 22');
+    await enregistrer();
+    expect(el.querySelector('dialog[open]')).toBeNull();
+    expect(modifier).toHaveBeenCalledTimes(1);
+    expect(modifier.mock.calls[0][1]).toMatchObject({ whatsapp_phone: '+237677001122' });
+  });
+
+  it('422 numero_non_confirme : la feuille pour le numéro de la réponse, puis le même envoi', async () => {
+    const message = "Confirmez ce numéro WhatsApp par SMS avant de l'utiliser.";
+    modifier
+      .mockImplementationOnce(refusApi(422, { code: 'numero_non_confirme', message, errors: { whatsapp_phone: [message] }, phone: '+237677001122' }))
+      .mockImplementationOnce(() => of(annonce));
+    await creerPage();
+    await allerA('Contact');
+    await saisir('Numéro WhatsApp', '6 77 00 11 22');
+    await enregistrer();
+    expect(modifier).toHaveBeenCalledTimes(1);
+    const code = fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance as CodeSmsFactice;
+    expect(code.telephone()).toBe('+237677001122');
+    expect(page()).not.toContain(message);
+    await cliquer('Code bon');
     expect(modifier).toHaveBeenCalledTimes(2);
     expect(modifier.mock.calls[1]).toEqual(modifier.mock.calls[0]);
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);

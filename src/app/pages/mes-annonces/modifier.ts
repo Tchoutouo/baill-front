@@ -30,6 +30,7 @@ import {
   modeleDepuisAnnonce,
   schemaAnnonce,
 } from '../../regles/annonce-form';
+import { FeuilleNumero, numeroAConfirmer, numeroConfirme } from '../../ui/code-sms/feuille-numero';
 import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Icone } from '../../ui/icone/icone';
 import { Introuvable } from '../introuvable/introuvable';
@@ -66,7 +67,7 @@ const coupure = () =>
  */
 @Component({
   selector: 'bn-modifier-annonce',
-  imports: [RouterLink, Icone, Introuvable, FeuilleConnexion, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
+  imports: [RouterLink, Icone, Introuvable, FeuilleConnexion, FeuilleNumero, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
   providers: [FilePhotos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -150,6 +151,7 @@ const coupure = () =>
     }
 
     <bn-feuille-connexion />
+    <bn-feuille-numero />
   `,
   styleUrls: ['../publier/publier.css'],
   styles: `
@@ -246,6 +248,7 @@ export class ModifierAnnonce {
   });
 
   private readonly feuilleConnexion = viewChild.required(FeuilleConnexion);
+  private readonly feuilleNumero = viewChild.required(FeuilleNumero);
   /** L'annonce telle qu'elle a été lue, pour ne renvoyer que ce qui change. */
   private annonce: AnnonceBailleur | null = null;
   private avant: ModeleAnnonce = modeleVide();
@@ -340,10 +343,15 @@ export class ModifierAnnonce {
     if (!(await this.envoi.photosPretes())) {
       return null;
     }
-    // Les mêmes champs jusqu'au bout, même s'il faut redemander le code en route.
+    // Les mêmes champs jusqu'au bout, même s'il faut se reconnecter ou confirmer le numéro en route.
     const champs = champsModifies(this.avant, this.modele(), this.tokensAvant, this.photos.tokens());
     if (Object.keys(champs).length === 0) {
       this.messages.afficher(aucune());
+      return null;
+    }
+    // Un nouveau numéro WhatsApp se confirme par SMS, une fois par compte, avant l'envoi.
+    const nouveau = champs.whatsapp_phone;
+    if (nouveau && !numeroConfirme(this.session.utilisateur(), nouveau) && !(await this.feuilleNumero().confirmer(nouveau))) {
       return null;
     }
     for (;;) {
@@ -359,6 +367,14 @@ export class ModifierAnnonce {
         return null;
       } catch (e) {
         const erreur = erreurDepuis(e);
+        const aConfirmer = numeroAConfirmer(erreur);
+        if (aConfirmer !== null) {
+          // Le serveur ne voit pas ce numéro confirmé pour ce compte : la feuille, puis le même envoi.
+          if (!(await this.feuilleNumero().confirmer(aConfirmer))) {
+            return null;
+          }
+          continue;
+        }
         if (erreur.statut !== 401) {
           return this.refus(erreur);
         }

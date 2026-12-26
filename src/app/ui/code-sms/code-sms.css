@@ -1,15 +1,8 @@
 :host {
   display: block;
 }
-.titre {
-  margin: 0;
-  font-family: var(--f-display);
-  font-size: 21px;
-  font-weight: 800;
-  line-height: 1.1;
-}
 .consigne {
-  margin: 6px 0 16px;
+  margin: 0 0 16px;
   color: var(--slate);
   font-size: 14px;
   line-height: 1.45;
@@ -18,72 +11,6 @@
   color: var(--ink);
   font-weight: 700;
   white-space: nowrap;
-}
-.champ {
-  display: block;
-  margin: 14px 0 6px;
-  font-size: 14px;
-  font-weight: 700;
-}
-form > .champ:first-child {
-  margin-top: 0;
-}
-/* 16 px au moins : en dessous, Safari sur iPhone agrandit la page quand le champ reçoit le focus. */
-.telephone,
-.texte {
-  box-sizing: border-box;
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-}
-.telephone {
-  display: flex;
-  overflow: hidden;
-}
-.telephone:focus-within {
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px rgba(23, 114, 69, 0.15);
-}
-.prefixe {
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  border-right: 1px solid var(--line);
-  background: var(--bg);
-  font-weight: 700;
-}
-.telephone input {
-  flex: 1;
-  min-width: 0;
-  padding: 11px 12px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  outline: none;
-}
-.texte {
-  display: block;
-  padding: 11px 12px;
-}
-.telephone.invalide,
-.texte[aria-invalid='true'] {
-  border-color: var(--red);
-}
-.aide {
-  margin: 6px 0 0;
-  color: var(--slate);
-  font-size: 13px;
-}
-.erreur {
-  margin: 6px 0 0;
-  color: var(--red);
-  font-size: 13.5px;
-  font-weight: 600;
 }
 
 /* Un seul champ, posé sur six cases qui montrent les chiffres. */
@@ -175,11 +102,6 @@ form > .champ:first-child {
   text-decoration: underline;
   cursor: pointer;
 }
-.changer {
-  display: block;
-  margin: 2px auto 0;
-  font-size: 14px;
-}
 .principal,
 .secondaire {
   display: block;
@@ -219,8 +141,4 @@ form > .champ:first-child {
 }
 .alerte p {
   margin: 0;
-}
-.alerte a {
-  color: inherit;
-  text-decoration: underline;
 }

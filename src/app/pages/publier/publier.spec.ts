@@ -12,7 +12,11 @@ import { ReferentielService } from '../../api/referentiel.service';
 import { SessionService } from '../../commun/session.service';
 import { MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
 import { CodeSms } from '../../ui/code-sms/code-sms';
+import { FeuilleNumero } from '../../ui/code-sms/feuille-numero';
+import { FeuilleConnexion } from '../../ui/connexion/feuille-connexion';
+import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { brice, CodeSmsFactice } from '../../../testing/code-sms';
+import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos, photoServeur } from '../../../testing/file-photos';
 import { referentielFactice } from '../../../testing/referentiel';
 import { FilePhotos } from './file-photos';
@@ -34,7 +38,8 @@ const complet: ModeleAnnonce = {
   agent_commission: 25000,
   title: 'Chambre à Melen',
   description: 'Une chambre propre et calme, près de la route principale.',
-  whatsapp_phone: '6 99 12 34 56',
+  // Le numéro confirmé de Brice, tapé autrement : il compte comme confirmé.
+  whatsapp_phone: '677 00 11 22',
   consent: true,
 };
 
@@ -87,9 +92,11 @@ describe('Publier', () => {
     });
     // La file de photos est fournie par la page elle-même : overrideProvider ne l'atteint pas.
     TestBed.overrideComponent(Publier, {
-      remove: { imports: [CodeSms], providers: [FilePhotos] },
-      add: { imports: [CodeSmsFactice], providers: [{ provide: FilePhotos, useValue: photos }] },
+      remove: { providers: [FilePhotos] },
+      add: { providers: [{ provide: FilePhotos, useValue: photos }] },
     });
+    TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
+    TestBed.overrideComponent(FeuilleNumero, { remove: { imports: [CodeSms] }, add: { imports: [CodeSmsFactice] } });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(Publier);
     el = fixture.nativeElement;
@@ -98,6 +105,11 @@ describe('Publier', () => {
 
   const propre = (s: string | null | undefined) => s?.replace(/\s+/g, ' ').trim() ?? '';
   const page = () => propre(el.textContent);
+  const feuilleOuverte = () => el.querySelector<HTMLDialogElement>('dialog[open]');
+  const titreFeuille = () => propre(feuilleOuverte()?.querySelector('h2')?.textContent);
+  const formulaire = () => fixture.debugElement.query(By.directive(FormulaireConnexionFactice))?.componentInstance as FormulaireConnexionFactice | undefined;
+  const code = () => fixture.debugElement.query(By.directive(CodeSmsFactice))?.componentInstance as CodeSmsFactice | undefined;
+  const brouillonGarde = () => JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null');
   const etape = () => propre(el.querySelector('.ptop .n')?.textContent);
 
   async function stable(): Promise<void> {
@@ -304,7 +316,7 @@ describe('Publier', () => {
     photos.elements.set([element('t1'), element('t2')]);
     await stable();
     expect(creer).toHaveBeenCalledTimes(1);
-    expect(creer.mock.calls[0][0]).toMatchObject({ photos: ['t1', 't2'], whatsapp_phone: '+237699123456', consent: true });
+    expect(creer.mock.calls[0][0]).toMatchObject({ photos: ['t1', 't2'], whatsapp_phone: '+237677001122', consent: true });
   });
 
   it('photo en échec : rien ne part', async () => {
@@ -332,37 +344,111 @@ describe('Publier', () => {
     expect(creer).not.toHaveBeenCalled();
   });
 
-  it("sans compte : le code, puis l'envoi", async () => {
+  it('sans session : la feuille propose de créer un compte, avec le numéro WhatsApp de l\'annonce', async () => {
     brouillon(5);
     photos.elements.set([element('t1'), element('t2')]);
     await creerPage();
     await cliquer("Envoyer l'annonce");
-    const dialogue = el.querySelector('dialog');
-    expect(dialogue?.open).toBe(true);
-    expect(propre(dialogue?.textContent)).toContain('Vérifiez votre numéro');
-    const code = fixture.debugElement.query(By.directive(CodeSmsFactice)).componentInstance as CodeSmsFactice;
-    expect(code.telephone()).toBe('+237699123456');
+    expect(titreFeuille()).toBe('Créez votre compte');
+    expect(formulaire()?.mode()).toBe('inscription');
+    expect(formulaire()?.identifiant()).toBe('6 77 00 11 22');
     expect(creer).not.toHaveBeenCalled();
-    await cliquer('Code bon');
+  });
+
+  it("numéro déjà confirmé : une fois le compte ouvert, l'annonce part sans feuille du numéro", async () => {
+    brouillon(5);
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    await cliquer('Connecté');
+    expect(code()).toBeUndefined();
     expect(creer).toHaveBeenCalledTimes(1);
-    expect(dialogue?.open).toBe(false);
+    expect(creer.mock.calls[0][0]).toMatchObject({ whatsapp_phone: '+237677001122' });
+    expect(feuilleOuverte()).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4821' } });
   });
 
-  it('sans compte : la feuille fermée, rien ne part', async () => {
+  it("numéro pas confirmé : la feuille du numéro, puis l'annonce part", async () => {
+    brouillon(5, { ...complet, whatsapp_phone: '6 99 12 34 56' });
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(titreFeuille()).toBe('Confirmez votre numéro WhatsApp');
+    expect(code()?.telephone()).toBe('+237699123456');
+    expect(creer).not.toHaveBeenCalled();
+    await cliquer('Code bon');
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(creer.mock.calls[0][0]).toMatchObject({ whatsapp_phone: '+237699123456' });
+    expect(feuilleOuverte()).toBeNull();
+  });
+
+  it("feuille du numéro fermée : rien n'est envoyé, le formulaire et les photos restent", async () => {
+    brouillon(5, { ...complet, whatsapp_phone: '6 99 12 34 56' });
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    feuilleOuverte()?.close();
+    await stable();
+    expect(creer).not.toHaveBeenCalled();
+    expect(etape()).toBe('Étape 5 sur 5');
+    expect(champ('Numéro WhatsApp').value).toBe('6 99 12 34 56');
+    expect(photos.tokens()).toEqual(['t1', 't2']);
+    expect(bouton("Envoyer l'annonce").getAttribute('aria-disabled')).toBeNull();
+    // Renvoyer redemande la confirmation.
+    await cliquer("Envoyer l'annonce");
+    expect(titreFeuille()).toBe('Confirmez votre numéro WhatsApp');
+  });
+
+  it("feuille de connexion fermée : rien n'est envoyé, le formulaire, les photos et le brouillon restent", async () => {
     brouillon(5);
     photos.elements.set([element('t1'), element('t2')]);
     await creerPage();
     await cliquer("Envoyer l'annonce");
-    el.querySelector('dialog')?.close();
+    feuilleOuverte()?.close();
     await stable();
     expect(creer).not.toHaveBeenCalled();
+    expect(code()).toBeUndefined();
+    expect(etape()).toBe('Étape 5 sur 5');
+    expect(champ('Numéro WhatsApp').value).toBe('677 00 11 22');
+    expect(photos.tokens()).toEqual(['t1', 't2']);
+    expect(brouillonGarde()).toMatchObject({ etape: 5, modele: { title: 'Chambre à Melen', whatsapp_phone: '677 00 11 22' } });
     expect(bouton("Envoyer l'annonce").getAttribute('aria-disabled')).toBeNull();
     await cliquer("Envoyer l'annonce");
-    expect(el.querySelector('dialog')?.open).toBe(true);
+    expect(titreFeuille()).toBe('Créez votre compte');
   });
 
-  it('session expirée : 401, code, mêmes données renvoyées', async () => {
+  it('422 numero_non_confirme : la feuille du numéro de la réponse, puis les mêmes champs', async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    const message = "Confirmez ce numéro WhatsApp par SMS avant de l'utiliser.";
+    creer
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { code: 'numero_non_confirme', message, errors: { whatsapp_phone: [message] }, phone: '+237677001122' },
+            }),
+        ),
+      )
+      .mockReturnValueOnce(of(annonceRecue));
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(titreFeuille()).toBe('Confirmez votre numéro WhatsApp');
+    expect(code()?.telephone()).toBe('+237677001122');
+    // Pas de message sous le champ : la feuille dit quoi faire.
+    expect(page()).not.toContain(message);
+    await cliquer('Code bon');
+    expect(creer).toHaveBeenCalledTimes(2);
+    expect(creer.mock.calls[1][0]).toEqual(creer.mock.calls[0][0]);
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4821' } });
+  });
+
+  it("401 pendant l'envoi : la connexion avec le numéro du compte, puis les mêmes champs", async () => {
     brouillon(5);
     utilisateur.set(brice);
     photos.elements.set([element('t1'), element('t2')]);
@@ -372,9 +458,11 @@ describe('Publier', () => {
     await creerPage();
     await cliquer("Envoyer l'annonce");
     expect(expiree).toHaveBeenCalled();
-    expect(el.querySelector('dialog')?.open).toBe(true);
+    expect(titreFeuille()).toBe('Connectez-vous');
+    expect(formulaire()?.mode()).toBe('connexion');
+    expect(formulaire()?.identifiant()).toBe('6 77 00 11 22');
     expect(creer).toHaveBeenCalledTimes(1);
-    await cliquer('Code bon');
+    await cliquer('Connecté');
     expect(creer).toHaveBeenCalledTimes(2);
     expect(creer.mock.calls[1][0]).toEqual(creer.mock.calls[0][0]);
     expect(localStorage.getItem('bn.brouillon')).toBeNull();
@@ -523,7 +611,7 @@ describe('Publier', () => {
     utilisateur.set(brice);
     await stable();
     expect(champ('Numéro pour les appels (facultatif)').value).toBe('');
-    expect(champ('Numéro WhatsApp').value).toBe('6 99 12 34 56');
+    expect(champ('Numéro WhatsApp').value).toBe('677 00 11 22');
   });
 
   it('quartier : recherche sans accents, flèches et Entrée', async () => {

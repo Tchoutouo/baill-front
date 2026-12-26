@@ -1,34 +1,10 @@
 @switch (etape()) {
-  @case ('numero') {
-    <form novalidate (submit)="demander($event)">
-      <label class="champ" for="code-sms-numero" i18n="@@codeSms.numero">Numéro de téléphone</label>
-      <div class="telephone" [class.invalide]="erreurNumero() !== null">
-        <span class="prefixe" id="code-sms-prefixe">+237</span>
-        <input
-          #champNumero
-          id="code-sms-numero"
-          type="tel"
-          inputmode="tel"
-          autocomplete="tel-national"
-          placeholder="6 99 12 34 56"
-          [value]="saisie()"
-          [attr.aria-invalid]="erreurNumero() !== null ? true : null"
-          [attr.aria-describedby]="erreurNumero() !== null ? 'code-sms-prefixe code-sms-aide code-sms-erreur-numero' : 'code-sms-prefixe code-sms-aide'"
-          (input)="saisie.set(valeur($event))"
-        />
-      </div>
-      <p class="aide" id="code-sms-aide" i18n="@@codeSms.aide">Nous vous envoyons un code par SMS.</p>
-      @if (erreurNumero(); as message) {
-        <p class="erreur" id="code-sms-erreur-numero">{{ message }}</p>
-      }
-      <button type="submit" class="principal" [attr.aria-disabled]="enCours()" i18n="@@codeSms.recevoir">Recevoir le code</button>
-      <ng-container *ngTemplateOutlet="alerte" />
-    </form>
+  @case ('envoi') {
+    <p class="consigne" i18n="@@codeSms.pourAnnonce">Pour mettre ce numéro sur votre annonce, confirmez qu'il est à vous&nbsp;: un code part par SMS au <span class="masque">{{ masque() }}</span>. Une seule fois pour ce numéro.</p>
+    <button type="button" class="principal" [attr.aria-disabled]="enCours()" (click)="demander()" i18n="@@codeSms.recevoir">Recevoir le code</button>
+    <ng-container *ngTemplateOutlet="alerte" />
   }
   @case ('code') {
-    @if (titreVerification()) {
-      <h2 class="titre" i18n="@@codeSms.verifiez">Vérifiez votre numéro</h2>
-    }
     <p class="consigne" id="code-sms-consigne">
       <span i18n="@@codeSms.envoye">Entrez le code reçu par SMS au <span class="masque">{{ masque() }}</span>.</span>&ngsp;<span
         i18n="@@codeSms.validite">{minutes(), plural, =1 {Il est valable 1 minute.} other {Il est valable {{ minutes() }} minutes.}}</span>
@@ -58,50 +34,9 @@
       @if (attente() > 0) {
         <p i18n="@@codeSms.renvoiDans">Renvoyer le code dans {{ attenteLisible() }}</p>
       } @else {
-        <button type="button" class="lien" [attr.aria-disabled]="enCours()" (click)="renvoyer()" i18n="@@codeSms.renvoyer">Renvoyer le code</button>
+        <button type="button" class="lien" [attr.aria-disabled]="enCours()" (click)="demander()" i18n="@@codeSms.renvoyer">Renvoyer le code</button>
       }
     </div>
-    <button type="button" class="lien changer" (click)="changerDeNumero()" i18n="@@codeSms.changer">Changer de numéro</button>
-  }
-  @case ('noms') {
-    <h2 class="titre" i18n="@@codeSms.bienvenue">Bienvenue sur BailleurNet</h2>
-    <p class="consigne" i18n="@@codeSms.premiere">C'est votre première connexion&nbsp;: indiquez votre nom.</p>
-    <form novalidate (submit)="continuer($event)">
-      <label class="champ" for="code-sms-prenom" i18n="@@profil.prenom">Prénom</label>
-      <input
-        #champPrenom
-        id="code-sms-prenom"
-        class="texte"
-        type="text"
-        autocomplete="given-name"
-        maxlength="60"
-        [value]="prenom()"
-        [attr.aria-invalid]="prenomManque() ? true : null"
-        [attr.aria-describedby]="prenomManque() ? 'code-sms-erreur-prenom' : null"
-        (input)="prenom.set(valeur($event))"
-      />
-      @if (prenomManque()) {
-        <p class="erreur" id="code-sms-erreur-prenom" i18n="@@profil.prenomRequis">Indiquez votre prénom.</p>
-      }
-      <label class="champ" for="code-sms-nom" i18n="@@profil.nom">Nom</label>
-      <input
-        #champNom
-        id="code-sms-nom"
-        class="texte"
-        type="text"
-        autocomplete="family-name"
-        maxlength="60"
-        [value]="nom()"
-        [attr.aria-invalid]="nomManque() ? true : null"
-        [attr.aria-describedby]="nomManque() ? 'code-sms-erreur-nom' : null"
-        (input)="nom.set(valeur($event))"
-      />
-      @if (nomManque()) {
-        <p class="erreur" id="code-sms-erreur-nom" i18n="@@profil.nomRequis">Indiquez votre nom.</p>
-      }
-      <button type="submit" class="principal" [attr.aria-disabled]="enCours()" i18n="@@codeSms.continuer">Continuer</button>
-      <ng-container *ngTemplateOutlet="alerte" />
-    </form>
   }
 }
 
@@ -132,13 +67,8 @@
         @case ('trop_de_demandes') {
           <p i18n="@@codeSms.tropDeDemandes">Trop d'essais. Réessayez dans une minute.</p>
         }
-        @case ('compte_bloque') {
-          <p>
-            <span i18n="@@codeSms.bloque">Ce compte est bloqué.</span>
-            @if (lienAide; as lien) {
-              &ngsp;<a [href]="lien" target="_blank" rel="noopener" i18n="@@pied.whatsapp">Aide sur WhatsApp</a>
-            }
-          </p>
+        @case ('session_expiree') {
+          <p i18n="@@codeSms.sessionExpiree">Votre session a expiré&nbsp;: fermez cette fenêtre et renvoyez l'annonce.</p>
         }
         @default {
           <p i18n="@@codeSms.reseau">Vérifiez votre connexion, puis réessayez.</p>

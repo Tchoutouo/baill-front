@@ -29,9 +29,9 @@ import {
   ModeleAnnonce,
   schemaAnnonce,
 } from '../../regles/annonce-form';
-import { normaliserTelephone } from '../../regles/telephone';
-import { CodeSms } from '../../ui/code-sms/code-sms';
-import { Feuille } from '../../ui/feuille/feuille';
+import { normaliserTelephone, pourSaisie } from '../../regles/telephone';
+import { FeuilleNumero, numeroAConfirmer, numeroConfirme } from '../../ui/code-sms/feuille-numero';
+import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Icone } from '../../ui/icone/icone';
 import { BrouillonService, PhotoGardee } from './brouillon';
 import { auMoinsUnePhoto, envoiAnnonce } from './envoi-annonce';
@@ -65,11 +65,12 @@ const coupure = () =>
 
 /**
  * Publier une annonce, en cinq étapes, avec ou sans compte : le brouillon reste sur le téléphone, les photos partent
- * pendant que la personne continue, et le numéro n'est vérifié (code SMS) qu'au moment de l'envoi.
+ * pendant que la personne continue ; le compte ne se crée qu'au moment de l'envoi, et le numéro WhatsApp se confirme
+ * alors par SMS, une fois par compte.
  */
 @Component({
   selector: 'bn-publier',
-  imports: [Icone, Feuille, CodeSms, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
+  imports: [Icone, FeuilleConnexion, FeuilleNumero, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
   providers: [FilePhotos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './publier.html',
@@ -105,17 +106,16 @@ export class Publier {
   /** Au-dessus du bouton d'envoi. */
   protected readonly alerte = this.envoi.alerte;
   protected readonly attentePhotos = this.envoi.attentePhotos;
-  protected readonly codeOuvert = signal(false);
 
   protected readonly couverture = computed(() => {
     const premiere = this.photos.elements()[0];
     return premiere?.etat === 'prete' ? premiere.photo : null;
   });
-  /** Le numéro WhatsApp de l'annonce, pour pré-remplir la connexion. */
-  protected readonly numeroCode = computed(() => normaliserTelephone(this.modele().whatsapp_phone));
+  /** Le numéro WhatsApp de l'annonce au format +237… : il pré-remplit la création du compte, puis se confirme. */
+  private readonly numeroWhatsapp = computed(() => normaliserTelephone(this.modele().whatsapp_phone));
 
-  private readonly feuilleCode = viewChild.required<Feuille>('feuilleCode');
-  private finCode: ((connecte: boolean) => void) | null = null;
+  private readonly feuilleConnexion = viewChild.required(FeuilleConnexion);
+  private readonly feuilleNumero = viewChild.required(FeuilleNumero);
   private aEcrire: EtatBrouillon | null = null;
   private minuterie: ReturnType<typeof setTimeout> | undefined;
   /** L'annonce est partie : plus rien n'est écrit. */
@@ -213,22 +213,6 @@ export class Publier {
     });
   }
 
-  /** bn-code-sms : la session est ouverte. */
-  protected connecte(): void {
-    const fin = this.finCode;
-    this.finCode = null;
-    this.feuilleCode().fermer();
-    fin?.(true);
-  }
-
-  /** La feuille du code s'est fermée (Échap, « Fermer », le fond, ou après la connexion). */
-  protected codeFerme(): void {
-    this.codeOuvert.set(false);
-    const fin = this.finCode;
-    this.finCode = null;
-    fin?.(false);
-  }
-
   /** La page passe en arrière-plan ou se ferme : le brouillon en attente est écrit tout de suite. */
   protected quitte(fermeture = false): void {
     if (fermeture || this.document.visibilityState === 'hidden') {
@@ -241,10 +225,20 @@ export class Publier {
     if (!(await this.envoi.photosPretes())) {
       return null;
     }
-    if (this.session.utilisateur() === null && (await this.session.verifierSession()) === null && !(await this.demanderCode())) {
+    const numero = this.numeroWhatsapp();
+    // Sans session : la feuille propose de créer un compte, le numéro WhatsApp de l'annonce déjà tapé.
+    const compte =
+      this.session.utilisateur() ??
+      (await this.session.verifierSession()) ??
+      (await this.feuilleConnexion().demander({ mode: 'inscription', identifiant: pourSaisie(numero) }));
+    if (compte === null) {
       return null;
     }
-    // Les mêmes champs jusqu'au bout, même s'il faut redemander le code en route.
+    // Un numéro WhatsApp se confirme par SMS, une fois par compte, avant la première annonce qui le porte.
+    if (numero !== null && !numeroConfirme(compte, numero) && !(await this.feuilleNumero().confirmer(numero))) {
+      return null;
+    }
+    // Les mêmes champs jusqu'au bout, même s'il faut se reconnecter ou confirmer le numéro en route.
     const champs = champsDepuisModele(this.modele(), this.photos.tokens());
     for (;;) {
       try {
@@ -262,12 +256,21 @@ export class Publier {
             return null;
           }
         }
+        const aConfirmer = numeroAConfirmer(erreur);
+        if (aConfirmer !== null) {
+          // Le serveur ne voit pas ce numéro confirmé pour ce compte (confirmé sous un autre) : la feuille, puis le même envoi.
+          if (!(await this.feuilleNumero().confirmer(aConfirmer))) {
+            return null;
+          }
+          continue;
+        }
         if (erreur.statut !== 401) {
           return this.envoi.refus(erreur);
         }
-        // La session a expiré entre-temps : le code, puis le même envoi.
+        // La session a expiré entre-temps : la connexion, le numéro ou l'email du compte déjà tapé, puis le même envoi.
+        const identifiant = identifiantDe(this.session.utilisateur());
         this.session.expiree();
-        if (!(await this.demanderCode())) {
+        if (!(await this.feuilleConnexion().demander({ identifiant }))) {
           return null;
         }
       }
@@ -291,15 +294,6 @@ export class Publier {
     } catch {
       return null;
     }
-  }
-
-  /** Ouvre la feuille du code ; vrai une fois connecté, faux si elle est fermée avant. */
-  private demanderCode(): Promise<boolean> {
-    return new Promise((resolve) => {
-      this.finCode = resolve;
-      this.codeOuvert.set(true);
-      this.feuilleCode().ouvrir();
-    });
   }
 
   /** Change d'étape ; le focus va au titre de l'étape, ou au premier champ en faute. */

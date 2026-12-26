@@ -63,8 +63,5 @@
   </div>
 </form>
 
-<bn-feuille #feuilleCode titre="Vérifiez votre numéro" i18n-titre="@@codeSms.verifiez" (fermee)="codeFerme()">
-  @if (codeOuvert()) {
-    <bn-code-sms class="dans-feuille" [telephone]="numeroCode()" [titreVerification]="false" (connecte)="connecte()" />
-  }
-</bn-feuille>
+<bn-feuille-connexion />
+<bn-feuille-numero />
