@@ -20,6 +20,8 @@ export function referentielFactice() {
     chargerEquipements: vi.fn(),
     equipements: signal(EQUIPEMENTS),
     erreur: signal(false),
+    erreurQuartiers: signal(false),
+    rechargerQuartiers: vi.fn(),
     libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
   };
 }

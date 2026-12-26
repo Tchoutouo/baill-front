@@ -287,14 +287,19 @@ export class Publier {
     for (;;) {
       try {
         const annonce = await firstValueFrom(this.api.creer(champs));
-        this.envoyee = true;
-        this.aEcrire = null;
-        clearTimeout(this.minuterie);
-        this.brouillons.effacer();
-        void this.router.navigate(['/compte/annonces'], { queryParams: { envoyee: annonce.reference } });
+        this.envoyeeSous(annonce.reference);
         return null;
       } catch (e) {
         const erreur = erreurDepuis(e);
+        if (erreur.statut === 422 && erreur.code === 'photos_introuvables') {
+          // Un envoi d'avant a pu aboutir sans que sa réponse arrive (connexion coupée, page rechargée) : ses photos sont
+          // alors à une annonce du bailleur. C'est elle qu'on montre, au lieu de faire renvoyer les photos pour une seconde.
+          const reference = await this.annonceAvecCesPhotos(champs.photos);
+          if (reference !== null) {
+            this.envoyeeSous(reference);
+            return null;
+          }
+        }
         if (erreur.statut !== 401) {
           return this.refus(erreur);
         }
@@ -304,6 +309,25 @@ export class Publier {
           return null;
         }
       }
+    }
+  }
+
+  /** L'annonce est chez l'équipe : le brouillon s'efface et « Mes annonces » la montre. */
+  private envoyeeSous(reference: string): void {
+    this.envoyee = true;
+    this.aEcrire = null;
+    clearTimeout(this.minuterie);
+    this.brouillons.effacer();
+    void this.router.navigate(['/compte/annonces'], { queryParams: { envoyee: reference } });
+  }
+
+  /** La référence d'une annonce du bailleur qui porte déjà une de ces photos ; null sinon, ou si la liste ne vient pas. */
+  private async annonceAvecCesPhotos(tokens: string[]): Promise<string | null> {
+    try {
+      const annonces = await firstValueFrom(this.api.liste());
+      return annonces.find((a) => a.photos.some((p) => tokens.includes(p.token)))?.reference ?? null;
+    } catch {
+      return null;
     }
   }
 

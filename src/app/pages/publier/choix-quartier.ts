@@ -71,7 +71,13 @@ let suivant = 0;
         </li>
       }
     </ul>
-    @if (visibles().length === 0) {
+    <!-- « Vérifiez l'orthographe » seulement quand la liste est là : venue de rien, c'est la connexion qu'il faut revoir. -->
+    @if (panne()) {
+      <div class="panne" role="alert">
+        <p i18n="@@publier.quartiersPanne">La liste des quartiers n'a pas pu se charger.</p>
+        <button type="button" (click)="recharger()" i18n="@@recherche.reessayer">Réessayer</button>
+      </div>
+    } @else if (tous().length > 0 && visibles().length === 0) {
       <p class="aucun" i18n="@@publier.aucunQuartier">Aucun quartier ne correspond. Vérifiez l'orthographe.</p>
     }
   `,
@@ -143,6 +149,30 @@ let suivant = 0;
       color: var(--slate);
       font-size: 13px;
     }
+    .panne {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 8px 0 0;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .panne p {
+      margin: 0;
+    }
+    .panne button {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1.5px solid var(--ink);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   `,
 })
 export class ChoixQuartier implements FormValueControl<string | null> {
@@ -161,7 +191,9 @@ export class ChoixQuartier implements FormValueControl<string | null> {
   /** Le quartier mis en avant par les flèches, que Entrée choisit. */
   protected readonly actif = signal<string | null>(null);
 
-  private readonly tous = computed<Entree[]>(() =>
+  protected readonly panne = this.referentiel.erreurQuartiers;
+
+  protected readonly tous = computed<Entree[]>(() =>
     [...this.referentiel.quartiers()]
       .sort((a, b) => ordreAlphabetique(a.name, b.name))
       .map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
@@ -184,6 +216,10 @@ export class ChoixQuartier implements FormValueControl<string | null> {
         }
       });
     });
+  }
+
+  protected recharger(): void {
+    this.referentiel.rechargerQuartiers();
   }
 
   focus(options?: FocusOptions): void {

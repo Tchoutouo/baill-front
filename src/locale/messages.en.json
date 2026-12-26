@@ -528,6 +528,7 @@
     "publier.proprietaire": "The owner",
     "publier.quartier": "Neighbourhood",
     "publier.quartiers": "Neighbourhoods",
+    "publier.quartiersPanne": "The list of neighbourhoods couldn't load.",
     "publier.recommencer": "Start again",
     "publier.relecture": "Our team reviews every listing before it goes online. You'll get an SMS.",
     "publier.repere": "Landmark (optional)",

@@ -52,8 +52,10 @@ describe('Publier', () => {
   let photos: ReturnType<typeof filePhotos>;
   let utilisateur: WritableSignal<User | null>;
   let creer: ReturnType<typeof vi.fn<(champs: ChampsAnnonce & { consent: true }) => Observable<AnnonceBailleur>>>;
+  let liste: ReturnType<typeof vi.fn<() => Observable<AnnonceBailleur[]>>>;
   let expiree: ReturnType<typeof vi.fn<() => void>>;
   let navigate: MockInstance<Router['navigate']>;
+  let referentiel: ReturnType<typeof referentielFactice>;
 
   beforeEach(() => {
     // La page détruite à la fin du test précédent a pu écrire son brouillon en attente.
@@ -61,6 +63,8 @@ describe('Publier', () => {
     photos = filePhotos();
     utilisateur = signal<User | null>(null);
     creer = vi.fn(() => of(annonceRecue));
+    liste = vi.fn(() => of([]));
+    referentiel = referentielFactice();
     expiree = vi.fn(() => utilisateur.set(null));
   });
 
@@ -73,12 +77,12 @@ describe('Publier', () => {
       providers: [
         provideRouter([]),
         { provide: LOCALE_ID, useValue: 'fr' },
-        { provide: BailleurApi, useValue: { creer } },
+        { provide: BailleurApi, useValue: { creer, liste } },
         {
           provide: SessionService,
           useValue: { utilisateur, verifierSession: vi.fn(async () => utilisateur()), expiree, connecte: (u: User) => utilisateur.set(u) },
         },
-        { provide: ReferentielService, useValue: referentielFactice() },
+        { provide: ReferentielService, useValue: referentiel },
       ],
     });
     // La file de photos est fournie par la page elle-même : overrideProvider ne l'atteint pas.
@@ -425,6 +429,28 @@ describe('Publier', () => {
     expect(etape()).toBe('Étape 2 sur 5');
   });
 
+  it("photos déjà à une annonce du bailleur : l'envoi d'avant avait abouti sans que sa réponse arrive, on la montre sans en créer une autre", async () => {
+    brouillon(5);
+    utilisateur.set(brice);
+    photos.elements.set([element('t1'), element('t2')]);
+    creer.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'photos_introuvables', message: 'Certaines photos sont introuvables : envoyez-les de nouveau.', tokens: ['t1', 't2'] },
+          }),
+      ),
+    );
+    liste.mockReturnValueOnce(of([{ ...annonceRecue, reference: 'BN-4822', photos: [photoServeur('t1'), photoServeur('t2')] }]));
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4822' } });
+    expect(photos.marquerDisparues).not.toHaveBeenCalled();
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+  });
+
   it('rechargement : le brouillon revient', async () => {
     brouillon(3);
     await creerPage();
@@ -518,6 +544,23 @@ describe('Publier', () => {
     const choisie = el.querySelector('[role="option"][aria-selected="true"]');
     expect(propre(choisie?.textContent)).toBe('Étoa-Méki');
     expect(recherche.value).toBe('Étoa-Méki');
+  });
+
+  it("la liste des quartiers n'a pas pu venir : on le dit, avec « Réessayer », au lieu de « Vérifiez l'orthographe »", async () => {
+    referentiel.quartiers.set([]);
+    referentiel.erreurQuartiers.set(true);
+    await creerPage();
+    expect(page()).toContain("La liste des quartiers n'a pas pu se charger.");
+    expect(page()).not.toContain("Vérifiez l'orthographe");
+    await cliquer('Réessayer');
+    expect(referentiel.rechargerQuartiers).toHaveBeenCalledTimes(1);
+  });
+
+  it("liste des quartiers encore en route : pas de « Vérifiez l'orthographe »", async () => {
+    referentiel.quartiers.set([]);
+    await creerPage();
+    expect(page()).not.toContain("Vérifiez l'orthographe");
+    expect(page()).not.toContain("La liste des quartiers n'a pas pu se charger.");
   });
 
   it("contact : le numéro du compte est proposé, et l'aperçu montre la carte", async () => {

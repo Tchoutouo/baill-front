@@ -342,6 +342,7 @@
     "modifier.erreur": "L'annonce n'a pas pu être chargée.",
     "publier.chercherQuartier": "Chercher un quartier",
     "publier.quartiers": "Quartiers",
+    "publier.quartiersPanne": "La liste des quartiers n'a pas pu se charger.",
     "publier.aucunQuartier": "Aucun quartier ne correspond. Vérifiez l'orthographe.",
     "publier.etape5": "Contact et envoi",
     "publier.contactConseil": "Les visiteurs vous écrivent directement sur WhatsApp.",

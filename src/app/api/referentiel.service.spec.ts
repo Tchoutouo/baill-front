@@ -60,6 +60,19 @@ describe('ReferentielService', () => {
     expect(service.quartiers()).toEqual([]);
   });
 
+  it('les quartiers qui ne sont pas venus se redemandent : erreurQuartiers, puis rechargerQuartiers()', async () => {
+    const { service, ctrl } = monter();
+    ctrl.expectOne(`${BASE}/villes/yaounde/quartiers`).flush({ message: 'Erreur' }, { status: 500, statusText: 'Server Error' });
+    await stable();
+    expect(service.erreurQuartiers()).toBe(true);
+    service.rechargerQuartiers();
+    TestBed.tick();
+    ctrl.expectOne(`${BASE}/villes/yaounde/quartiers`).flush({ data: [quartier('melen', 'Melen', { x: 30, y: 50 })] });
+    await stable();
+    expect(service.erreurQuartiers()).toBe(false);
+    expect(service.quartiers().map((q) => q.slug)).toEqual(['melen']);
+  });
+
   it('les équipements ne se chargent qu’au premier appel', async () => {
     const { service, ctrl } = monter();
     ctrl.expectOne(`${BASE}/villes/yaounde/quartiers`).flush({ data: [] });

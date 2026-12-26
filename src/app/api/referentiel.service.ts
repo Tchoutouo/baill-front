@@ -38,12 +38,20 @@ export class ReferentielService {
 
   readonly erreur = computed(() => this.ressourceQuartiers.status() === 'error' || this.ressourceEquipements.status() === 'error');
 
+  /** La liste des quartiers n'est pas venue : sans elle, on ne peut pas choisir le quartier d'une annonce. */
+  readonly erreurQuartiers = computed(() => this.ressourceQuartiers.status() === 'error');
+
   quartier(slug: string): Quartier | undefined {
     return this.quartiers().find((q) => q.slug === slug);
   }
 
   nomQuartier(slug: string): string | null {
     return this.quartier(slug)?.name ?? null;
+  }
+
+  /** Redemande la liste des quartiers (« Réessayer ») : sinon, elle n'est chargée qu'une fois par instance de l'app. */
+  rechargerQuartiers(): void {
+    this.ressourceQuartiers.reload();
   }
 
   chargerEquipements(): void {

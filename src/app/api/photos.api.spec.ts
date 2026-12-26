@@ -109,6 +109,43 @@ describe('PhotosApi', () => {
     expect(FauxXhr.dernier.abort).toHaveBeenCalledTimes(1);
   });
 
+  describe('un envoi qui ne donne plus de nouvelles', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('est abandonné après 45 s sans progression ni réponse : ErreurApi « delai », que la file propose de renvoyer', () => {
+      const { api } = monter();
+      let erreur: unknown;
+      api.envoyer(new Blob(['x']), 'salon.jpg').subscribe({ error: (e) => (erreur = e) });
+      const xhr = FauxXhr.dernier;
+      // Chaque progression relance l'attente : une connexion lente mais vivante n'est pas abandonnée.
+      vi.advanceTimersByTime(44_999);
+      xhr.upload.onprogress!({ loaded: 10, total: 100, lengthComputable: true });
+      vi.advanceTimersByTime(44_999);
+      expect(erreur).toBeUndefined();
+      expect(xhr.abort).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(erreur).toBeInstanceOf(ErreurApi);
+      expect((erreur as ErreurApi).statut).toBe(0);
+      expect((erreur as ErreurApi).code).toBe('delai');
+      expect(xhr.abort).toHaveBeenCalledTimes(1);
+    });
+
+    it('la réponse ou le désabonnement arrêtent la surveillance', () => {
+      const { api } = monter();
+      api.envoyer(new Blob(['x']), 'salon.jpg').subscribe();
+      const xhr = FauxXhr.dernier;
+      xhr.status = 201;
+      xhr.responseText = JSON.stringify(photo);
+      xhr.onload!();
+      expect(vi.getTimerCount()).toBe(0);
+      api.envoyer(new Blob(['x']), 'cuisine.jpg').subscribe().unsubscribe();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(90_000);
+      expect(xhr.abort).not.toHaveBeenCalled();
+    });
+  });
+
   it('lire une photo par son jeton', () => {
     const { api, ctrl } = monter();
     let lue: unknown;
