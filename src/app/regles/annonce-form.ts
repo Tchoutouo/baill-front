@@ -8,6 +8,8 @@ import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
 export type Location = 'mois' | 'nuit' | 'les_deux';
 export type Etape = 1 | 2 | 3 | 4 | 5;
 export const ETAPES: readonly Etape[] = [1, 2, 3, 4, 5];
+/** Les étapes de la page Publier : l'écran d'aide (0, projet 2), puis les cinq du formulaire. */
+export type EtapePublier = 0 | Etape;
 
 /** Le formulaire de publication, tel qu'on le remplit (et tel que le brouillon le garde). */
 export interface ModeleAnnonce {

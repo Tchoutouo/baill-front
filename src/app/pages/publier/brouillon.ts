@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { Photo, Publieur, TypeLogement } from '../../api/modeles';
+import { AlertePhoto, MotifAlerte, Photo, Publieur, SourceChamp, TypeLogement } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
-import { Etape, ETAPES, Location, MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
+import { EtapePublier, ETAPES, Location, MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
+import { CHAMPS_LISIBLES, Marques } from '../../regles/lecture';
 
 const CLE = 'bn.brouillon';
 
@@ -11,13 +12,26 @@ const CLE = 'bn.brouillon';
  */
 export type PhotoGardee = Photo & { recue?: number };
 
-/** L'annonce en cours, gardée sur le téléphone. `enregistre` : l'heure de l'écriture, en millisecondes. */
+/** Ce que l'aide à la publication a laissé : le message, les marques « À vérifier », les alertes des photos. */
+export interface AideGardee {
+  texte: string;
+  marques: Marques;
+  alertes: AlertePhoto[];
+  /** Vrai si l'aide a rempli au moins un champ : l'annonce partira avec la source « assistant ». */
+  utilisee: boolean;
+}
+
+/**
+ * L'annonce en cours, gardée sur le téléphone. `enregistre` : l'heure de l'écriture, en millisecondes. La version 2
+ * (projet 2) ajoute l'étape d'aide (0) et `aide` ; une version 1 se relit avec `aide: null`.
+ */
 export interface Brouillon {
-  version: 1;
+  version: 2;
   enregistre: number;
-  etape: Etape;
+  etape: EtapePublier;
   modele: ModeleAnnonce;
   photos: PhotoGardee[];
+  aide: AideGardee | null;
 }
 
 type Brut = Record<string, unknown>;
@@ -25,6 +39,9 @@ type Brut = Record<string, unknown>;
 const PUBLIEURS: readonly Publieur[] = ['proprietaire', 'agent'];
 const LOCATIONS: readonly Location[] = ['mois', 'nuit', 'les_deux'];
 const TYPES: readonly TypeLogement[] = ['chambre', 'studio', 'appartement', 'maison'];
+const SOURCES: readonly SourceChamp[] = ['dit', 'vu', 'propose'];
+const MOTIFS: readonly MotifAlerte[] = ['numero_maison', 'plaque', 'personne', 'document', 'floue', 'sombre'];
+const TEXTE_MAX = 1000;
 
 function estObjet(v: unknown): v is Brut {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -63,6 +80,38 @@ function modeleDepuis(v: Brut): ModeleAnnonce {
   };
 }
 
+/** Les entrées d'un objet dont la valeur est une source connue ; `cles` limite les clés gardées. */
+function sources(v: unknown, cles?: readonly string[]): Record<string, SourceChamp> {
+  if (!estObjet(v)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(v).filter(([cle, source]) => (cles === undefined || cles.includes(cle)) && parmi(SOURCES, source) !== null),
+  ) as Record<string, SourceChamp>;
+}
+
+/** L'aide relue champ par champ : un brouillon retouché ne peut marquer ni un numéro ni le consentement. */
+function aideDepuis(v: unknown): AideGardee | null {
+  if (!estObjet(v)) {
+    return null;
+  }
+  const marques = estObjet(v['marques']) ? v['marques'] : {};
+  const champsSimples = CHAMPS_LISIBLES.filter((c) => c !== 'equipments');
+  return {
+    texte: chaine(v['texte']).slice(0, TEXTE_MAX),
+    marques: {
+      champs: sources(marques['champs'], champsSimples),
+      equipements: sources(marques['equipements']),
+      couverture: typeof marques['couverture'] === 'string' ? marques['couverture'] : null,
+    },
+    alertes: Array.isArray(v['alertes'])
+      ? v['alertes'].filter((a): a is AlertePhoto => estObjet(a) && typeof a['photo'] === 'string' && parmi(MOTIFS, a['motif']) !== null)
+          .map((a) => ({ photo: a.photo, motif: a.motif }))
+      : [],
+    utilisee: v['utilisee'] === true,
+  };
+}
+
 function estPhoto(v: unknown): v is PhotoGardee {
   return estObjet(v) && typeof v['token'] === 'string' && typeof v['status'] === 'string' && Array.isArray(v['sizes']);
 }
@@ -84,15 +133,23 @@ export class BrouillonService {
 
   lire(): Brouillon | null {
     const b = this.stockage.lire<unknown>(CLE, null);
-    if (!estObjet(b) || b['version'] !== 1 || !estObjet(b['modele']) || !Array.isArray(b['photos'])) {
+    const version = estObjet(b) ? b['version'] : null;
+    if (!estObjet(b) || (version !== 1 && version !== 2) || !estObjet(b['modele']) || !Array.isArray(b['photos'])) {
       return null;
     }
-    const etape = parmi(ETAPES, b['etape']);
+    const etape = parmi<EtapePublier>(version === 2 ? [0, ...ETAPES] : ETAPES, b['etape']);
     const enregistre = nombre(b['enregistre']);
     if (etape === null || enregistre === null) {
       return null;
     }
-    return { version: 1, enregistre, etape, modele: modeleDepuis(b['modele']), photos: b['photos'].filter(estPhoto).map(heureLisible) };
+    return {
+      version: 2,
+      enregistre,
+      etape,
+      modele: modeleDepuis(b['modele']),
+      photos: b['photos'].filter(estPhoto).map(heureLisible),
+      aide: version === 2 ? aideDepuis(b['aide']) : null,
+    };
   }
 
   /** Faux si le téléphone n'a pas pu le garder (stockage plein ou refusé) : le formulaire continue sans brouillon. */

@@ -568,7 +568,7 @@ describe('Publier', () => {
     photos.elements.set([element('t1'), element('t2', 'envoi')]);
     await pause(600);
     const b = JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null');
-    expect(b).toMatchObject({ version: 1, etape: 1, modele: { publisher: 'agent' }, photos: [photoServeur('t1')] });
+    expect(b).toMatchObject({ version: 2, etape: 1, modele: { publisher: 'agent' }, photos: [photoServeur('t1')] });
     expect(page()).toContain('Brouillon gardé sur ce téléphone');
   });
 

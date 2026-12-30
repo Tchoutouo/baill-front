@@ -92,7 +92,8 @@ export class Publier {
 
   private readonly brouillon = this.brouillons.lire();
   protected readonly etapes = ETAPES;
-  protected readonly etape = signal<Etape>(this.brouillon?.etape ?? 1);
+  // Jusqu'à l'écran d'aide (étape 0, tâche 7 du plan), un brouillon à l'étape 0 rouvre l'étape 1.
+  protected readonly etape = signal<Etape>(this.brouillon?.etape || 1);
   private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
   protected readonly f = form(this.modele, schemaAnnonce);
 
@@ -340,6 +341,6 @@ export class Publier {
       return;
     }
     // Stockage plein ou refusé : rien n'est gardé, et la page ne le prétend pas.
-    this.garde.set(this.brouillons.ecrire({ version: 1, enregistre: Date.now(), ...etat }));
+    this.garde.set(this.brouillons.ecrire({ version: 2, enregistre: Date.now(), ...etat, aide: null }));
   }
 }
