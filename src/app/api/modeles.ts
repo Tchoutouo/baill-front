@@ -8,6 +8,11 @@ export type RaisonMasquage = 'disponibilite' | 'equipe';
 export type Motif = 'frais_de_visite' | 'deja_loue' | 'prix_faux' | 'photos_fausses' | 'arnaque' | 'autre';
 export type Role = 'super_admin' | 'admin' | 'annonceur';
 export type StatutCompte = 'actif' | 'bloque';
+/** D'où vient une annonce : le formulaire, le formulaire rempli avec l'aide, ou WhatsApp (projet 2). */
+export type SourceAnnonce = 'formulaire' | 'assistant' | 'whatsapp';
+/** D'où vient la valeur d'un champ lu : dite dans le message, vue sur les photos, ou proposée par l'aide. */
+export type SourceChamp = 'dit' | 'vu' | 'propose';
+export type MotifAlerte = 'numero_maison' | 'plaque' | 'personne' | 'document' | 'floue' | 'sombre';
 export type Decision =
   | 'accepte'
   | 'refuse'
@@ -217,10 +222,13 @@ export interface ChampsAnnonce {
   description: string;
   whatsapp_phone: string | null;
   call_phone: string | null;
+  /** À la création seulement : `assistant` si l'aide a rempli au moins un champ. */
+  source?: 'formulaire' | 'assistant';
 }
 
-export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos'> {
+export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos' | 'source'> {
   photos: Photo[];
+  source: SourceAnnonce;
   reference: string;
   slug: string;
   status: StatutAnnonce;
@@ -292,4 +300,52 @@ export interface LienConfirmation {
 export interface PlanDuSite {
   quartiers: { ville: string; slug: string }[];
   annonces: { reference: string; slug: string; ville: string; quartier: string; updated_at: string | null }[];
+}
+
+/** Ce que l'aide à la publication peut faire en ce moment (GET publication/aide). */
+export interface AideIa {
+  lecture: boolean;
+  voix: boolean;
+  whatsapp: string | null;
+}
+
+export interface ChampLu<T> {
+  valeur: T;
+  source: SourceChamp;
+}
+
+/** Les champs que la lecture a pu remplir ; un champ absent n'a pas été trouvé. */
+export interface ChampsLus {
+  publisher?: ChampLu<Publieur>;
+  furnished?: ChampLu<boolean>;
+  location?: ChampLu<'mois' | 'nuit' | 'les_deux'>;
+  type?: ChampLu<TypeLogement>;
+  quartier?: ChampLu<string>;
+  landmark?: ChampLu<string>;
+  price_month?: ChampLu<number>;
+  advance_months?: ChampLu<number>;
+  deposit_months?: ChampLu<number>;
+  agent_commission?: ChampLu<number>;
+  price_night?: ChampLu<number>;
+  price_week?: ChampLu<number>;
+  stay_deposit?: ChampLu<number>;
+  equipments?: ChampLu<string[]>;
+  title?: ChampLu<string>;
+  description?: ChampLu<string>;
+}
+
+export interface AlertePhoto {
+  /** Jeton de la photo. */
+  photo: string;
+  motif: MotifAlerte;
+}
+
+/** La lecture des photos et du message (POST publication/lecture). */
+export interface Lecture {
+  champs: ChampsLus;
+  /** Jeton de la photo proposée en couverture. */
+  couverture: string | null;
+  alertes: AlertePhoto[];
+  /** Faux quand seules les règles ont lu le message (IA indisponible). */
+  ia: boolean;
 }

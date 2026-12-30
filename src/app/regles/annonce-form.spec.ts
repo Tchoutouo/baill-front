@@ -77,6 +77,7 @@ function annonce(changements: Partial<AnnonceBailleur> = {}): AnnonceBailleur {
     published_at: null,
     confirmed_at: null,
     confirm_before: null,
+    source: 'formulaire',
     ...changements,
   };
 }
