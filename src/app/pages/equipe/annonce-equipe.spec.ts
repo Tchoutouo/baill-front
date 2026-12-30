@@ -68,6 +68,19 @@ describe('PageAnnonceEquipe', () => {
     expect(actionsEquipe(annonceEquipe({ status: 'retiree' }))).toEqual([]);
   });
 
+  it("l'en-tête dit d'où vient l'annonce", async () => {
+    const tete = () => propre(el.querySelector('.tete-equipe')?.textContent);
+    await ouvrir(annonceEquipe({ source: 'assistant' }));
+    expect(tete()).toContain("Remplie avec l'aide de l'IA");
+    TestBed.resetTestingModule();
+    await ouvrir(annonceEquipe({ source: 'whatsapp' }));
+    expect(tete()).toContain('Venue de WhatsApp');
+    TestBed.resetTestingModule();
+    await ouvrir(annonceEquipe({ source: 'formulaire' }));
+    expect(tete()).not.toContain("Remplie avec l'aide de l'IA");
+    expect(tete()).not.toContain('Venue de WhatsApp');
+  });
+
   it('accepter', async () => {
     await ouvrir();
     bouton(el, 'Accepter').click();

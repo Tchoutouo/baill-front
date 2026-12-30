@@ -367,6 +367,8 @@
     "equipe.signalements": "Reports",
     "equipe.signalements.erreur": "The reports couldn't be loaded. Check your connection, then try again.",
     "equipe.signalements.vide": "No open reports.",
+    "equipe.sourceAssistant": "Filled in with the AI assistant",
+    "equipe.sourceWhatsapp": "Came from WhatsApp",
     "equipe.tableau": "Dashboard",
     "equipe.tableau.contacts": "Contacts this week",
     "equipe.tableau.enLigne": "Listings online",

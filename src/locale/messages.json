@@ -97,6 +97,8 @@
     "email.echec": "La confirmation n'a pas abouti.",
     "email.titre": "Confirmation de l'email",
     "equipe.retourRelecture": "Retour à la relecture",
+    "equipe.sourceAssistant": "Remplie avec l'aide de l'IA",
+    "equipe.sourceWhatsapp": "Venue de WhatsApp",
     "equipe.annonce.bailleur": "Bailleur : {$INTERPOLATION}, {$INTERPOLATION_1}, inscrit le {$INTERPOLATION_2}",
     "equipe.annonce.bailleurSansDate": "Bailleur : {$INTERPOLATION}, {$INTERPOLATION_1}",
     "equipe.compteBloque": "Compte bloqué",

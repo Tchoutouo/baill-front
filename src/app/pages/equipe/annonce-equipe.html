@@ -8,6 +8,14 @@
       @if (etat(); as e) {
         <span class="pill {{ e.teinte }}">{{ e.nom }}</span>
       }
+      @switch (a.source) {
+        @case ('assistant') {
+          <span class="pill" i18n="@@equipe.sourceAssistant">Remplie avec l'aide de l'IA</span>
+        }
+        @case ('whatsapp') {
+          <span class="pill" i18n="@@equipe.sourceWhatsapp">Venue de WhatsApp</span>
+        }
+      }
     </header>
 
     @if (bailleur(); as b) {
