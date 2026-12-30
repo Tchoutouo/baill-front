@@ -568,6 +568,8 @@
     "publier.aVerifierVu": "seen in the photos",
     "publier.accord": "I agree that these numbers can be given to people who want to contact me about this listing.",
     "publier.agent": "An agent",
+    "publier.aideEchec": "The assistant could not read your photos. Your photos are kept: carry on by hand.",
+    "publier.aideRemplie": "{VAR_PLURAL, plural, =1 {We filled in 1 field. Check each step.} other {We filled in {INTERPOLATION} fields. Check each step.}}",
     "publier.apercu": "Preview",
     "publier.appels": "Number for calls (optional)",
     "publier.auMoinsUnePhoto": "Add at least one photo.",

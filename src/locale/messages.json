@@ -482,6 +482,8 @@
     "publier.etapeSur": "Étape {$INTERPOLATION} sur 5",
     "publier.retrouve": "Votre brouillon a été retrouvé.",
     "publier.recommencer": "Recommencer",
+    "publier.aideEchec": "L'aide n'a pas pu lire vos photos. Vos photos sont gardées : continuez à la main.",
+    "publier.aideRemplie": "{VAR_PLURAL, plural, =1 {Nous avons rempli 1 champ. Vérifiez chaque étape.} other {Nous avons rempli {INTERPOLATION} champs. Vérifiez chaque étape.}}",
     "publier.garde": "Brouillon gardé sur ce téléphone",
     "publier.continuer": "Continuer",
     "publier.envoiEnCours": "Envoi de l'annonce…",

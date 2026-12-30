@@ -378,7 +378,7 @@ export class EtapePhotos {
   /** Une autre couverture choisie à la main : la proposition de l'aide n'est plus à vérifier. */
   protected mettreEnPremier(e: ElementPhoto): void {
     this.photos().mettreEnPremier(e.id);
-    this.suivi?.effacerCouverture();
+    this.suivi?.choisirCouverture();
   }
 
   protected messageMotif(motif: MotifAlerte): string {

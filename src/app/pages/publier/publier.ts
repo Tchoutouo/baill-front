@@ -14,12 +14,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { FieldTree, form, submit, TreeValidationResult } from '@angular/forms/signals';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { catchError, filter, firstValueFrom, Observable, of, Subscription, switchMap, take, throwError, timeout, timer } from 'rxjs';
 import { BailleurApi } from '../../api/bailleur.api';
 import { erreurDepuis } from '../../api/erreurs';
-import { AideIa } from '../../api/modeles';
+import { AideIa, Lecture } from '../../api/modeles';
+import { ReferentielService } from '../../api/referentiel.service';
 import { PublicationApi } from '../../api/publication.api';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
@@ -32,8 +33,9 @@ import {
   MODELE_VIDE,
   ModeleAnnonce,
   schemaAnnonce,
+  titrePropose,
 } from '../../regles/annonce-form';
-import { CHAMPS_LISIBLES } from '../../regles/lecture';
+import { appliquerLecture, CHAMPS_LISIBLES } from '../../regles/lecture';
 import { normaliserTelephone, pourSaisie } from '../../regles/telephone';
 import { FeuilleNumero, numeroAConfirmer, numeroConfirme } from '../../ui/code-sms/feuille-numero';
 import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
@@ -70,6 +72,14 @@ function estVide(e: EtatBrouillon): boolean {
 
 const SANS_AIDE: AideIa = { lecture: false, voix: false, whatsapp: null };
 
+/** Les 25 s de l'IA côté serveur, plus l'attente des photos et la lecture de leurs fichiers. */
+const DELAI_LECTURE = 28_000;
+/** Une photo encore en traitement côté serveur : une seule nouvelle tentative, 2 s plus tard. */
+const REPRISE_PHOTOS = 2_000;
+
+/** En tête de l'étape 1 après une lecture : le nombre de champs remplis, ou l'échec. */
+type Bandeau = { remplis: number } | 'echec';
+
 const coupure = () =>
   $localize`:@@publier.coupure:L'annonce n'a pas pu être envoyée. Vérifiez votre connexion\u00a0: rien n'est perdu, réessayez.`;
 
@@ -94,6 +104,7 @@ export class Publier {
   protected readonly photos = inject(FilePhotos);
   protected readonly suivi = inject(SuiviLecture);
   private readonly publication = inject(PublicationApi);
+  private readonly referentiel = inject(ReferentielService);
   private readonly brouillons = inject(BrouillonService);
   private readonly api = inject(BailleurApi);
   private readonly session = inject(SessionService);
@@ -115,6 +126,9 @@ export class Publier {
   protected readonly auFormulaire = computed(() => (this.etape() ?? 0) >= 1);
   protected readonly numeroEtape = computed(() => this.etape() ?? 0);
   protected readonly lectureEnCours = signal(false);
+  protected readonly bandeau = signal<Bandeau | null>(null);
+  private lecture: Subscription | null = null;
+  private readonly elementsPhotos = toObservable(this.photos.elements);
   private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
   protected readonly f = form(this.modele, schemaAnnonce);
   /** Le modèle déjà vu : un champ lisible qui change ensuite, sans venir de l'aide, perd sa marque « À vérifier ». */
@@ -200,6 +214,8 @@ export class Publier {
   /** Marque les champs de l'étape ; s'il en manque un, le focus y va et la page reste là. */
   protected continuer(): void {
     this.alerte.set(null);
+    // Le bandeau de la lecture a été vu : il part au premier « Continuer », même si un champ manque.
+    this.bandeau.set(null);
     const etape = this.etape();
     if (etape === null || etape === 0) {
       return;
@@ -234,6 +250,80 @@ export class Publier {
     } else {
       this.aller((etape - 1) as EtapePublier);
     }
+  }
+
+  /**
+   * « Remplir mon annonce » : attend les photos en route, envoie les prêtes et le message, puis pose la lecture dans le
+   * formulaire sans écraser ce que la personne a touché. En échec, l'étape 1 avec un bandeau : rien n'est perdu.
+   */
+  protected remplir(): void {
+    if (this.lectureEnCours()) {
+      return;
+    }
+    this.lectureEnCours.set(true);
+    const texte = this.suivi.texte().trim();
+    this.lecture = this.elementsPhotos
+      .pipe(
+        filter((elements) => elements.every((e) => e.etat === 'prete' || e.etat === 'echec' || e.etat === 'disparue')),
+        take(1),
+        switchMap((elements) => {
+          const tokens = elements.flatMap((e) => (e.etat === 'prete' && e.photo ? [e.photo.token] : []));
+          return tokens.length === 0 && texte === '' ? throwError(() => new Error('Rien à lire.')) : this.lire(tokens, texte);
+        }),
+        timeout({ first: DELAI_LECTURE }),
+      )
+      .subscribe({
+        next: (lecture) => this.poserLecture(lecture),
+        error: () => this.finirLecture('echec'),
+      });
+  }
+
+  /** « Annuler » pendant la lecture : on reste à l'écran d'aide, rien n'a changé. */
+  protected annulerLecture(): void {
+    this.lecture?.unsubscribe();
+    this.lecture = null;
+    this.lectureEnCours.set(false);
+  }
+
+  private lire(tokens: string[], texte: string): Observable<Lecture> {
+    return this.publication.lire(tokens, texte).pipe(
+      catchError((e) => {
+        const erreur = erreurDepuis(e);
+        return erreur.statut === 409 && erreur.code === 'photos_en_cours'
+          ? timer(REPRISE_PHOTOS).pipe(switchMap(() => this.publication.lire(tokens, texte)))
+          : throwError(() => e);
+      }),
+    );
+  }
+
+  private poserLecture(lecture: Lecture): void {
+    const avant = this.modele();
+    const quartier = avant.quartier;
+    const titreAuto = titrePropose(avant.type, avant.furnished, quartier === null ? null : this.referentiel.nomQuartier(quartier));
+    const r = appliquerLecture(avant, lecture, this.suivi.marques(), titreAuto);
+    let marques = r.marques;
+    // La couverture proposée passe en premier, sauf si la personne a choisi la sienne.
+    const couverture = lecture.couverture === null ? undefined : this.photos.elements().find((e) => e.photo?.token === lecture.couverture);
+    if (couverture && !this.suivi.couvertureChoisie()) {
+      this.photos.mettreEnPremier(couverture.id);
+      marques = { ...marques, couverture: lecture.couverture };
+    }
+    // Le modèle et les marques ensemble : ce changement-là ne vient pas de la personne, il n'efface aucune marque.
+    this.modeleConnu = r.modele;
+    this.modele.set(r.modele);
+    this.suivi.marques.set(marques);
+    this.suivi.alertes.set(lecture.alertes);
+    if (r.remplis > 0) {
+      this.suivi.utilisee.set(true);
+    }
+    this.finirLecture(r.remplis > 0 ? { remplis: r.remplis } : 'echec');
+  }
+
+  private finirLecture(bandeau: Bandeau): void {
+    this.lecture = null;
+    this.lectureEnCours.set(false);
+    this.aller(1);
+    this.bandeau.set(bandeau);
   }
 
   /** « Remplir moi-même » : le formulaire, comme avant le projet 2. */
@@ -297,7 +387,10 @@ export class Publier {
       return null;
     }
     // Les mêmes champs jusqu'au bout, même s'il faut se reconnecter ou confirmer le numéro en route.
-    const champs = champsDepuisModele(this.modele(), this.photos.tokens());
+    const champs = {
+      ...champsDepuisModele(this.modele(), this.photos.tokens()),
+      source: this.suivi.utilisee() ? ('assistant' as const) : ('formulaire' as const),
+    };
     for (;;) {
       try {
         const annonce = await firstValueFrom(this.api.creer(champs));
@@ -358,6 +451,7 @@ export class Publier {
   private aller(etape: EtapePublier, versLaFaute = false): void {
     if (etape !== this.etape()) {
       this.retrouve.set(false);
+      this.bandeau.set(null);
     }
     this.etape.set(etape);
     afterNextRender(

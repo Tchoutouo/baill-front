@@ -14,6 +14,8 @@ export class SuiviLecture {
   readonly marques = signal<Marques>(MARQUES_VIDES);
   readonly alertes = signal<AlertePhoto[]>([]);
   readonly utilisee = signal(false);
+  /** La couverture a été choisie à la main : une nouvelle lecture ne la change plus. */
+  readonly couvertureChoisie = signal(false);
 
   source(champ: ChampLisible): SourceChamp | null {
     return champ === 'equipments' ? null : (this.marques().champs[champ] ?? null);
@@ -51,6 +53,12 @@ export class SuiviLecture {
     }
   }
 
+  /** « Mettre en premier » : la personne choisit la couverture ; celle de l'aide n'est plus à vérifier. */
+  choisirCouverture(): void {
+    this.effacerCouverture();
+    this.couvertureChoisie.set(true);
+  }
+
   /** « Garder » : la photo reste, ses alertes partent. */
   garderPhoto(token: string): void {
     this.alertes.update((liste) => liste.filter((a) => a.photo !== token));
@@ -61,12 +69,20 @@ export class SuiviLecture {
     this.marques.set(aide?.marques ?? MARQUES_VIDES);
     this.alertes.set(aide?.alertes ?? []);
     this.utilisee.set(aide?.utilisee ?? false);
+    this.couvertureChoisie.set(aide?.couvertureChoisie ?? false);
   }
 
   /** Ce que le brouillon garde ; null quand l'aide n'a rien laissé. */
   etat(): AideGardee | null {
-    const aide: AideGardee = { texte: this.texte(), marques: this.marques(), alertes: this.alertes(), utilisee: this.utilisee() };
-    return aide.texte === '' && marquesVides(aide.marques) && aide.alertes.length === 0 && !aide.utilisee ? null : aide;
+    const aide: AideGardee = {
+      texte: this.texte(),
+      marques: this.marques(),
+      alertes: this.alertes(),
+      utilisee: this.utilisee(),
+      couvertureChoisie: this.couvertureChoisie(),
+    };
+    const vide = aide.texte === '' && marquesVides(aide.marques) && aide.alertes.length === 0 && !aide.utilisee && !aide.couvertureChoisie;
+    return vide ? null : aide;
   }
 
   vider(): void {

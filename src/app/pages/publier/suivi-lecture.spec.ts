@@ -12,6 +12,7 @@ const aide: AideGardee = {
     { photo: 't1', motif: 'personne' },
   ],
   utilisee: true,
+  couvertureChoisie: false,
 };
 
 describe('SuiviLecture', () => {
@@ -25,7 +26,7 @@ describe('SuiviLecture', () => {
   it("etat est null tant que rien n'a servi", () => {
     expect(suivi.etat()).toBeNull();
     suivi.texte.set('Studio');
-    expect(suivi.etat()).toEqual({ texte: 'Studio', marques: MARQUES_VIDES, alertes: [], utilisee: false });
+    expect(suivi.etat()).toEqual({ texte: 'Studio', marques: MARQUES_VIDES, alertes: [], utilisee: false, couvertureChoisie: false });
   });
 
   it('restaurer puis etat rend la même aide', () => {
@@ -67,6 +68,14 @@ describe('SuiviLecture', () => {
     expect(suivi.source('price_night')).toBeNull();
     suivi.effacerCouverture();
     expect(suivi.couvertureMarquee('t1')).toBe(false);
+  });
+
+  it('choisirCouverture retire la marque et retient le choix', () => {
+    suivi.restaurer(aide);
+    suivi.choisirCouverture();
+    expect(suivi.couvertureMarquee('t1')).toBe(false);
+    expect(suivi.couvertureChoisie()).toBe(true);
+    expect(suivi.etat()?.couvertureChoisie).toBe(true);
   });
 
   it('vider oublie tout', () => {

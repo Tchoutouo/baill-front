@@ -89,6 +89,25 @@
   cursor: pointer;
 }
 /* La barre du bas reste à portée de pouce pendant qu'on fait défiler l'étape. */
+.bandeau {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bandeau.echec {
+  background: #fdf3cf;
+  color: var(--ink);
+}
+
+.bandeau p {
+  margin: 0;
+}
+
 .attente {
   margin: 40px 0;
   color: var(--slate);

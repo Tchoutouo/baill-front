@@ -19,6 +19,8 @@ export interface AideGardee {
   alertes: AlertePhoto[];
   /** Vrai si l'aide a rempli au moins un champ : l'annonce partira avec la source « assistant ». */
   utilisee: boolean;
+  /** La personne a choisi la couverture elle-même (« Mettre en premier ») : l'aide ne la change plus. */
+  couvertureChoisie: boolean;
 }
 
 /**
@@ -109,6 +111,7 @@ function aideDepuis(v: unknown): AideGardee | null {
           .map((a) => ({ photo: a.photo, motif: a.motif }))
       : [],
     utilisee: v['utilisee'] === true,
+    couvertureChoisie: v['couvertureChoisie'] === true,
   };
 }
 

@@ -23,12 +23,29 @@
     </div>
   }
 
+  @if (bandeau(); as b) {
+    <div class="bandeau" [class.echec]="b === 'echec'" role="status">
+      @if (b === 'echec') {
+        <p i18n="@@publier.aideEchec">L'aide n'a pas pu lire vos photos. Vos photos sont gardées&nbsp;: continuez à la main.</p>
+      } @else {
+        <p i18n="@@publier.aideRemplie">{b.remplis, plural, =1 {Nous avons rempli 1 champ. Vérifiez chaque étape.} other {Nous avons rempli {{ b.remplis }} champs. Vérifiez chaque étape.}}</p>
+      }
+    </div>
+  }
+
   @switch (etape()) {
     @case (null) {
       <p class="attente" aria-busy="true" i18n="@@confirmation.chargement">Un instant…</p>
     }
     @case (0) {
-      <bn-etape-aide [photos]="photos" [voix]="dispo().voix" [enCours]="lectureEnCours()" (aLaMain)="aLaMain()" />
+      <bn-etape-aide
+        [photos]="photos"
+        [voix]="dispo().voix"
+        [enCours]="lectureEnCours()"
+        (remplir)="remplir()"
+        (annuler)="annulerLecture()"
+        (aLaMain)="aLaMain()"
+      />
     }
     @case (1) {
       <bn-etape-logement [champs]="f" />

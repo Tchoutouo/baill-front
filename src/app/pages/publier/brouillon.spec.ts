@@ -19,6 +19,7 @@ const aide: AideGardee = {
   marques: { champs: { type: 'dit' }, equipements: { gardien: 'vu' }, couverture: 't1' },
   alertes: [{ photo: 't1', motif: 'plaque' }],
   utilisee: true,
+  couvertureChoisie: true,
 };
 
 describe('BrouillonService', () => {
@@ -76,6 +77,7 @@ describe('BrouillonService', () => {
       marques: { champs: { quartier: 'vu' }, equipements: { gardien: 'vu', 3: 'dit' }, couverture: null },
       alertes: [{ photo: 't2', motif: 'sombre' }],
       utilisee: false,
+      couvertureChoisie: false,
     });
     localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, aide: 'rien' }));
     expect(service.lire()?.aide).toBeNull();

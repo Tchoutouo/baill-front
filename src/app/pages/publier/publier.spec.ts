@@ -7,7 +7,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import type { MockInstance } from 'vitest';
 import { BailleurApi } from '../../api/bailleur.api';
 import { ErreurApi } from '../../api/erreurs';
-import { AideIa, AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
+import { AideIa, AnnonceBailleur, ChampsAnnonce, Lecture, Photo, User } from '../../api/modeles';
 import { PublicationApi } from '../../api/publication.api';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SessionService } from '../../commun/session.service';
@@ -19,7 +19,7 @@ import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { brice, CodeSmsFactice } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos, photoServeur } from '../../../testing/file-photos';
-import { publicationFactice } from '../../../testing/publication';
+import { lectureFactice, publicationFactice } from '../../../testing/publication';
 import { referentielFactice } from '../../../testing/referentiel';
 import { FilePhotos } from './file-photos';
 import { MICRO, Micro } from './micro';
@@ -959,6 +959,201 @@ describe('Publier', () => {
       await cliquer('Recommencer');
       expect(titre()).toBe('Publiez en 2 minutes');
       expect(texte().value).toBe('');
+    });
+  });
+
+  describe('Remplir mon annonce', () => {
+    const MESSAGE = 'Studio meublé à Bastos, 25 000 la nuit';
+    const ECHEC = "L'aide n'a pas pu lire vos photos. Vos photos sont gardées : continuez à la main.";
+    const studioMeuble = lectureFactice({
+      champs: {
+        type: { valeur: 'studio', source: 'dit' },
+        furnished: { valeur: true, source: 'vu' },
+        quartier: { valeur: 'bastos', source: 'dit' },
+      },
+    });
+    const bandeau = () => propre(el.querySelector('.bandeau')?.textContent);
+    const groupe = (legende: string) =>
+      propre([...el.querySelectorAll('fieldset')].find((f) => propre(f.querySelector('legend')?.textContent).startsWith(legende))?.textContent);
+
+    afterEach(() => vi.useRealTimers());
+
+    async function ecranAide(texte = MESSAGE): Promise<void> {
+      publication = publicationFactice();
+      await creerPage();
+      const champTexte = el.querySelector<HTMLTextAreaElement>('textarea')!;
+      champTexte.value = texte;
+      champTexte.dispatchEvent(new Event('input'));
+      await stable();
+    }
+    async function lireAvec(reponse: Observable<Lecture>): Promise<void> {
+      publication.lire.mockReturnValue(reponse);
+      await cliquer('Remplir mon annonce');
+    }
+
+    it('remplir applique la lecture', async () => {
+      await ecranAide();
+      await lireAvec(of(studioMeuble));
+      expect(publication.lire).toHaveBeenCalledWith([], MESSAGE);
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
+      expect(el.querySelector('.bandeau')?.getAttribute('role')).toBe('status');
+      expect(champ('Studio').checked).toBe(true);
+      expect(groupe('Type de logement')).toContain('À vérifier');
+      expect(groupe('Le logement est-il meublé')).toContain('vu sur les photos');
+      await pause(600);
+      expect(brouillonGarde().aide.utilisee).toBe(true);
+    });
+
+    it('le singulier', async () => {
+      await ecranAide();
+      await lireAvec(of(lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } })));
+      expect(bandeau()).toBe('Nous avons rempli 1 champ. Vérifiez chaque étape.');
+    });
+
+    it('le bandeau disparaît au premier Continuer, ou au retour à l\'écran d\'aide', async () => {
+      await ecranAide();
+      await lireAvec(of(studioMeuble));
+      await cliquer('Retour');
+      expect(bandeau()).toBe('');
+      await lireAvec(of(studioMeuble));
+      expect(bandeau()).not.toBe('');
+      await cliquer('Continuer');
+      expect(bandeau()).toBe('');
+    });
+
+    it("rien de rempli : bandeau d'échec", async () => {
+      await ecranAide();
+      await lireAvec(of(lectureFactice({ ia: false })));
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(bandeau()).toBe(ECHEC);
+      await pause(600);
+      expect(brouillonGarde().aide.utilisee).toBe(false);
+    });
+
+    it("erreur réseau : bandeau d'échec, photos gardées", async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      await lireAvec(throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Erreur' } })));
+      expect(bandeau()).toBe(ECHEC);
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(photos.elements()).toHaveLength(1);
+      expect(photos.retirer).not.toHaveBeenCalled();
+    });
+
+    it('délai dépassé', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      await ecranAide();
+      await lireAvec(new Subject<Lecture>());
+      expect(page()).toContain('On lit vos photos et votre message…');
+      vi.advanceTimersByTime(27_999);
+      await stable();
+      expect(bandeau()).toBe('');
+      vi.advanceTimersByTime(1);
+      await stable();
+      expect(bandeau()).toBe(ECHEC);
+      expect(etape()).toBe('Étape 1 sur 5');
+    });
+
+    it('pendant la lecture, Annuler revient à l\'écran d\'aide sans rien changer', async () => {
+      await ecranAide();
+      const reponse = new Subject<Lecture>();
+      await lireAvec(reponse);
+      expect(page()).toContain('On lit vos photos et votre message…');
+      expect(el.querySelector('[role="status"]')).not.toBeNull();
+      await cliquer('Annuler');
+      expect(page()).not.toContain('On lit vos photos et votre message…');
+      expect(propre(el.querySelector('h2')?.textContent)).toBe('Publiez en 2 minutes');
+      reponse.next(studioMeuble);
+      await stable();
+      expect(propre(el.querySelector('h2')?.textContent)).toBe('Publiez en 2 minutes');
+      expect(reponse.observed).toBe(false);
+      await cliquer('Remplir moi-même');
+      expect(champ('Studio').checked).toBe(false);
+    });
+
+    it('attend les photos en route', async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1', 'envoi'), element('t2')]);
+      await creerPage();
+      await lireAvec(of(studioMeuble));
+      expect(publication.lire).not.toHaveBeenCalled();
+      photos.elements.set([element('t1'), element('t2')]);
+      await stable();
+      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '');
+      expect(etape()).toBe('Étape 1 sur 5');
+    });
+
+    it('une photo en échec ne bloque pas', async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1', 'echec'), element('t2')]);
+      await creerPage();
+      await lireAvec(of(studioMeuble));
+      expect(publication.lire).toHaveBeenCalledWith(['t2'], '');
+    });
+
+    it('photos en cours côté serveur : une nouvelle tentative', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      await ecranAide();
+      publication.lire
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'photos_en_cours', message: 'En cours' } })))
+        .mockReturnValueOnce(of(studioMeuble));
+      await cliquer('Remplir mon annonce');
+      expect(publication.lire).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(2_000);
+      await stable();
+      expect(publication.lire).toHaveBeenCalledTimes(2);
+      expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
+    });
+
+    it('la couverture proposée passe en premier', async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1'), element('t2')]);
+      await creerPage();
+      await lireAvec(of(lectureFactice({ couverture: 't2', alertes: [{ photo: 't1', motif: 'floue' }] })));
+      expect(photos.mettreEnPremier).toHaveBeenCalledWith('id-t2');
+      await pause(600);
+      expect(brouillonGarde().aide.marques.couverture).toBe('t2');
+      expect(brouillonGarde().aide.alertes).toEqual([{ photo: 't1', motif: 'floue' }]);
+    });
+
+    it('une couverture choisie à la main est gardée', async () => {
+      publication = publicationFactice();
+      brouillonAide(0, { ...MODELE_VIDE, equipments: [] }, { ...sansAide, utilisee: false, couvertureChoisie: true });
+      photos.elements.set([element('t1'), element('t2')]);
+      await creerPage();
+      await lireAvec(of(lectureFactice({ couverture: 't2' })));
+      expect(photos.mettreEnPremier).not.toHaveBeenCalled();
+    });
+
+    it('relancer ne remplace pas un champ modifié', async () => {
+      await ecranAide();
+      await lireAvec(of(studioMeuble));
+      await choisir('Chambre');
+      await cliquer('Retour');
+      await lireAvec(of(studioMeuble));
+      expect(champ('Chambre').checked).toBe(true);
+      expect(groupe('Type de logement')).not.toContain('À vérifier');
+      expect(groupe('Le logement est-il meublé')).toContain('À vérifier');
+    });
+
+    it("l'envoi porte la source", async () => {
+      brouillonAide(5, complet, { ...sansAide, utilisee: true });
+      utilisateur.set(brice);
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      await cliquer("Envoyer l'annonce");
+      expect(creer.mock.calls[0][0]).toMatchObject({ source: 'assistant' });
+    });
+
+    it("sans l'aide, l'envoi porte la source formulaire", async () => {
+      brouillon(5);
+      utilisateur.set(brice);
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      await cliquer("Envoyer l'annonce");
+      expect(creer.mock.calls[0][0]).toMatchObject({ source: 'formulaire' });
     });
   });
 });
