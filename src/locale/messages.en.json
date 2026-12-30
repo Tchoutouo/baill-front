@@ -154,6 +154,8 @@
     "conditions.intro": "BailleurNet helps you find a home to rent in Yaoundé, by the month or by the night, and puts you in touch with owners and agents. By using the site, you accept the rules below.",
     "conditions.titre": "Terms of use",
     "conditions.visite.texte": "Asking for money for a visit is forbidden. If it happens to you, report the listing: our team handles these reports first.",
+    "confidentialite.aide": "The publishing assistant",
+    "confidentialite.aide.texte": "If you use the publishing assistant, your photos and your message are sent to OpenAI, which reads them to suggest the fields of the listing. Your voice note is also sent to it to be turned into text; we delete the recording as soon as the text comes back. OpenAI does not use this data to train its models. It keeps it for at most 30 days to detect abuse, unless the law requires it to keep it longer, then deletes it. Our logs keep neither your message, nor the recording, nor its transcription.",
     "confidentialite.cookies": "Cookies",
     "confidentialite.cookies.texte": "A single cookie, the session cookie, when you are signed in. No advertising, no audience measurement.",
     "confidentialite.dictee": "Dictation",

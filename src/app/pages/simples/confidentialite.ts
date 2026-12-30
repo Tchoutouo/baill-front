@@ -35,6 +35,10 @@ import { Seo } from '../../commun/seo.service';
         <h2 i18n="@@confidentialite.dictee">La dictée</h2>
         <p i18n="@@confidentialite.dictee.texte">Sur Chrome, la dictée est traitée par un service de Google. Si vous préférez, tapez votre recherche.</p>
       </section>
+      <section>
+        <h2 i18n="@@confidentialite.aide">L'aide à la publication</h2>
+        <p i18n="@@confidentialite.aide.texte">Si vous utilisez l'aide à la publication, vos photos et votre message sont envoyés à OpenAI, qui les lit pour proposer les champs de l'annonce. Votre note vocale lui est aussi envoyée pour être écrite en texte&nbsp;; nous effaçons l'enregistrement dès que le texte revient. OpenAI ne se sert pas de ces données pour entraîner ses modèles. Il les garde au plus 30&nbsp;jours pour détecter les abus, sauf si la loi l'oblige à les garder plus longtemps, puis les efface. Nos journaux ne gardent ni votre message, ni l'enregistrement, ni sa transcription.</p>
+      </section>
     </article>
   `,
 })

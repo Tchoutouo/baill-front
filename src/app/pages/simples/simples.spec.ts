@@ -61,6 +61,16 @@ describe('Pages simples', () => {
     expect(seo()).toEqual({ titre: "Conditions d'utilisation | BailleurNet", robots: null, canonical: 'https://bailleurnet.com/conditions' });
   });
 
+  it("la confidentialité nomme le service d'IA", () => {
+    const el = monter(Confidentialite);
+    const titres = [...el.querySelectorAll('h2')].map((h) => texte(h));
+    expect(titres.indexOf("L'aide à la publication")).toBe(titres.indexOf('La dictée') + 1);
+    const tout = texte(el);
+    expect(tout).toContain('vos photos et votre message sont envoyés à OpenAI');
+    expect(tout).toContain('OpenAI ne se sert pas de ces données pour entraîner ses modèles.');
+    expect(tout).toContain('Nos journaux ne gardent ni votre message, ni l\'enregistrement, ni sa transcription.');
+  });
+
   it('la confidentialité parle de la dictée', () => {
     const el = monter(Confidentialite);
     expect(texte(el.querySelector('h1'))).toBe('Confidentialité');
