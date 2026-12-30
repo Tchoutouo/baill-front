@@ -1,0 +1,71 @@
+import { TestBed } from '@angular/core/testing';
+import { MARQUES_VIDES } from '../../regles/lecture';
+import { AideGardee } from './brouillon';
+import { SuiviLecture } from './suivi-lecture';
+
+const aide: AideGardee = {
+  texte: 'Studio meublé à Bastos',
+  marques: { champs: { type: 'dit', price_night: 'dit' }, equipements: { wifi: 'vu', forage: 'dit' }, couverture: 't1' },
+  alertes: [
+    { photo: 't1', motif: 'plaque' },
+    { photo: 't2', motif: 'floue' },
+    { photo: 't1', motif: 'personne' },
+  ],
+  utilisee: true,
+};
+
+describe('SuiviLecture', () => {
+  let suivi: SuiviLecture;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [SuiviLecture] });
+    suivi = TestBed.inject(SuiviLecture);
+  });
+
+  it("etat est null tant que rien n'a servi", () => {
+    expect(suivi.etat()).toBeNull();
+    suivi.texte.set('Studio');
+    expect(suivi.etat()).toEqual({ texte: 'Studio', marques: MARQUES_VIDES, alertes: [], utilisee: false });
+  });
+
+  it('restaurer puis etat rend la même aide', () => {
+    suivi.restaurer(aide);
+    expect(suivi.etat()).toEqual(aide);
+    suivi.restaurer(null);
+    expect(suivi.etat()).toBeNull();
+  });
+
+  it('oublierPhoto retire seulement les alertes de cette photo', () => {
+    suivi.restaurer(aide);
+    suivi.oublierPhoto('t1');
+    expect(suivi.alertes()).toEqual([{ photo: 't2', motif: 'floue' }]);
+    expect(suivi.couvertureMarquee('t1')).toBe(false);
+  });
+
+  it('lit et efface les marques', () => {
+    suivi.restaurer(aide);
+    expect(suivi.source('type')).toBe('dit');
+    expect(suivi.source('quartier')).toBeNull();
+    expect(suivi.sourceEquipement('wifi')).toBe('vu');
+    expect(suivi.couvertureMarquee('t1')).toBe(true);
+    expect(suivi.couvertureMarquee('t2')).toBe(false);
+
+    suivi.effacer('type');
+    suivi.effacerEquipement('wifi');
+    expect(suivi.source('type')).toBeNull();
+    expect(suivi.sourceEquipement('wifi')).toBeNull();
+    expect(suivi.sourceEquipement('forage')).toBe('dit');
+
+    suivi.effacerEtape(3);
+    expect(suivi.source('price_night')).toBeNull();
+    suivi.effacerCouverture();
+    expect(suivi.couvertureMarquee('t1')).toBe(false);
+  });
+
+  it('vider oublie tout', () => {
+    suivi.restaurer(aide);
+    suivi.vider();
+    expect(suivi.etat()).toBeNull();
+    expect(suivi.texte()).toBe('');
+  });
+});

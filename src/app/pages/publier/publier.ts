@@ -29,11 +29,12 @@ import {
   ModeleAnnonce,
   schemaAnnonce,
 } from '../../regles/annonce-form';
+import { CHAMPS_LISIBLES } from '../../regles/lecture';
 import { normaliserTelephone, pourSaisie } from '../../regles/telephone';
 import { FeuilleNumero, numeroAConfirmer, numeroConfirme } from '../../ui/code-sms/feuille-numero';
 import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
 import { Icone } from '../../ui/icone/icone';
-import { BrouillonService, PhotoGardee } from './brouillon';
+import { AideGardee, BrouillonService, PhotoGardee } from './brouillon';
 import { auMoinsUnePhoto, envoiAnnonce } from './envoi-annonce';
 import { EtapeContact } from './etape-contact';
 import { EtapeDetails, suivreTitre } from './etape-details';
@@ -41,6 +42,7 @@ import { EtapeLogement } from './etape-logement';
 import { EtapePhotos } from './etape-photos';
 import { EtapePrix } from './etape-prix';
 import { FilePhotos } from './file-photos';
+import { SuiviLecture } from './suivi-lecture';
 
 /** Le délai sans changement avant d'écrire le brouillon. */
 const PAUSE_BROUILLON = 500;
@@ -49,6 +51,7 @@ interface EtatBrouillon {
   etape: Etape;
   modele: ModeleAnnonce;
   photos: PhotoGardee[];
+  aide: AideGardee | null;
 }
 
 export function modeleVide(): ModeleAnnonce {
@@ -57,7 +60,7 @@ export function modeleVide(): ModeleAnnonce {
 
 /** Rien de saisi : pas de brouillon à garder. */
 function estVide(e: EtatBrouillon): boolean {
-  return e.etape === 1 && e.photos.length === 0 && JSON.stringify(e.modele) === JSON.stringify(modeleVide());
+  return e.etape === 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide());
 }
 
 const coupure = () =>
@@ -71,7 +74,7 @@ const coupure = () =>
 @Component({
   selector: 'bn-publier',
   imports: [Icone, FeuilleConnexion, FeuilleNumero, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
-  providers: [FilePhotos],
+  providers: [FilePhotos, SuiviLecture],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './publier.html',
   styleUrl: './publier.css',
@@ -82,6 +85,7 @@ const coupure = () =>
 })
 export class Publier {
   protected readonly photos = inject(FilePhotos);
+  private readonly suivi = inject(SuiviLecture);
   private readonly brouillons = inject(BrouillonService);
   private readonly api = inject(BailleurApi);
   private readonly session = inject(SessionService);
@@ -96,6 +100,8 @@ export class Publier {
   protected readonly etape = signal<Etape>(this.brouillon?.etape || 1);
   private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
   protected readonly f = form(this.modele, schemaAnnonce);
+  /** Le modèle déjà vu : un champ lisible qui change ensuite, sans venir de l'aide, perd sa marque « À vérifier ». */
+  private modeleConnu = this.modele();
 
   /** « Votre brouillon a été retrouvé. », jusqu'à l'étape suivante ou « Recommencer ». */
   protected readonly retrouve = signal(this.brouillon !== null);
@@ -126,14 +132,19 @@ export class Publier {
     inject(Seo).definir({ titre: $localize`:@@entete.publier:Publier une annonce`, chemin: '/publier', indexer: false });
     if (this.brouillon) {
       this.photos.restaurer(this.brouillon.photos, this.brouillon.enregistre);
+      this.suivi.restaurer(this.brouillon.aide);
     }
     suivreTitre(this.f);
+    effect(() => {
+      const modele = this.modele();
+      untracked(() => this.oublierMarquesTouchees(modele));
+    });
 
     // Le brouillon, 500 ms après le dernier changement du modèle, des photos envoyées ou de l'étape. La première
     // lecture est l'état de départ : rien de neuf à écrire.
     let depart = true;
     effect(() => {
-      const etat: EtatBrouillon = { etape: this.etape(), modele: this.modele(), photos: this.photos.photos() };
+      const etat: EtatBrouillon = { etape: this.etape(), modele: this.modele(), photos: this.photos.photos(), aide: this.suivi.etat() };
       if (depart) {
         depart = false;
         return;
@@ -172,6 +183,8 @@ export class Publier {
       enFaute().focusBoundControl();
       return;
     }
+    // L'étape est valide : la personne a vu ses champs, leurs marques tombent.
+    this.suivi.effacerEtape(etape);
     this.aller((etape + 1) as Etape);
   }
 
@@ -318,6 +331,30 @@ export class Publier {
     );
   }
 
+  /** Chaque champ lisible modifié perd sa marque ; un équipement coché ou décoché, celle de son code. */
+  private oublierMarquesTouchees(modele: ModeleAnnonce): void {
+    const avant = this.modeleConnu;
+    this.modeleConnu = modele;
+    if (avant === modele) {
+      return;
+    }
+    for (const champ of CHAMPS_LISIBLES) {
+      if (champ !== 'equipments') {
+        if (avant[champ] !== modele[champ]) {
+          this.suivi.effacer(champ);
+        }
+        continue;
+      }
+      const coches = new Set(modele.equipments);
+      const avaient = new Set(avant.equipments);
+      for (const code of new Set([...coches, ...avaient])) {
+        if (coches.has(code) !== avaient.has(code)) {
+          this.suivi.effacerEquipement(code);
+        }
+      }
+    }
+  }
+
   private champsVisibles(etape: Etape): FieldTree<unknown>[] {
     return champsVisibles(this.f, etape);
   }
@@ -341,6 +378,6 @@ export class Publier {
       return;
     }
     // Stockage plein ou refusé : rien n'est gardé, et la page ne le prétend pas.
-    this.garde.set(this.brouillons.ecrire({ version: 2, enregistre: Date.now(), ...etat, aide: null }));
+    this.garde.set(this.brouillons.ecrire({ version: 2, enregistre: Date.now(), ...etat }));
   }
 }

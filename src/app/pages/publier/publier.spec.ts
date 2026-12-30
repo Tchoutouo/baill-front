@@ -49,6 +49,13 @@ function brouillon(etape: number, modele: ModeleAnnonce = complet, photos: Photo
   localStorage.setItem('bn.brouillon', JSON.stringify({ version: 1, enregistre: ENREGISTRE, etape, modele, photos }));
 }
 
+/** Un brouillon de version 2, avec ce que l'aide a laissé. */
+function brouillonAide(etape: number, modele: ModeleAnnonce, aide: object, photos: Photo[] = [photoServeur('t1'), photoServeur('t2')]): void {
+  localStorage.setItem('bn.brouillon', JSON.stringify({ version: 2, enregistre: ENREGISTRE, etape, modele, photos, aide }));
+}
+
+const sansAide = { texte: '', marques: { champs: {}, equipements: {}, couverture: null }, alertes: [], utilisee: true };
+
 const annonceRecue = { reference: 'BN-4821', slug: 'chambre-a-melen', status: 'en_attente' } as AnnonceBailleur;
 
 describe('Publier', () => {
@@ -678,5 +685,65 @@ describe('Publier', () => {
     expect(propre(apercu?.textContent)).toContain('Chambre à Melen');
     expect(propre(apercu?.textContent)).toContain('100 000 FCFA');
     expect(page()).toContain('Notre équipe relit chaque annonce avant sa mise en ligne. Vous recevrez un SMS.');
+  });
+
+  describe('les marques « À vérifier »', () => {
+    const groupe = (legende: string) =>
+      propre([...el.querySelectorAll('fieldset')].find((f) => propre(f.querySelector('legend')?.textContent).startsWith(legende))?.textContent);
+    const puce = (nom: string) => [...el.querySelectorAll<HTMLLabelElement>('label.puce')].find((l) => propre(l.textContent).startsWith(nom));
+    const studio: ModeleAnnonce = { ...MODELE_VIDE, equipments: [], type: 'studio' };
+
+    it('un champ marqué porte « À vérifier »', async () => {
+      brouillonAide(1, studio, { ...sansAide, marques: { ...sansAide.marques, champs: { type: 'propose' } } });
+      await creerPage();
+      expect(groupe('Type de logement')).toContain('À vérifier');
+      expect(groupe('Type de logement')).toContain("proposé par l'aide");
+      expect(groupe('Vous êtes')).not.toContain('À vérifier');
+    });
+
+    it('modifier le champ retire la marque', async () => {
+      brouillonAide(1, studio, { ...sansAide, marques: { ...sansAide.marques, champs: { type: 'propose' } } });
+      await creerPage();
+      expect(groupe('Type de logement')).toContain('À vérifier');
+      await choisir('Chambre');
+      expect(groupe('Type de logement')).not.toContain('À vérifier');
+    });
+
+    it("Continuer retire les marques de l'étape", async () => {
+      brouillonAide(1, complet, { ...sansAide, marques: { ...sansAide.marques, champs: { type: 'dit', quartier: 'dit', price_month: 'dit' } } });
+      await creerPage();
+      expect(page()).toContain('À vérifier');
+      await cliquer('Continuer');
+      expect(etape()).toBe('Étape 2 sur 5');
+      await cliquer('Retour');
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(page()).not.toContain('À vérifier');
+      await cliquer('Continuer');
+      photos.elements.set([element('t1')]);
+      await cliquer('Continuer');
+      expect(etape()).toBe('Étape 3 sur 5');
+      expect(page()).toContain('À vérifier');
+    });
+
+    it('un équipement marqué', async () => {
+      brouillonAide(4, { ...complet, equipments: ['forage'] }, { ...sansAide, marques: { ...sansAide.marques, equipements: { forage: 'dit' } } });
+      await creerPage();
+      expect(propre(puce('Forage')?.textContent)).toContain('À vérifier');
+      expect(propre(puce('Forage')?.textContent)).toContain('lu dans votre message');
+      puce('Forage')?.querySelector('input')?.click();
+      await stable();
+      puce('Forage')?.querySelector('input')?.click();
+      await stable();
+      expect(propre(puce('Forage')?.textContent)).not.toContain('À vérifier');
+    });
+
+    it('les marques survivent au rechargement', async () => {
+      brouillonAide(1, studio, { ...sansAide, marques: { ...sansAide.marques, champs: { type: 'propose' } } });
+      await creerPage();
+      await saisir('Repère (facultatif)', 'Près du lycée');
+      await pause(600);
+      expect(brouillonGarde().aide.marques.champs).toEqual({ type: 'propose' });
+      expect(brouillonGarde().aide.utilisee).toBe(true);
+    });
   });
 });

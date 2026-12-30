@@ -1,22 +1,24 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { Publieur, TypeLogement } from '../../api/modeles';
 import { Location, ModeleAnnonce } from '../../regles/annonce-form';
 import { nomType } from '../../regles/etiquettes';
 import { Choix, messageDe, Option } from './choix';
+import { AVerifier } from './a-verifier';
 import { ChoixQuartier } from './choix-quartier';
+import { SuiviLecture } from './suivi-lecture';
 
 /** Étape 1 : qui publie, meublé ou non (et alors comment il se loue), le type, le quartier et un repère. */
 @Component({
   selector: 'bn-etape-logement',
-  imports: [FormField, Choix, ChoixQuartier],
+  imports: [FormField, Choix, ChoixQuartier, AVerifier],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = champs();
     <h2 class="ph2" tabindex="-1" i18n="@@publier.etape1">Le logement</h2>
 
     <fieldset>
-      <legend i18n="@@publier.vousEtes">Vous êtes</legend>
+      <legend><span i18n="@@publier.vousEtes">Vous êtes</span>@if (suivi?.source('publisher'); as s) {<bn-a-verifier [source]="s" />}</legend>
       <bn-choix [formField]="c.publisher" [options]="publieurs" [decrit]="message(c.publisher) ? 'pub-erreur-publisher' : null" />
       @if (message(c.publisher); as m) {
         <p class="erreur" id="pub-erreur-publisher">{{ m }}</p>
@@ -24,7 +26,7 @@ import { ChoixQuartier } from './choix-quartier';
     </fieldset>
 
     <fieldset>
-      <legend i18n="@@publier.meuble">Le logement est-il meublé&nbsp;?</legend>
+      <legend><span i18n="@@publier.meuble">Le logement est-il meublé&nbsp;?</span>@if (suivi?.source('furnished'); as s) {<bn-a-verifier [source]="s" />}</legend>
       <bn-choix [formField]="c.furnished" [options]="meuble" [decrit]="message(c.furnished) ? 'pub-erreur-furnished' : null" />
       @if (message(c.furnished); as m) {
         <p class="erreur" id="pub-erreur-furnished">{{ m }}</p>
@@ -33,7 +35,7 @@ import { ChoixQuartier } from './choix-quartier';
 
     @if (!c.location().hidden()) {
       <fieldset>
-        <legend i18n="@@publier.location">Vous le louez</legend>
+        <legend><span i18n="@@publier.location">Vous le louez</span>@if (suivi?.source('location'); as s) {<bn-a-verifier [source]="s" />}</legend>
         <bn-choix [formField]="c.location" [options]="locations" [decrit]="message(c.location) ? 'pub-erreur-location' : null" />
         @if (message(c.location); as m) {
           <p class="erreur" id="pub-erreur-location">{{ m }}</p>
@@ -42,21 +44,21 @@ import { ChoixQuartier } from './choix-quartier';
     }
 
     <fieldset>
-      <legend i18n="@@publier.type">Type de logement</legend>
+      <legend><span i18n="@@publier.type">Type de logement</span>@if (suivi?.source('type'); as s) {<bn-a-verifier [source]="s" />}</legend>
       <bn-choix [formField]="c.type" [options]="types" [decrit]="message(c.type) ? 'pub-erreur-type' : null" />
       @if (message(c.type); as m) {
         <p class="erreur" id="pub-erreur-type">{{ m }}</p>
       }
     </fieldset>
 
-    <label for="pub-quartier" i18n="@@publier.quartier">Quartier</label>
+    <label for="pub-quartier"><span i18n="@@publier.quartier">Quartier</span>@if (suivi?.source('quartier'); as s) {<bn-a-verifier [source]="s" />}</label>
     <bn-choix-quartier idChamp="pub-quartier" [formField]="c.quartier" [decrit]="message(c.quartier) ? 'pub-erreur-quartier' : null">
       @if (message(c.quartier); as m) {
         <p class="erreur" id="pub-erreur-quartier">{{ m }}</p>
       }
     </bn-choix-quartier>
 
-    <label for="pub-repere" i18n="@@publier.repere">Repère (facultatif)</label>
+    <label for="pub-repere"><span i18n="@@publier.repere">Repère (facultatif)</span>@if (suivi?.source('landmark'); as s) {<bn-a-verifier [source]="s" />}</label>
     <input
       id="pub-repere"
       type="text"
@@ -75,6 +77,8 @@ import { ChoixQuartier } from './choix-quartier';
 export class EtapeLogement {
   readonly champs = input.required<FieldTree<ModeleAnnonce>>();
   protected readonly message = messageDe;
+  /** Absent hors de la page Publier (modification d'une annonce) : pas de marques. */
+  protected readonly suivi = inject(SuiviLecture, { optional: true });
 
   protected readonly publieurs: readonly Option<Publieur>[] = [
     { valeur: 'proprietaire', libelle: $localize`:@@publier.proprietaire:Le propriétaire` },

@@ -1,0 +1,70 @@
+import { Injectable, signal } from '@angular/core';
+import { AlertePhoto, SourceChamp } from '../../api/modeles';
+import { Etape } from '../../regles/annonce-form';
+import { ChampLisible, Marques, MARQUES_VIDES, marquesVides, sansMarque, sansMarqueEquipement, sansMarquesEtape } from '../../regles/lecture';
+import { AideGardee } from './brouillon';
+
+/**
+ * Ce que l'aide à la publication a laissé sur la page Publier : le message, les marques « À vérifier », les alertes
+ * des photos, et si l'aide a servi. Fourni par la page, lu par les étapes.
+ */
+@Injectable()
+export class SuiviLecture {
+  readonly texte = signal('');
+  readonly marques = signal<Marques>(MARQUES_VIDES);
+  readonly alertes = signal<AlertePhoto[]>([]);
+  readonly utilisee = signal(false);
+
+  source(champ: ChampLisible): SourceChamp | null {
+    return champ === 'equipments' ? null : (this.marques().champs[champ] ?? null);
+  }
+
+  sourceEquipement(code: string): SourceChamp | null {
+    return this.marques().equipements[code] ?? null;
+  }
+
+  couvertureMarquee(token: string): boolean {
+    return this.marques().couverture === token;
+  }
+
+  effacer(champ: ChampLisible): void {
+    this.marques.update((m) => sansMarque(m, champ));
+  }
+
+  effacerEquipement(code: string): void {
+    this.marques.update((m) => sansMarqueEquipement(m, code));
+  }
+
+  effacerEtape(etape: Etape): void {
+    this.marques.update((m) => sansMarquesEtape(m, etape));
+  }
+
+  effacerCouverture(): void {
+    this.marques.update((m) => (m.couverture === null ? m : { ...m, couverture: null }));
+  }
+
+  /** La photo est retirée : ses alertes partent avec elle, et elle n'est plus la couverture proposée. */
+  oublierPhoto(token: string): void {
+    this.alertes.update((liste) => liste.filter((a) => a.photo !== token));
+    if (this.couvertureMarquee(token)) {
+      this.effacerCouverture();
+    }
+  }
+
+  restaurer(aide: AideGardee | null): void {
+    this.texte.set(aide?.texte ?? '');
+    this.marques.set(aide?.marques ?? MARQUES_VIDES);
+    this.alertes.set(aide?.alertes ?? []);
+    this.utilisee.set(aide?.utilisee ?? false);
+  }
+
+  /** Ce que le brouillon garde ; null quand l'aide n'a rien laissé. */
+  etat(): AideGardee | null {
+    const aide: AideGardee = { texte: this.texte(), marques: this.marques(), alertes: this.alertes(), utilisee: this.utilisee() };
+    return aide.texte === '' && marquesVides(aide.marques) && aide.alertes.length === 0 && !aide.utilisee ? null : aide;
+  }
+
+  vider(): void {
+    this.restaurer(null);
+  }
+}
