@@ -3,11 +3,12 @@ import { LOCALE_ID, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import type { MockInstance } from 'vitest';
 import { BailleurApi } from '../../api/bailleur.api';
 import { ErreurApi } from '../../api/erreurs';
-import { AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
+import { AideIa, AnnonceBailleur, ChampsAnnonce, Photo, User } from '../../api/modeles';
+import { PublicationApi } from '../../api/publication.api';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SessionService } from '../../commun/session.service';
 import { MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
@@ -18,8 +19,10 @@ import { FormulaireConnexion } from '../../ui/connexion/formulaire-connexion';
 import { brice, CodeSmsFactice } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos, photoServeur } from '../../../testing/file-photos';
+import { publicationFactice } from '../../../testing/publication';
 import { referentielFactice } from '../../../testing/referentiel';
 import { FilePhotos } from './file-photos';
+import { MICRO, Micro } from './micro';
 import { Publier } from './publier';
 
 const tic = () => new Promise((r) => setTimeout(r));
@@ -68,6 +71,9 @@ describe('Publier', () => {
   let expiree: ReturnType<typeof vi.fn<() => void>>;
   let navigate: MockInstance<Router['navigate']>;
   let referentiel: ReturnType<typeof referentielFactice>;
+  /** Sans aide par défaut : la page part de l'étape 1, comme avant le projet 2. */
+  let publication: ReturnType<typeof publicationFactice>;
+  let micro: Micro | null;
 
   beforeEach(() => {
     // La page détruite à la fin du test précédent a pu écrire son brouillon en attente.
@@ -78,6 +84,8 @@ describe('Publier', () => {
     liste = vi.fn(() => of([]));
     referentiel = referentielFactice();
     expiree = vi.fn(() => utilisateur.set(null));
+    publication = publicationFactice({ lecture: false, voix: false });
+    micro = null;
   });
 
   afterEach(() => {
@@ -95,6 +103,8 @@ describe('Publier', () => {
           useValue: { utilisateur, verifierSession: vi.fn(async () => utilisateur()), expiree, connecte: (u: User) => utilisateur.set(u) },
         },
         { provide: ReferentielService, useValue: referentiel },
+        { provide: PublicationApi, useValue: publication },
+        { provide: MICRO, useValue: micro },
       ],
     });
     // La file de photos est fournie par la page elle-même : overrideProvider ne l'atteint pas.
@@ -810,6 +820,145 @@ describe('Publier', () => {
       await cliquer('Retour');
       expect(etape()).toBe('Étape 2 sur 5');
       expect(propre(vignettes()[0].textContent)).not.toContain('À vérifier');
+    });
+  });
+
+  describe("l'écran d'aide", () => {
+    const titre = () => propre(el.querySelector('h2')?.textContent);
+    const remplir = () => bouton('Remplir mon annonce');
+    const texte = () => el.querySelector<HTMLTextAreaElement>('textarea')!;
+    async function taper(valeur: string): Promise<void> {
+      texte().value = valeur;
+      texte().dispatchEvent(new Event('input'));
+      await stable();
+    }
+
+    it("sans brouillon, avec l'aide : l'écran d'aide", async () => {
+      publication = publicationFactice();
+      await creerPage();
+      expect(titre()).toBe('Publiez en 2 minutes');
+      expect(etape()).toBe('');
+      expect(el.querySelector('.prog')).toBeNull();
+      expect(el.querySelector('.pbar')).toBeNull();
+      expect(page()).toContain("Vos photos et votre message sont lus par un service d'IA pour remplir l'annonce.");
+      expect(page()).toContain('Exemple : Studio meublé à Bastos, 25 000 la nuit, climatisé, avec gardien.');
+      expect(texte().getAttribute('maxlength')).toBe('1000');
+      expect(champ('ou écrivez')).toBe(texte());
+    });
+
+    it("sans l'aide : l'étape 1 comme avant", async () => {
+      publication = publicationFactice({ lecture: false });
+      await creerPage();
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(page()).not.toContain('Publiez en 2 minutes');
+    });
+
+    it('en attendant la réponse : « Un instant… »', async () => {
+      publication = publicationFactice();
+      const reponse = new Subject<AideIa>();
+      publication.aide.mockReturnValue(reponse);
+      await creerPage();
+      expect(page()).toContain('Un instant…');
+      expect(etape()).toBe('');
+      reponse.next({ lecture: true, voix: false, whatsapp: null });
+      await stable();
+      expect(titre()).toBe('Publiez en 2 minutes');
+    });
+
+    it("un brouillon à l'étape 3 s'ouvre à l'étape 3 sans attendre", async () => {
+      publication = publicationFactice();
+      publication.aide.mockReturnValue(new Subject<AideIa>());
+      brouillon(3);
+      await creerPage();
+      expect(etape()).toBe('Étape 3 sur 5');
+    });
+
+    it("un brouillon à l'étape 0 et l'aide devenue indisponible : étape 1", async () => {
+      brouillonAide(0, { ...MODELE_VIDE, equipments: [] }, { ...sansAide, texte: 'Studio', utilisee: false });
+      publication = publicationFactice({ lecture: false });
+      await creerPage();
+      expect(etape()).toBe('Étape 1 sur 5');
+    });
+
+    it('un brouillon à l\'étape 0 rouvre l\'écran d\'aide avec son texte', async () => {
+      brouillonAide(0, { ...MODELE_VIDE, equipments: [] }, { ...sansAide, texte: 'Studio à Bastos', utilisee: false });
+      publication = publicationFactice();
+      await creerPage();
+      expect(titre()).toBe('Publiez en 2 minutes');
+      expect(texte().value).toBe('Studio à Bastos');
+    });
+
+    it('Remplir mon annonce', async () => {
+      publication = publicationFactice();
+      await creerPage();
+      expect(remplir().disabled).toBe(true);
+      await taper('Studio');
+      expect(remplir().disabled).toBe(false);
+      await taper('   ');
+      expect(remplir().disabled).toBe(true);
+      photos.elements.set([element('t1')]);
+      await stable();
+      expect(remplir().disabled).toBe(false);
+    });
+
+    it("Remplir moi-même mène à l'étape 1, Retour revient à l'écran d'aide, puis à l'accueil", async () => {
+      publication = publicationFactice();
+      await creerPage();
+      const accueil = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await cliquer('Remplir moi-même');
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(page()).not.toContain("L'aide n'a pas pu lire vos photos.");
+      await cliquer('Retour');
+      expect(titre()).toBe('Publiez en 2 minutes');
+      expect(accueil).not.toHaveBeenCalled();
+      await cliquer('Retour');
+      expect(accueil).toHaveBeenCalledWith('/');
+    });
+
+    it("sans l'aide, Retour à l'étape 1 mène à l'accueil", async () => {
+      await creerPage();
+      const accueil = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await cliquer('Retour');
+      expect(accueil).toHaveBeenCalledWith('/');
+    });
+
+    it('le bouton de note vocale suit le micro et la disponibilité de la voix', async () => {
+      const unMicro: Micro = { ouvrir: vi.fn() };
+      publication = publicationFactice({ voix: true });
+      micro = unMicro;
+      await creerPage();
+      expect(page()).toContain('Décrire à voix haute');
+    });
+
+    it('sans micro, pas de bouton de note vocale', async () => {
+      publication = publicationFactice({ voix: true });
+      await creerPage();
+      expect(page()).not.toContain('Décrire à voix haute');
+      expect(champ('ou écrivez')).toBe(texte());
+    });
+
+    it('avec voix: false, pas de bouton de note vocale', async () => {
+      publication = publicationFactice({ voix: false });
+      micro = { ouvrir: vi.fn() };
+      await creerPage();
+      expect(page()).not.toContain('Décrire à voix haute');
+    });
+
+    it("le brouillon garde l'étape 0 et le texte", async () => {
+      publication = publicationFactice();
+      await creerPage();
+      await taper('Studio meublé à Bastos');
+      await pause(600);
+      expect(brouillonGarde()).toMatchObject({ version: 2, etape: 0, aide: { texte: 'Studio meublé à Bastos' } });
+    });
+
+    it("Recommencer vide le texte et revient à l'écran d'aide", async () => {
+      brouillonAide(2, complet, { ...sansAide, texte: 'Studio', utilisee: true });
+      publication = publicationFactice();
+      await creerPage();
+      await cliquer('Recommencer');
+      expect(titre()).toBe('Publiez en 2 minutes');
+      expect(texte().value).toBe('');
     });
   });
 });

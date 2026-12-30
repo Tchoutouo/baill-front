@@ -89,6 +89,12 @@
   cursor: pointer;
 }
 /* La barre du bas reste à portée de pouce pendant qu'on fait défiler l'étape. */
+.attente {
+  margin: 40px 0;
+  color: var(--slate);
+  text-align: center;
+}
+
 .pbar {
   position: sticky;
   bottom: 0;

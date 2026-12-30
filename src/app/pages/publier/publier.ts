@@ -14,16 +14,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { FieldTree, form, submit, TreeValidationResult } from '@angular/forms/signals';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BailleurApi } from '../../api/bailleur.api';
 import { erreurDepuis } from '../../api/erreurs';
+import { AideIa } from '../../api/modeles';
+import { PublicationApi } from '../../api/publication.api';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import {
   champsDepuisModele,
   champsVisibles,
   Etape,
+  EtapePublier,
   ETAPES,
   MODELE_VIDE,
   ModeleAnnonce,
@@ -36,6 +40,7 @@ import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-conn
 import { Icone } from '../../ui/icone/icone';
 import { AideGardee, BrouillonService, PhotoGardee } from './brouillon';
 import { auMoinsUnePhoto, envoiAnnonce } from './envoi-annonce';
+import { EtapeAide } from './etape-aide';
 import { EtapeContact } from './etape-contact';
 import { EtapeDetails, suivreTitre } from './etape-details';
 import { EtapeLogement } from './etape-logement';
@@ -48,7 +53,7 @@ import { SuiviLecture } from './suivi-lecture';
 const PAUSE_BROUILLON = 500;
 
 interface EtatBrouillon {
-  etape: Etape;
+  etape: EtapePublier;
   modele: ModeleAnnonce;
   photos: PhotoGardee[];
   aide: AideGardee | null;
@@ -58,10 +63,12 @@ export function modeleVide(): ModeleAnnonce {
   return { ...MODELE_VIDE, equipments: [] };
 }
 
-/** Rien de saisi : pas de brouillon à garder. */
+/** Rien de saisi : pas de brouillon à garder. Un texte ou une photo à l'étape d'aide en est un. */
 function estVide(e: EtatBrouillon): boolean {
-  return e.etape === 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide());
+  return e.etape <= 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide());
 }
+
+const SANS_AIDE: AideIa = { lecture: false, voix: false, whatsapp: null };
 
 const coupure = () =>
   $localize`:@@publier.coupure:L'annonce n'a pas pu être envoyée. Vérifiez votre connexion\u00a0: rien n'est perdu, réessayez.`;
@@ -73,7 +80,7 @@ const coupure = () =>
  */
 @Component({
   selector: 'bn-publier',
-  imports: [Icone, FeuilleConnexion, FeuilleNumero, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
+  imports: [Icone, FeuilleConnexion, FeuilleNumero, EtapeAide, EtapeLogement, EtapePhotos, EtapePrix, EtapeDetails, EtapeContact],
   providers: [FilePhotos, SuiviLecture],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './publier.html',
@@ -85,7 +92,8 @@ const coupure = () =>
 })
 export class Publier {
   protected readonly photos = inject(FilePhotos);
-  private readonly suivi = inject(SuiviLecture);
+  protected readonly suivi = inject(SuiviLecture);
+  private readonly publication = inject(PublicationApi);
   private readonly brouillons = inject(BrouillonService);
   private readonly api = inject(BailleurApi);
   private readonly session = inject(SessionService);
@@ -96,8 +104,17 @@ export class Publier {
 
   private readonly brouillon = this.brouillons.lire();
   protected readonly etapes = ETAPES;
-  // Jusqu'à l'écran d'aide (étape 0, tâche 7 du plan), un brouillon à l'étape 0 rouvre l'étape 1.
-  protected readonly etape = signal<Etape>(this.brouillon?.etape || 1);
+  /**
+   * null tant que la page attend de savoir si l'aide est disponible (« Un instant… ») : sans brouillon, ou avec un
+   * brouillon à l'étape d'aide. Un brouillon à l'étape 1 à 5 s'ouvre à son étape sans attendre.
+   */
+  protected readonly etape = signal<EtapePublier | null>(this.brouillon?.etape || null);
+  /** Ce que l'aide peut faire ; rien tant que le serveur n'a pas répondu, ou s'il ne répond pas en 3 s. */
+  protected readonly dispo = signal<AideIa>(SANS_AIDE);
+  /** Une des cinq étapes du formulaire, avec son numéro, sa barre de progression et sa barre du bas. */
+  protected readonly auFormulaire = computed(() => (this.etape() ?? 0) >= 1);
+  protected readonly numeroEtape = computed(() => this.etape() ?? 0);
+  protected readonly lectureEnCours = signal(false);
   private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
   protected readonly f = form(this.modele, schemaAnnonce);
   /** Le modèle déjà vu : un champ lisible qui change ensuite, sans venir de l'aide, perd sa marque « À vérifier ». */
@@ -135,6 +152,15 @@ export class Publier {
       this.suivi.restaurer(this.brouillon.aide);
     }
     suivreTitre(this.f);
+    this.publication
+      .aide()
+      .pipe(takeUntilDestroyed())
+      .subscribe((aide) => {
+        this.dispo.set(aide);
+        if (this.etape() === null) {
+          this.etape.set(aide.lecture ? 0 : 1);
+        }
+      });
     effect(() => {
       const modele = this.modele();
       untracked(() => this.oublierMarquesTouchees(modele));
@@ -144,19 +170,27 @@ export class Publier {
     // lecture est l'état de départ : rien de neuf à écrire.
     let depart = true;
     effect(() => {
-      const etat: EtatBrouillon = { etape: this.etape(), modele: this.modele(), photos: this.photos.photos(), aide: this.suivi.etat() };
+      const etape = this.etape();
+      const etat: EtatBrouillon | null =
+        etape === null ? null : { etape, modele: this.modele(), photos: this.photos.photos(), aide: this.suivi.etat() };
       if (depart) {
         depart = false;
         return;
       }
-      untracked(() => this.programmer(etat));
+      if (etat !== null) {
+        untracked(() => this.programmer(etat));
+      }
     });
     inject(DestroyRef).onDestroy(() => this.ecrireMaintenant());
   }
 
   protected valider(e: Event): void {
     e.preventDefault();
-    if (this.etape() < 5) {
+    const etape = this.etape();
+    if (etape === null || etape === 0) {
+      return;
+    }
+    if (etape < 5) {
       this.continuer();
     } else {
       void this.envoyer();
@@ -167,6 +201,9 @@ export class Publier {
   protected continuer(): void {
     this.alerte.set(null);
     const etape = this.etape();
+    if (etape === null || etape === 0) {
+      return;
+    }
     if (etape === 2) {
       if (this.photos.elements().length === 0) {
         this.erreurPhotos.set(auMoinsUnePhoto());
@@ -188,14 +225,20 @@ export class Publier {
     this.aller((etape + 1) as Etape);
   }
 
+  /** L'étape d'avant ; de l'étape 1, l'écran d'aide s'il est disponible ; de l'écran d'aide, l'accueil. */
   protected retour(): void {
     this.alerte.set(null);
     const etape = this.etape();
-    if (etape === 1) {
+    if (etape === null || etape === 0 || (etape === 1 && !this.dispo().lecture)) {
       void this.router.navigateByUrl('/');
     } else {
-      this.aller((etape - 1) as Etape);
+      this.aller((etape - 1) as EtapePublier);
     }
+  }
+
+  /** « Remplir moi-même » : le formulaire, comme avant le projet 2. */
+  protected aLaMain(): void {
+    this.aller(1);
   }
 
   protected revoirPhotos(): void {
@@ -210,10 +253,11 @@ export class Publier {
     this.brouillons.effacer();
     this.f().reset(modeleVide());
     this.photos.restaurer([], Date.now());
+    this.suivi.vider();
     this.erreurPhotos.set(null);
     this.alerte.set(null);
     this.garde.set(false);
-    this.aller(1);
+    this.aller(this.dispo().lecture ? 0 : 1);
   }
 
   protected async envoyer(): Promise<void> {
@@ -311,14 +355,14 @@ export class Publier {
   }
 
   /** Change d'étape ; le focus va au titre de l'étape, ou au premier champ en faute. */
-  private aller(etape: Etape, versLaFaute = false): void {
+  private aller(etape: EtapePublier, versLaFaute = false): void {
     if (etape !== this.etape()) {
       this.retrouve.set(false);
     }
     this.etape.set(etape);
     afterNextRender(
       () => {
-        const enFaute = versLaFaute ? this.champsVisibles(etape).find((c) => c().invalid()) : undefined;
+        const enFaute = versLaFaute && etape !== 0 ? this.champsVisibles(etape).find((c) => c().invalid()) : undefined;
         if (enFaute) {
           enFaute().focusBoundControl();
         } else {
