@@ -1,0 +1,150 @@
+import { lectureFactice } from '../../testing/publication';
+import { ModeleAnnonce, MODELE_VIDE } from './annonce-form';
+import { appliquerLecture, Marques, MARQUES_VIDES, marquesVides, sansMarque, sansMarqueEquipement, sansMarquesEtape } from './lecture';
+
+const modele = (changements: Partial<ModeleAnnonce> = {}): ModeleAnnonce => ({ ...MODELE_VIDE, equipments: [], ...changements });
+const marques = (changements: Partial<Marques> = {}): Marques => ({ ...MARQUES_VIDES, ...changements });
+
+describe('appliquerLecture', () => {
+  it('remplit un modèle vide et marque chaque champ', () => {
+    const r = appliquerLecture(
+      modele(),
+      lectureFactice({
+        champs: {
+          type: { valeur: 'studio', source: 'dit' },
+          furnished: { valeur: true, source: 'vu' },
+          price_night: { valeur: 25000, source: 'dit' },
+          location: { valeur: 'nuit', source: 'dit' },
+        },
+      }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele).toMatchObject({ type: 'studio', furnished: true, price_night: 25000, location: 'nuit' });
+    expect(r.marques.champs).toEqual({ type: 'dit', furnished: 'vu', price_night: 'dit', location: 'dit' });
+    expect(r.remplis).toBe(4);
+  });
+
+  it('ne remplace pas un champ modifié', () => {
+    const r = appliquerLecture(modele({ type: 'chambre' }), lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } }), MARQUES_VIDES);
+    expect(r.modele.type).toBe('chambre');
+    expect(r.marques.champs.type).toBeUndefined();
+    expect(r.remplis).toBe(0);
+  });
+
+  it('remplace un champ encore marqué', () => {
+    const r = appliquerLecture(
+      modele({ type: 'chambre' }),
+      lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } }),
+      marques({ champs: { type: 'propose' } }),
+    );
+    expect(r.modele.type).toBe('studio');
+    expect(r.marques.champs.type).toBe('dit');
+    expect(r.remplis).toBe(1);
+  });
+
+  it('le titre proposé automatiquement est libre', () => {
+    const lecture = lectureFactice({ champs: { title: { valeur: 'Studio meublé climatisé', source: 'propose' } } });
+    expect(appliquerLecture(modele({ title: 'Studio à Bastos' }), lecture, MARQUES_VIDES, 'Studio à Bastos').modele.title).toBe('Studio meublé climatisé');
+    expect(appliquerLecture(modele({ title: 'Mon studio' }), lecture, MARQUES_VIDES, 'Studio à Bastos').modele.title).toBe('Mon studio');
+  });
+
+  it('les équipements marqués un par un', () => {
+    const r = appliquerLecture(modele(), lectureFactice({ champs: { equipments: { valeur: ['climatisation', 'gardien'], source: 'vu' } } }), MARQUES_VIDES);
+    expect(r.modele.equipments).toEqual(['climatisation', 'gardien']);
+    expect(r.marques.equipements).toEqual({ climatisation: 'vu', gardien: 'vu' });
+    expect(r.remplis).toBe(1);
+  });
+
+  it('un équipement coché à la main protège la liste', () => {
+    const r = appliquerLecture(
+      modele({ equipments: ['forage', 'climatisation'] }),
+      lectureFactice({ champs: { equipments: { valeur: ['television'], source: 'vu' } } }),
+      marques({ equipements: { climatisation: 'vu' } }),
+    );
+    expect(r.modele.equipments).toEqual(['forage', 'climatisation']);
+    expect(r.marques.equipements).toEqual({ climatisation: 'vu' });
+    expect(r.remplis).toBe(0);
+  });
+
+  it('des équipements tous encore marqués sont remplacés', () => {
+    const r = appliquerLecture(
+      modele({ equipments: ['climatisation'] }),
+      lectureFactice({ champs: { equipments: { valeur: ['television'], source: 'dit' } } }),
+      marques({ equipements: { climatisation: 'vu' } }),
+    );
+    expect(r.modele.equipments).toEqual(['television']);
+    expect(r.marques.equipements).toEqual({ television: 'dit' });
+  });
+
+  it("un prix à la nuit pour un non-meublé n'est pas rempli", () => {
+    const r = appliquerLecture(modele({ furnished: false }), lectureFactice({ champs: { price_night: { valeur: 25000, source: 'dit' } } }), MARQUES_VIDES);
+    expect(r.modele.price_night).toBeNull();
+    expect(r.marques.champs.price_night).toBeUndefined();
+    expect(r.remplis).toBe(0);
+  });
+
+  it("une commission pour un propriétaire n'est pas remplie", () => {
+    const r = appliquerLecture(
+      modele({ publisher: 'proprietaire', furnished: false }),
+      lectureFactice({ champs: { agent_commission: { valeur: 25000, source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele.agent_commission).toBeNull();
+    expect(r.remplis).toBe(0);
+  });
+
+  it("la façon de louer n'est pas remplie pour un non-meublé", () => {
+    const r = appliquerLecture(modele({ furnished: false }), lectureFactice({ champs: { location: { valeur: 'nuit', source: 'propose' } } }), MARQUES_VIDES);
+    expect(r.modele.location).toBeNull();
+    expect(r.remplis).toBe(0);
+  });
+
+  it('les marques des champs absents de la lecture restent', () => {
+    const r = appliquerLecture(
+      modele({ quartier: 'bastos' }),
+      lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } }),
+      marques({ champs: { quartier: 'vu' }, couverture: 't1' }),
+    );
+    expect(r.marques).toEqual({ champs: { quartier: 'vu', type: 'dit' }, equipements: {}, couverture: 't1' });
+  });
+
+  it("ne touche ni au modèle ni aux marques reçus", () => {
+    const m = modele();
+    const k = marques();
+    appliquerLecture(m, lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' }, equipments: { valeur: ['wifi'], source: 'vu' } } }), k);
+    expect(m).toEqual(modele());
+    expect(k).toEqual(MARQUES_VIDES);
+  });
+});
+
+describe('les marques', () => {
+  const toutes = marques({
+    champs: { type: 'dit', quartier: 'dit', price_month: 'dit', title: 'propose' },
+    equipements: { wifi: 'vu', forage: 'dit' },
+    couverture: 't1',
+  });
+
+  it('sansMarquesEtape', () => {
+    expect(sansMarquesEtape(toutes, 1).champs).toEqual({ price_month: 'dit', title: 'propose' });
+    expect(sansMarquesEtape(toutes, 2)).toEqual({ ...toutes, couverture: null });
+    const etape4 = sansMarquesEtape(toutes, 4);
+    expect(etape4.equipements).toEqual({});
+    expect(etape4.champs).toEqual({ type: 'dit', quartier: 'dit', price_month: 'dit' });
+  });
+
+  it('sansMarqueEquipement retire seulement ce code', () => {
+    expect(sansMarqueEquipement(toutes, 'wifi').equipements).toEqual({ forage: 'dit' });
+  });
+
+  it('sansMarque', () => {
+    expect(sansMarque(toutes, 'type').champs).toEqual({ quartier: 'dit', price_month: 'dit', title: 'propose' });
+    expect(sansMarque(toutes, 'equipments').equipements).toEqual({});
+  });
+
+  it('marquesVides', () => {
+    expect(marquesVides(MARQUES_VIDES)).toBe(true);
+    expect(marquesVides(marques({ couverture: 't1' }))).toBe(false);
+    expect(marquesVides(marques({ equipements: { wifi: 'vu' } }))).toBe(false);
+    expect(marquesVides(sansMarquesEtape(sansMarquesEtape(sansMarquesEtape(sansMarquesEtape(toutes, 1), 2), 3), 4))).toBe(true);
+  });
+});
