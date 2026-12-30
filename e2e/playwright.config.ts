@@ -42,6 +42,10 @@ export default defineConfig({
         LOG_CHANNEL: 'single',
         SMS_DRIVER: 'log',
         ANTHROPIC_API_KEY: '',
+        // L'aide à la publication et la note vocale avec les pilotes de test : réponses fixes, aucun appel payant.
+        OPENAI_API_KEY: '',
+        PUBLICATION_IA_PILOTE: 'faux',
+        TRANSCRIPTION_PILOTE: 'faux',
         SESSION_SECURE_COOKIE: 'false',
         PHP_CLI_SERVER_WORKERS: '4',
         // Le cache (et donc les compteurs des limites) dans baill_e2e, pas dans les fichiers partagés avec l'API locale.

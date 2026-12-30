@@ -10,6 +10,9 @@ test("publier, relire, voir l'annonce en ligne", async ({ page, browser }) => {
   const continuer = () => page.locator('.pbar button[type=submit]').click();
 
   await page.goto('/publier');
+  // L'écran d'aide d'abord ; ce parcours remplit le formulaire à la main.
+  await expect(page.getByRole('heading', { name: 'Publiez en 2 minutes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remplir moi-même' }).click();
   await expect(page.getByText('Étape 1 sur 5')).toBeVisible();
   await page.getByText('Le propriétaire', { exact: true }).click();
   await page.getByText('Non', { exact: true }).click();
