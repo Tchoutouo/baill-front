@@ -746,4 +746,70 @@ describe('Publier', () => {
       expect(brouillonGarde().aide.utilisee).toBe(true);
     });
   });
+
+  describe('les photos signalées', () => {
+    const MESSAGE = "On voit peut-être un numéro de maison. L'adresse exacte ne doit pas apparaître.";
+    const aide = {
+      ...sansAide,
+      marques: { ...sansAide.marques, couverture: 't1' },
+      alertes: [{ photo: 't2', motif: 'numero_maison' }],
+    };
+    const vignettes = () => [...el.querySelectorAll<HTMLElement>('.pgrid li.tile')];
+    const alertes = () => propre(el.querySelector('.signalees')?.textContent);
+
+    async function etape2(): Promise<void> {
+      brouillonAide(2, complet, aide);
+      photos.elements.set([element('t1'), element('t2')]);
+      photos.retirer.mockImplementation((id: string) => photos.elements.update((l) => l.filter((e) => e.id !== id)));
+      photos.mettreEnPremier.mockImplementation((id: string) =>
+        photos.elements.update((l) => [...l.filter((e) => e.id === id), ...l.filter((e) => e.id !== id)]),
+      );
+      await creerPage();
+    }
+
+    it('une photo signalée porte son message', async () => {
+      await etape2();
+      expect(alertes()).toContain(`Photo 2 : ${MESSAGE}`);
+      expect(vignettes()[1].querySelector('.signal')).not.toBeNull();
+      expect(vignettes()[0].querySelector('.signal')).toBeNull();
+      const boutons = [...(el.querySelector('.signalees')?.querySelectorAll('button') ?? [])].map((b) => propre(b.textContent));
+      expect(boutons).toEqual(['Retirer', 'Garder']);
+    });
+
+    it('Garder retire le message et garde la photo', async () => {
+      await etape2();
+      bouton('Garder').click();
+      await stable();
+      expect(alertes()).toBe('');
+      expect(vignettes()).toHaveLength(2);
+    });
+
+    it('Retirer retire la photo', async () => {
+      await etape2();
+      const retirer = [...(el.querySelector('.signalees')?.querySelectorAll('button') ?? [])].find((b) => propre(b.textContent) === 'Retirer');
+      retirer?.click();
+      await stable();
+      expect(vignettes()).toHaveLength(1);
+      expect(alertes()).toBe('');
+      expect(photos.retirer).toHaveBeenCalledWith('id-t2');
+    });
+
+    it('la couverture proposée porte « À vérifier »', async () => {
+      await etape2();
+      expect(propre(vignettes()[0].textContent)).toContain('À vérifier');
+      expect(propre(vignettes()[0].textContent)).toContain("proposé par l'aide");
+      await cliquer('Mettre en premier');
+      expect(page()).not.toContain('À vérifier');
+    });
+
+    it("Continuer depuis l'étape 2 retire la marque de couverture", async () => {
+      await etape2();
+      expect(propre(vignettes()[0].textContent)).toContain('À vérifier');
+      await cliquer('Continuer');
+      expect(etape()).toBe('Étape 3 sur 5');
+      await cliquer('Retour');
+      expect(etape()).toBe('Étape 2 sur 5');
+      expect(propre(vignettes()[0].textContent)).not.toContain('À vérifier');
+    });
+  });
 });

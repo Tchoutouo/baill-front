@@ -51,6 +51,11 @@ export class SuiviLecture {
     }
   }
 
+  /** « Garder » : la photo reste, ses alertes partent. */
+  garderPhoto(token: string): void {
+    this.alertes.update((liste) => liste.filter((a) => a.photo !== token));
+  }
+
   restaurer(aide: AideGardee | null): void {
     this.texte.set(aide?.texte ?? '');
     this.marques.set(aide?.marques ?? MARQUES_VIDES);

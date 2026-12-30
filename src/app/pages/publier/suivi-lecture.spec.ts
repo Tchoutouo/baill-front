@@ -42,6 +42,13 @@ describe('SuiviLecture', () => {
     expect(suivi.couvertureMarquee('t1')).toBe(false);
   });
 
+  it('garderPhoto retire les alertes et garde la couverture proposée', () => {
+    suivi.restaurer(aide);
+    suivi.garderPhoto('t1');
+    expect(suivi.alertes()).toEqual([{ photo: 't2', motif: 'floue' }]);
+    expect(suivi.couvertureMarquee('t1')).toBe(true);
+  });
+
   it('lit et efface les marques', () => {
     suivi.restaurer(aide);
     expect(suivi.source('type')).toBe('dit');

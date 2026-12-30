@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { MotifAlerte } from '../../api/modeles';
 import { Icone } from '../../ui/icone/icone';
+import { AVerifier } from './a-verifier';
 import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
+import { SuiviLecture } from './suivi-lecture';
 
 /**
  * Étape 2 : les photos, réduites sur le téléphone puis envoyées en arrière-plan ; on peut passer à l'étape suivante
@@ -8,12 +11,14 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
  */
 @Component({
   selector: 'bn-etape-photos',
-  imports: [Icone],
+  imports: [Icone, AVerifier],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = photos();
-    <h2 class="ph2" tabindex="-1" i18n="@@publier.etape2">Les photos</h2>
-    <p class="plead" i18n="@@publier.photosConseil">Montrez la pièce, la douche, la cuisine et l'entrée.</p>
+    @if (titre()) {
+      <h2 class="ph2" tabindex="-1" i18n="@@publier.etape2">Les photos</h2>
+      <p class="plead" i18n="@@publier.photosConseil">Montrez la pièce, la douche, la cuisine et l'entrée.</p>
+    }
 
     <ul class="pgrid">
       @for (e of p.elements(); track e.id; let i = $index) {
@@ -29,12 +34,18 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
           } @else if (enEchec(e)) {
             <span class="echoue" aria-hidden="true"><bn-icone nom="i-close" /><ng-container i18n="@@photos.enEchec">En échec</ng-container></span>
           }
+          @if (signalee(e)) {
+            <span class="signal" aria-hidden="true"><bn-icone nom="i-eye" /></span>
+          }
           @if (i === 0) {
+            @if (e.photo && suivi?.couvertureMarquee(e.photo.token)) {
+              <bn-a-verifier class="av-cov" source="propose" />
+            }
             <span class="cov" i18n="@@photos.couverture">Couverture</span>
           } @else {
-            <button type="button" class="premier" (click)="p.mettreEnPremier(e.id)" i18n="@@photos.mettreEnPremier">Mettre en premier</button>
+            <button type="button" class="premier" (click)="mettreEnPremier(e)" i18n="@@photos.mettreEnPremier">Mettre en premier</button>
           }
-          <button type="button" class="retirer" [attr.aria-label]="libelleRetirer(i)" (click)="p.retirer(e.id)">
+          <button type="button" class="retirer" [attr.aria-label]="libelleRetirer(i)" (click)="retirer(e)">
             <bn-icone nom="i-close" />
           </button>
         </li>
@@ -51,6 +62,22 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
     <input #fichier type="file" accept="image/*" multiple hidden (change)="ajouter($event)" />
     <p class="aide" id="pub-aide-photos" i18n="@@photos.aide">1 photo au minimum, 12 au maximum. La première sert de couverture.</p>
 
+    @if (signalees().length > 0) {
+      <ul class="signalees">
+        @for (x of signalees(); track x.e.id) {
+          <li>
+            @for (motif of x.motifs; track motif) {
+              <p i18n="@@photos.signalee">Photo {{ x.numero }}&nbsp;: {{ messageMotif(motif) }}</p>
+            }
+            <div class="actions">
+              <button type="button" (click)="retirer(x.e)" i18n="@@photos.retirer">Retirer</button>
+              <button type="button" (click)="garder(x.e)" i18n="@@photos.garder">Garder</button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
     @if (echecs().length > 0) {
       <ul class="echecs">
         @for (x of echecs(); track x.e.id) {
@@ -60,7 +87,7 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
               @if (x.e.reessayable) {
                 <button type="button" (click)="p.reessayer(x.e.id)" i18n="@@photos.reessayer">Réessayer</button>
               }
-              <button type="button" (click)="p.retirer(x.e.id)" i18n="@@photos.retirer">Retirer</button>
+              <button type="button" (click)="retirer(x.e)" i18n="@@photos.retirer">Retirer</button>
             </div>
           </li>
         }
@@ -211,6 +238,50 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
       width: 24px;
       height: 24px;
     }
+    .signal {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #fdf3cf;
+      box-shadow: inset 0 0 0 1px #e9c64a;
+      color: var(--ink);
+    }
+    .signal bn-icone {
+      width: 15px;
+      height: 15px;
+    }
+    bn-a-verifier.av-cov {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      z-index: 2;
+      margin: 0;
+    }
+    .signalees {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .signalees li {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fdf3cf;
+      box-shadow: inset 0 0 0 1px #e9c64a;
+    }
+    .signalees p {
+      margin: 0 0 4px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+    }
     .echecs {
       display: grid;
       gap: 10px;
@@ -226,6 +297,7 @@ import { ElementPhoto, FilePhotos, MAX_PHOTOS } from './file-photos';
     .echecs .erreur {
       margin: 0;
     }
+    .signalees .actions,
     .actions {
       display: flex;
       gap: 8px;
@@ -254,6 +326,21 @@ export class EtapePhotos {
   readonly photos = input.required<FilePhotos>();
   /** « Ajoutez au moins une photo. » ou un refus du serveur sur les photos. */
   readonly erreur = input<string | null>(null);
+  /** Faux sur l'écran d'aide, qui a son propre titre. */
+  readonly titre = input(true);
+  /** Absent hors de la page Publier : ni alertes ni couverture proposée. */
+  protected readonly suivi = inject(SuiviLecture, { optional: true });
+
+  /** Les photos que l'aide signale (numéro de maison, plaque, personne…), avec leurs motifs, dans l'ordre de la file. */
+  protected readonly signalees = computed(() => {
+    const alertes = this.suivi?.alertes() ?? [];
+    return this.photos()
+      .elements()
+      .flatMap((e, i) => {
+        const motifs = e.photo ? alertes.filter((a) => a.photo === e.photo?.token).map((a) => a.motif) : [];
+        return motifs.length > 0 ? [{ e, numero: i + 1, motifs: [...new Set(motifs)] }] : [];
+      });
+  });
 
   protected readonly max = MAX_PHOTOS;
   protected readonly echecs = computed(() =>
@@ -268,6 +355,47 @@ export class EtapePhotos {
 
   protected enEchec(e: ElementPhoto): boolean {
     return e.etat === 'echec' || e.etat === 'disparue';
+  }
+
+  protected signalee(e: ElementPhoto): boolean {
+    return this.signalees().some((x) => x.e.id === e.id);
+  }
+
+  /** Retire la photo de la file ; ses alertes et sa marque de couverture partent avec elle. */
+  protected retirer(e: ElementPhoto): void {
+    this.photos().retirer(e.id);
+    if (e.photo) {
+      this.suivi?.oublierPhoto(e.photo.token);
+    }
+  }
+
+  protected garder(e: ElementPhoto): void {
+    if (e.photo) {
+      this.suivi?.garderPhoto(e.photo.token);
+    }
+  }
+
+  /** Une autre couverture choisie à la main : la proposition de l'aide n'est plus à vérifier. */
+  protected mettreEnPremier(e: ElementPhoto): void {
+    this.photos().mettreEnPremier(e.id);
+    this.suivi?.effacerCouverture();
+  }
+
+  protected messageMotif(motif: MotifAlerte): string {
+    switch (motif) {
+      case 'numero_maison':
+        return $localize`:@@photos.motifNumero:On voit peut-être un numéro de maison. L'adresse exacte ne doit pas apparaître.`;
+      case 'plaque':
+        return $localize`:@@photos.motifPlaque:On voit peut-être une plaque d'immatriculation. Elle ne doit pas apparaître.`;
+      case 'personne':
+        return $localize`:@@photos.motifPersonne:On voit peut-être une personne. Retirez la photo si elle n'a pas donné son accord.`;
+      case 'document':
+        return $localize`:@@photos.motifDocument:On voit peut-être un papier ou un écran. Vérifiez qu'il ne montre rien de personnel.`;
+      case 'floue':
+        return $localize`:@@photos.motifFloue:Cette photo semble floue. Une photo nette attire plus de visites.`;
+      default:
+        return $localize`:@@photos.motifSombre:Cette photo semble sombre. Une photo prise de jour attire plus de visites.`;
+    }
   }
 
   protected libelleRetirer(i: number): string {
