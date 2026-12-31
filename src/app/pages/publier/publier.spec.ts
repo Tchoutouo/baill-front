@@ -1085,6 +1085,58 @@ describe('Publier', () => {
       expect(etape()).toBe('Étape 1 sur 5');
     });
 
+    it('une photo encore en traitement sur le serveur part avec les autres, et la lecture reprend tant que le serveur la traite', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      publication = publicationFactice();
+      photos.elements.set([element('t1'), element('t2', 'traitement')]);
+      await creerPage();
+      const enCours = () => throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'photos_en_cours', message: 'En cours' } }));
+      publication.lire
+        .mockReturnValueOnce(enCours())
+        .mockReturnValueOnce(enCours())
+        .mockReturnValueOnce(enCours())
+        .mockReturnValueOnce(of(studioMeuble));
+      await cliquer('Remplir mon annonce');
+      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '');
+      for (let i = 0; i < 3; i++) {
+        vi.advanceTimersByTime(2_000);
+        await stable();
+      }
+      expect(publication.lire).toHaveBeenCalledTimes(4);
+      expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
+    });
+
+    it("l'attente des envois ne compte pas dans le délai de la lecture", async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      photos.elements.set([element('t1', 'envoi')]);
+      await ecranAide();
+      await lireAvec(of(studioMeuble));
+      expect(page()).toContain('On lit vos photos et votre message…');
+      vi.advanceTimersByTime(40_000);
+      await stable();
+      expect(bandeau()).toBe('');
+      expect(publication.lire).not.toHaveBeenCalled();
+      photos.elements.set([element('t1')]);
+      await stable();
+      expect(publication.lire).toHaveBeenCalledWith(['t1'], MESSAGE);
+      expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
+    });
+
+    it("l'IA n'a pas répondu sur des photos : bandeau d'échec, ce que les règles ont lu reste", async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      await lireAvec(of(lectureFactice({ ia: false, champs: { type: { valeur: 'studio', source: 'dit' } } })));
+      expect(bandeau()).toBe(ECHEC);
+      expect(champ('Studio').checked).toBe(true);
+    });
+
+    it("l'IA n'a pas répondu sur un message seul : le compte des champs lus", async () => {
+      await ecranAide();
+      await lireAvec(of(lectureFactice({ ia: false, champs: { type: { valeur: 'studio', source: 'dit' } } })));
+      expect(bandeau()).toBe('Nous avons rempli 1 champ. Vérifiez chaque étape.');
+    });
+
     it('une photo en échec ne bloque pas', async () => {
       publication = publicationFactice();
       photos.elements.set([element('t1', 'echec'), element('t2')]);

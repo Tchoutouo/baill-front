@@ -16,7 +16,7 @@ import {
 import { FieldTree, form, submit, TreeValidationResult } from '@angular/forms/signals';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, filter, firstValueFrom, Observable, of, Subscription, switchMap, take, throwError, timeout, timer } from 'rxjs';
+import { defer, filter, firstValueFrom, Observable, retry, Subscription, switchMap, take, throwError, timeout, timer } from 'rxjs';
 import { BailleurApi } from '../../api/bailleur.api';
 import { erreurDepuis } from '../../api/erreurs';
 import { AideIa, Lecture } from '../../api/modeles';
@@ -72,10 +72,11 @@ function estVide(e: EtatBrouillon): boolean {
 
 const SANS_AIDE: AideIa = { lecture: false, voix: false, whatsapp: null };
 
-/** Les 25 s de l'IA côté serveur, plus l'attente des photos et la lecture de leurs fichiers. */
+/** Une demande de lecture : les 25 s de l'IA côté serveur, plus la lecture des fichiers. L'attente des envois n'y compte pas. */
 const DELAI_LECTURE = 28_000;
-/** Une photo encore en traitement côté serveur : une seule nouvelle tentative, 2 s plus tard. */
+/** Une photo encore en traitement côté serveur (409) : une nouvelle demande toutes les 2 s, 10 fois au plus. */
 const REPRISE_PHOTOS = 2_000;
+const REPRISES_PHOTOS = 10;
 
 /** En tête de l'étape 1 après une lecture : le nombre de champs remplis, ou l'échec. */
 type Bandeau = { remplis: number } | 'echec';
@@ -262,18 +263,21 @@ export class Publier {
     }
     this.lectureEnCours.set(true);
     const texte = this.suivi.texte().trim();
+    let avecPhotos = false;
+    // Les photos en route d'abord (sans délai : un envoi finit toujours, envoyé ou en échec). Une photo envoyée mais
+    // encore en traitement sur le serveur part avec les autres : le serveur répond 409 tant qu'il ne l'a pas finie.
     this.lecture = this.elementsPhotos
       .pipe(
-        filter((elements) => elements.every((e) => e.etat === 'prete' || e.etat === 'echec' || e.etat === 'disparue')),
+        filter((elements) => elements.every((e) => e.etat !== 'reduction' && e.etat !== 'envoi')),
         take(1),
         switchMap((elements) => {
-          const tokens = elements.flatMap((e) => (e.etat === 'prete' && e.photo ? [e.photo.token] : []));
+          const tokens = elements.flatMap((e) => ((e.etat === 'prete' || e.etat === 'traitement') && e.photo ? [e.photo.token] : []));
+          avecPhotos = tokens.length > 0;
           return tokens.length === 0 && texte === '' ? throwError(() => new Error('Rien à lire.')) : this.lire(tokens, texte);
         }),
-        timeout({ first: DELAI_LECTURE }),
       )
       .subscribe({
-        next: (lecture) => this.poserLecture(lecture),
+        next: (lecture) => this.poserLecture(lecture, avecPhotos),
         error: () => this.finirLecture('echec'),
       });
   }
@@ -285,18 +289,20 @@ export class Publier {
     this.lectureEnCours.set(false);
   }
 
+  /** Une demande de lecture, reprise tant que le serveur traite encore une photo ; chaque demande a son délai. */
   private lire(tokens: string[], texte: string): Observable<Lecture> {
-    return this.publication.lire(tokens, texte).pipe(
-      catchError((e) => {
-        const erreur = erreurDepuis(e);
-        return erreur.statut === 409 && erreur.code === 'photos_en_cours'
-          ? timer(REPRISE_PHOTOS).pipe(switchMap(() => this.publication.lire(tokens, texte)))
-          : throwError(() => e);
+    return defer(() => this.publication.lire(tokens, texte).pipe(timeout({ first: DELAI_LECTURE }))).pipe(
+      retry({
+        count: REPRISES_PHOTOS,
+        delay: (e) => {
+          const erreur = erreurDepuis(e);
+          return erreur.statut === 409 && erreur.code === 'photos_en_cours' ? timer(REPRISE_PHOTOS) : throwError(() => e);
+        },
       }),
     );
   }
 
-  private poserLecture(lecture: Lecture): void {
+  private poserLecture(lecture: Lecture, avecPhotos: boolean): void {
     const avant = this.modele();
     const quartier = avant.quartier;
     const titreAuto = titrePropose(avant.type, avant.furnished, quartier === null ? null : this.referentiel.nomQuartier(quartier));
@@ -316,7 +322,8 @@ export class Publier {
     if (r.remplis > 0) {
       this.suivi.utilisee.set(true);
     }
-    this.finirLecture(r.remplis > 0 ? { remplis: r.remplis } : 'echec');
+    // L'IA n'a pas répondu sur des photos : elles n'ont pas été regardées (ni vérifiées), la conception le dit (5.5).
+    this.finirLecture(r.remplis > 0 && (lecture.ia || !avecPhotos) ? { remplis: r.remplis } : 'echec');
   }
 
   private finirLecture(bandeau: Bandeau): void {
