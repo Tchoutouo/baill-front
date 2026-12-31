@@ -6,6 +6,7 @@ import { routes } from './app.routes';
 import { serverRoutes } from './app.routes.server';
 import { connecteGuard, equipeGuard, superAdminGuard } from './commun/gardes';
 import { Confirmation } from './pages/confirmation/confirmation';
+import { ComptesEquipe } from './pages/equipe/comptes-equipe';
 import { MesAnnonces } from './pages/mes-annonces/mes-annonces';
 import { ModifierAnnonce } from './pages/mes-annonces/modifier';
 import { QuartierPage } from './pages/quartier/quartier';
@@ -39,13 +40,23 @@ describe("routes de l'équipe", () => {
     const enfants = (await equipe?.loadChildren?.()) as Route[];
     expect(enfants.map((r) => r.path)).toEqual(['']);
     const pages = enfants[0].children ?? [];
-    expect(pages.map((r) => r.path)).toEqual(['', 'relecture', 'annonces/:ref', 'signalements', 'utilisateurs', 'membres']);
+    expect(pages.map((r) => r.path)).toEqual(['', 'relecture', 'annonces/:ref', 'signalements', 'quartiers', 'utilisateurs', 'membres']);
+    // Le compte du menu (quartiers proposés) vit avec la coquille, partagé par ses pages.
+    expect(enfants[0].providers).toEqual([ComptesEquipe]);
     expect(pages.find((r) => r.path === 'membres')?.canActivate).toEqual([superAdminGuard]);
     expect(routes.at(-1)?.path).toBe('**');
   });
 
   it('rendues dans le navigateur', () => {
-    for (const chemin of ['equipe', 'equipe/relecture', 'equipe/annonces/:ref', 'equipe/signalements', 'equipe/utilisateurs', 'equipe/membres']) {
+    for (const chemin of [
+      'equipe',
+      'equipe/relecture',
+      'equipe/annonces/:ref',
+      'equipe/signalements',
+      'equipe/quartiers',
+      'equipe/utilisateurs',
+      'equipe/membres',
+    ]) {
       expect(serverRoutes.find((r) => r.path === chemin)?.renderMode).toBe(RenderMode.Client);
     }
   });
