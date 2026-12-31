@@ -6,6 +6,7 @@ import { AnnonceEquipe } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { Seo } from '../../commun/seo.service';
 import { ilYA } from '../../regles/dates';
+import { lieuAnnonce } from '../../regles/etiquettes';
 import { Pagination } from '../../ui/pagination/pagination';
 import { Photo } from '../../ui/photo/photo';
 import { nomComplet } from './commun';
@@ -42,7 +43,7 @@ export function numeroPage(brut: string | undefined): number {
                         &ngsp;<span class="pill wait" i18n="@@equipe.modifications">Modifications</span>
                       }
                     </span>
-                    &ngsp;<span class="meta">{{ a.reference }}, {{ quartier(a) }}</span>
+                    &ngsp;<span class="meta">{{ a.reference }}, {{ lieu(a) }}</span>
                     &ngsp;<span class="meta" i18n="@@equipe.relecture.envoyee">Envoyée {{ envoyee(a) }} par {{ bailleur(a) }}</span>
                   </span>
                 </a>
@@ -107,8 +108,8 @@ export class Relecture {
     inject(Seo).definir({ titre: $localize`:@@equipe.relecture:Relecture`, chemin: '/equipe/relecture', indexer: false });
   }
 
-  protected quartier(a: AnnonceEquipe): string {
-    return a.quartier_propose ?? (a.quartier === null ? '' : (this.referentiel.nomQuartier(a.ville, a.quartier) ?? a.quartier));
+  protected lieu(a: AnnonceEquipe): string {
+    return lieuAnnonce(a, this.referentiel);
   }
 
   /** Depuis la proposition pour des modifications, depuis l'envoi pour une annonce nouvelle. */

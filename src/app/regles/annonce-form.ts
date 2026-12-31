@@ -1,9 +1,9 @@
 import { FieldContext, FieldTree, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
-import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche, PhotoCarte, Publieur, Quartier, TypeLogement } from '../api/modeles';
+import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche, PhotoCarte, Publieur, Quartier, TypeLogement, Ville } from '../api/modeles';
 import { calculerEntree } from './calcul';
 import { nomTypeMeuble } from './etiquettes';
 import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
-import { VILLE_PAR_DEFAUT } from './villes';
+import { NOM_VILLE_PAR_DEFAUT, VILLE_PAR_DEFAUT } from './villes';
 
 /** Comment se loue un meublé ; un logement non meublé se loue au mois. Ce choix n'existe que dans le front. */
 export type Location = 'mois' | 'nuit' | 'les_deux';
@@ -339,7 +339,7 @@ export function titrePropose(type: TypeLogement | null, meuble: boolean | null, 
  * (la première en couverture), et son bailleur comme « qui publie », formé comme le fait l'API (prénom, initiale du nom,
  * date d'inscription). `quartier` porte la position à montrer ; inconnu, on garde son slug, sans carte.
  */
-export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, equipements: Equipement[]): Fiche {
+export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, equipements: Equipement[], ville: Ville | undefined): Fiche {
   const nom = (a.owner.last_name ?? '').trim();
   return {
     reference: a.reference,
@@ -348,7 +348,7 @@ export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, eq
     type: a.type,
     furnished: a.furnished,
     publisher: a.publisher,
-    ville: { slug: a.ville, name: a.ville },
+    ville: { slug: a.ville, name: ville?.name ?? (a.ville === VILLE_PAR_DEFAUT ? NOM_VILLE_PAR_DEFAUT : a.ville) },
     quartier: {
       slug: quartier?.slug ?? a.quartier ?? '',
       name: quartier?.name ?? a.quartier_propose ?? a.quartier ?? '',

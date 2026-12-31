@@ -317,6 +317,7 @@
     "mesAnnonces.envoyee": "Annonce envoyée. Elle est en attente de relecture.",
     "mesAnnonces.erreur": "Vos annonces n'ont pas pu être chargées.",
     "mesAnnonces.aucune": "Vous n'avez pas encore d'annonce.",
+    "mesAnnonces.quartierAttente": "Quartier en attente de vérification par l'équipe",
     "mesAnnonces.masquee": "Masquée",
     "mesAnnonces.envoyeeLe": "Envoyée le {$INTERPOLATION}. Notre équipe la relit avant sa mise en ligne.",
     "mesAnnonces.enLigneDepuis": "En ligne depuis le {$INTERPOLATION}.",

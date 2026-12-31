@@ -38,7 +38,7 @@ import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
       } @else if (annonces.hasValue()) {
         <ul class="cartes">
           @for (a of annonces.value(); track a.reference) {
-            <li><bn-carte-annonce [annonce]="a" [periode]="periodeDe(a)" /></li>
+            <li><bn-carte-annonce [annonce]="a" [periode]="periodeDe(a)" [avecVille]="true" /></li>
           }
         </ul>
       } @else {

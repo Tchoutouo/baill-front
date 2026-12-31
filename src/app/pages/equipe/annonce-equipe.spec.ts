@@ -209,6 +209,18 @@ describe('PageAnnonceEquipe', () => {
     expect(el.querySelector('bn-fiche-corps h2.titre')).not.toBeNull();
   });
 
+  it("l'aperçu dit la ville, et le quartier tapé à Douala, sans lien ni mini-carte", async () => {
+    await ouvrir(annonceEquipe({ ville: 'douala', quartier: null, quartier_propose: 'Bonamoussadi', quartier_status: 'propose' }));
+    expect(propre(el.querySelector('bn-fiche-corps .lieu')?.textContent)).toBe('Bonamoussadi, Douala, Derrière la pharmacie');
+    expect(el.querySelector('bn-fiche-corps .lieu a')).toBeNull();
+    expect(el.querySelector('bn-fiche-corps bn-mini-carte')).toBeNull();
+  });
+
+  it("l'aperçu à Yaoundé : « Melen, Yaoundé »", async () => {
+    await ouvrir();
+    expect(propre(el.querySelector('bn-fiche-corps .lieu')?.textContent)).toBe('Melen, Yaoundé, Derrière la pharmacie');
+  });
+
   it('masquer avec une note interne, et rester sur la page', async () => {
     decider = vi.fn(() => of(annonceEquipe({ status: 'masquee', hidden_reason: 'equipe' })));
     await ouvrir(annonceEquipe({ status: 'en_ligne' }));

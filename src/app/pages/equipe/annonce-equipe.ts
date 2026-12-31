@@ -178,7 +178,8 @@ export class PageAnnonceEquipe {
       return null;
     }
     const a = this.annonce.value();
-    return ficheApercu(a, a.quartier === null ? undefined : this.referentiel.quartier(a.ville, a.quartier), this.referentiel.equipements());
+    const quartier = a.quartier === null ? undefined : this.referentiel.quartier(a.ville, a.quartier);
+    return ficheApercu(a, quartier, this.referentiel.equipements(), this.referentiel.ville(a.ville));
   });
 
   protected readonly bailleur = computed(() => {

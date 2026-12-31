@@ -76,6 +76,15 @@ describe('Favoris', () => {
     expect(texte('.retires')).toBe("1 annonce n'est plus en ligne\u00a0: elle a été retirée de vos favoris.");
   });
 
+  it('les favoris mélangent les villes : chaque carte dit « Quartier, Ville »', async () => {
+    const douala: Carte = { ...carte(3, 40000), ville: { slug: 'douala', name: 'Douala' }, quartier: { slug: 'akwa', name: 'Akwa', status: 'valide' } };
+    await monter(['BN-1', 'BN-3'], of([carte(1, 30000), douala]));
+    expect([...el.querySelectorAll('bn-carte-annonce .k-meta')].map((m) => m.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Bastos, Yaoundé Propriétaire',
+      'Akwa, Douala Propriétaire',
+    ]);
+  });
+
   it('plusieurs retirées : le message passe au pluriel', async () => {
     await monter(['BN-1', 'BN-2', 'BN-3'], of([carte(1, 25000)]));
     expect(texte('.retires')).toBe('2 annonces ne sont plus en ligne\u00a0: elles ont été retirées de vos favoris.');

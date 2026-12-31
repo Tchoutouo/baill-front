@@ -1,5 +1,5 @@
 import { Filtres } from '../api/modeles';
-import { etiquettes, sansEtiquette, sansFiltre, titreRecherche } from './etiquettes';
+import { etiquettes, lieuAnnonce, sansEtiquette, sansFiltre, titreRecherche } from './etiquettes';
 import { FILTRES_VIDES, Recherche } from './filtres-url';
 
 const NBSP = '\u00a0';
@@ -119,5 +119,19 @@ describe('etiquettes', () => {
   it('titre : la ville de la recherche', () => {
     expect(titreRecherche(recherche({ ville: 'douala' }), noms.nomQuartier, 'Douala')).toBe('Logements au mois à Douala');
     expect(titreRecherche(recherche({ ville: 'douala', periode: 'nuit' }), noms.nomQuartier, 'Douala')).toBe('Meublés à la nuit à Douala');
+  });
+});
+
+describe('lieuAnnonce', () => {
+  const noms = {
+    nomQuartier: (ville: string, slug: string) => (ville === 'douala' && slug === 'akwa' ? 'Akwa' : null),
+    nomVille: (slug: string) => (slug === 'douala' ? 'Douala' : slug),
+  };
+
+  it('« Quartier, Ville » : le nom tapé passe avant la liste ; sans liste, le slug ; sans quartier, la ville', () => {
+    expect(lieuAnnonce({ ville: 'douala', quartier: 'akwa', quartier_propose: null }, noms)).toBe('Akwa, Douala');
+    expect(lieuAnnonce({ ville: 'douala', quartier: null, quartier_propose: 'Bonamoussadi' }, noms)).toBe('Bonamoussadi, Douala');
+    expect(lieuAnnonce({ ville: 'douala', quartier: 'deido', quartier_propose: null }, noms)).toBe('deido, Douala');
+    expect(lieuAnnonce({ ville: 'douala', quartier: null, quartier_propose: null }, noms)).toBe('Douala');
   });
 });

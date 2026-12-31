@@ -4,7 +4,7 @@ import { FieldTree, form } from '@angular/forms/signals';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { annonceEquipe } from '../../testing/equipe';
 import { EQUIPEMENTS } from '../../testing/referentiel';
-import { AnnonceBailleur, Quartier } from '../api/modeles';
+import { AnnonceBailleur, Quartier, Ville } from '../api/modeles';
 import {
   carteApercu,
   champsDepuisModele,
@@ -290,7 +290,9 @@ describe('annonce-form', () => {
   it("aperçu de la fiche pour l'équipe", () => {
     const a = annonceEquipe({ equipments: ['forage', 'inconnu'] });
     const melen: Quartier = { slug: 'melen', name: 'Melen', aliases: [], map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
-    const f = ficheApercu(a, melen, EQUIPEMENTS);
+    const yaounde: Ville = { slug: 'yaounde', name: 'Yaoundé', has_map: true, country: { code: 'CM', name: 'Cameroun' }, listings: 12 };
+    const f = ficheApercu(a, melen, EQUIPEMENTS, yaounde);
+    expect(f.ville).toEqual({ slug: 'yaounde', name: 'Yaoundé' });
     expect(f.publisher_info).toEqual({ kind: 'proprietaire', first_name: 'Brice', initial: 'T', member_since: '2026-03-10T09:00:00+01:00' });
     expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', status: 'valide', map: { x: 40, y: 52 } });
     // Toutes les photos de la version proposée ; la première est la couverture.
@@ -301,8 +303,15 @@ describe('annonce-form', () => {
     expect(f).toMatchObject({ reference: 'BN-4821', title: 'Chambre moderne', price_month: 25000, entry_total: 75000, commission: null, landmark: 'Derrière la pharmacie' });
 
     // Sans quartier connu ni nom de famille : le slug, pas de carte, pas d'initiale.
-    const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, []);
+    const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, [], undefined);
     expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', status: 'valide', map: null });
+    // Sans la liste des villes : Yaoundé par son nom.
+    expect(g.ville).toEqual({ slug: 'yaounde', name: 'Yaoundé' });
+
+    // Un quartier tapé à Garoua, ville encore inconnue : le nom tapé, le statut, le slug de la ville.
+    const h = ficheApercu(annonceEquipe({ ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré', quartier_status: 'propose' }), undefined, [], undefined);
+    expect(h.quartier).toEqual({ slug: '', name: 'Poumpoumré', status: 'propose', map: null });
+    expect(h.ville).toEqual({ slug: 'garoua', name: 'garoua' });
     expect(g.publisher_info.initial).toBeNull();
     expect(g.photo).toBeNull();
   });

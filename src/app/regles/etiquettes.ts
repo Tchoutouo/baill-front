@@ -171,3 +171,16 @@ export function titreRecherche(r: Recherche, nomQuartier: (slug: string) => stri
     ? $localize`:@@recherche.titreNuit:Meublés à la nuit à ${lieu}:lieu:`
     : $localize`:@@recherche.titreMois:Logements au mois à ${lieu}:lieu:`;
 }
+
+/** Ce qu'il faut pour nommer le lieu d'une annonce : le référentiel, ou son double dans un test. */
+export interface NomsDeLieux {
+  nomQuartier(ville: string, slug: string): string | null;
+  nomVille(slug: string): string;
+}
+
+/** « Akwa, Douala » : le quartier tapé par le bailleur s'il y en a un, sinon celui de la liste (son slug tant qu'elle n'est pas venue). */
+export function lieuAnnonce(a: { ville: string; quartier: string | null; quartier_propose: string | null }, noms: NomsDeLieux): string {
+  const quartier = a.quartier_propose ?? (a.quartier === null ? null : (noms.nomQuartier(a.ville, a.quartier) ?? a.quartier));
+  const ville = noms.nomVille(a.ville);
+  return quartier ? `${quartier}, ${ville}` : ville;
+}

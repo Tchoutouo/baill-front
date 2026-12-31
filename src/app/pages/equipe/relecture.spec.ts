@@ -57,9 +57,9 @@ describe('Relecture', () => {
     expect(relecture).toHaveBeenCalledWith(1);
     const lignes = [...el.querySelectorAll<HTMLAnchorElement>('a.annonce')];
     expect(lignes.map((a) => a.getAttribute('href'))).toEqual(['/equipe/annonces/BN-4821', '/equipe/annonces/BN-5000']);
-    expect(propre(lignes[0].textContent)).toBe('Chambre moderne BN-4821, Melen Envoyée la semaine dernière par Brice Talla');
+    expect(propre(lignes[0].textContent)).toBe('Chambre moderne BN-4821, Melen, Yaoundé Envoyée la semaine dernière par Brice Talla');
     // Des modifications : l'étiquette, et la date de la proposition.
-    expect(propre(lignes[1].textContent)).toBe('Studio à Bastos Modifications BN-5000, Bastos Envoyée hier par Brice Talla');
+    expect(propre(lignes[1].textContent)).toBe('Studio à Bastos Modifications BN-5000, Bastos, Yaoundé Envoyée hier par Brice Talla');
   });
 
   it('rien à relire', async () => {
