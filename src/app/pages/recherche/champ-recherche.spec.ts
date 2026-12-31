@@ -5,6 +5,7 @@ import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { ErreurApi } from '../../api/erreurs';
 import { Comprehension } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { VoixService } from '../../commun/voix.service';
 import { ChampRecherche } from './champ-recherche';
 
@@ -34,13 +35,16 @@ interface Montage {
   navigate: ReturnType<typeof vi.spyOn>;
 }
 
-async function monter(options: { reponse?: () => Observable<Comprehension>; voix?: Partial<VoixService>; exemples?: boolean } = {}): Promise<Montage> {
+async function monter(
+  options: { reponse?: () => Observable<Comprehension>; voix?: Partial<VoixService>; exemples?: boolean; ville?: string } = {},
+): Promise<Montage> {
   const comprendre = vi.fn(options.reponse ?? (() => of(COMPRIS)));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: LOCALE_ID, useValue: 'fr' },
       { provide: RechercheApi, useValue: { comprendre } },
+      { provide: VilleChoisie, useValue: { slug: signal(options.ville ?? 'yaounde'), choisir: vi.fn() } },
       { provide: VoixService, useValue: { disponible: signal(false), ecouter: () => EMPTY, arreter: vi.fn(), ...options.voix } },
     ],
   });
@@ -83,6 +87,14 @@ describe('ChampRecherche', () => {
     expect(champ.maxLength).toBe(200);
     expect(champ.closest('label')?.textContent).toContain('Décrivez le logement que vous cherchez');
     expect(e.querySelector('form')?.getAttribute('role')).toBe('search');
+  });
+
+  it('la phrase est comprise dans la ville choisie', async () => {
+    const { fixture, e, comprendre } = await monter({ ville: 'douala' });
+    taper(e, 'studio à Akwa');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(comprendre).toHaveBeenCalledWith('studio à Akwa', 'douala');
   });
 
   it('comprend la phrase puis ouvre les résultats', async () => {

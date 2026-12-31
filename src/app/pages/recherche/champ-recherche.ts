@@ -6,7 +6,7 @@ import { RechercheApi } from '../../api/recherche.api';
 import { VoixService } from '../../commun/voix.service';
 import { paramsDepuisRecherche, rechercheDepuisComprehension, rechercheDepuisParams } from '../../regles/filtres-url';
 import { Icone } from '../../ui/icone/icone';
-import { VILLE_PAR_DEFAUT } from '../../regles/villes';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 
 const TEXTE_MAX = 200;
 
@@ -330,6 +330,7 @@ export class ChampRecherche {
 
   protected readonly voix = inject(VoixService);
   private readonly api = inject(RechercheApi);
+  private readonly villeChoisie = inject(VilleChoisie);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -390,7 +391,7 @@ export class ChampRecherche {
     }
     this.enCours.set(true);
     this.api
-      .comprendre(phrase, VILLE_PAR_DEFAUT)
+      .comprendre(phrase, this.villeChoisie.slug())
       .pipe(
         map((c) => rechercheDepuisComprehension(c, phrase)),
         // Sans réponse de l'API, la recherche part quand même : la phrase entière comme texte non compris.

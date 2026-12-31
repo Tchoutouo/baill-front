@@ -14,14 +14,15 @@
 
 <div class="haut">
   <h1 i18n="@@accueil.titre">Que cherchez-vous&nbsp;?</h1>
-  <p class="sous-ligne" i18n="@@accueil.sousLigne">Annonces relues par notre équipe, à Yaoundé. La visite est toujours gratuite.</p>
+  <p class="sous-ligne" i18n="@@accueil.sousLigne">Annonces relues par notre équipe, au Cameroun. La visite est toujours gratuite.</p>
+  <bn-choix-ville [ville]="ville()" (choisie)="choisirVille($event)" />
   <bn-champ-recherche exemples />
   @if (quartiers().length > 0) {
     <div class="quartiers">
       <h2 i18n="@@accueil.quartiers">Ou partez d'un quartier</h2>
       <ul>
         @for (q of quartiers(); track q.slug) {
-          <li><a routerLink="/recherche" [queryParams]="{ periode: 'mois', quartier: q.slug }">{{ q.name }}</a></li>
+          <li><a routerLink="/recherche" [queryParams]="{ periode: 'mois', ville: villeDuLien(), quartier: q.slug }">{{ q.name }}</a></li>
         }
       </ul>
     </div>

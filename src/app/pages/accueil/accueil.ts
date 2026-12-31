@@ -8,9 +8,11 @@ import { Carte, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { HorsLigneService } from '../../commun/hors-ligne.service';
 import { Seo } from '../../commun/seo.service';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
 import { quartiersPopulaires } from '../../regles/quartiers';
 import { CarteInstaller } from '../../ui/carte-installer/carte-installer';
+import { ChoixVille } from '../../ui/choix-ville/choix-ville';
 import { Icone } from '../../ui/icone/icone';
 import { Rangee } from '../../ui/rangee/rangee';
 import { ChampRecherche } from '../recherche/champ-recherche';
@@ -22,7 +24,7 @@ import { VILLE_PAR_DEFAUT } from '../../regles/villes';
  */
 @Component({
   selector: 'bn-accueil',
-  imports: [RouterLink, ChampRecherche, Rangee, CarteInstaller, Icone],
+  imports: [RouterLink, ChampRecherche, ChoixVille, Rangee, CarteInstaller, Icone],
   templateUrl: './accueil.html',
   styleUrl: './accueil.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,9 +33,18 @@ export class Accueil {
   private readonly api = inject(AnnoncesApi);
   private readonly referentiel = inject(ReferentielService);
   private readonly horsLigne = inject(HorsLigneService);
+  private readonly villeChoisie = inject(VilleChoisie);
   private readonly navigateur = isPlatformBrowser(inject(PLATFORM_ID));
 
-  protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiersDe(VILLE_PAR_DEFAUT)()));
+  /** La ville retenue ; Yaoundé si elle n'est plus parmi les villes ouvertes. */
+  protected readonly ville = computed(() => {
+    const slug = this.villeChoisie.slug();
+    const villes = this.referentiel.villes();
+    return villes.length > 0 && !villes.some((v) => v.slug === slug) ? VILLE_PAR_DEFAUT : slug;
+  });
+  protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiersDe(this.ville())()));
+  /** La ville dans les liens des quartiers populaires : null (pas écrite) pour Yaoundé. */
+  protected readonly villeDuLien = computed(() => (this.ville() === VILLE_PAR_DEFAUT ? null : this.ville()));
   protected readonly nuit = this.rangee('nuit');
   protected readonly mois = this.rangee('mois');
   /** Dans le navigateur, quand les deux rangées échouent : les fiches gardées pour être relues sans connexion. */
@@ -45,8 +56,8 @@ export class Accueil {
 
   constructor() {
     inject(Seo).definir({
-      titre: $localize`:@@accueil.seo.titre:Location de chambres, studios et meublés à Yaoundé`,
-      description: $localize`:@@accueil.seo.description:Chambres, studios, appartements et meublés à louer à Yaoundé, au mois ou à la nuit. Annonces relues par notre équipe ; la visite est toujours gratuite.`,
+      titre: $localize`:@@accueil.seo.titre:Location de chambres, studios et meublés au Cameroun`,
+      description: $localize`:@@accueil.seo.description:Chambres, studios, appartements et meublés à louer à Yaoundé, Douala et dans les autres villes du Cameroun, au mois ou à la nuit. Annonces relues par notre équipe ; la visite est toujours gratuite.`,
       chemin: '/',
     });
 
@@ -62,6 +73,10 @@ export class Accueil {
       observateur.observe(this.hoteChamp().nativeElement);
       destroyRef.onDestroy(() => observateur.disconnect());
     });
+  }
+
+  protected choisirVille(slug: string): void {
+    this.villeChoisie.choisir(slug);
   }
 
   /** Remonte en haut de la page et place le focus dans le champ. */
