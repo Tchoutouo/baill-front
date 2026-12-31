@@ -38,6 +38,18 @@ describe('Relecture', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('un quartier tapé par le bailleur : l’étiquette « Quartier proposé », un lien vers la file des quartiers', async () => {
+    relecture = vi.fn(() =>
+      of(unePage([annonceEquipe({ ville: 'douala', quartier: null, quartier_propose: 'Poumpoumré', quartier_status: 'propose' }), annonceEquipe({ reference: 'BN-5000' })])),
+    );
+    const el = await ouvrir();
+    const etiquettes = [...el.querySelectorAll<HTMLAnchorElement>('a.quartier-propose')];
+    expect(etiquettes.map((a) => propre(a.textContent))).toEqual(['Quartier proposé : Poumpoumré']);
+    expect(etiquettes[0].getAttribute('href')).toBe('/equipe/quartiers');
+    // Hors de la carte de l'annonce : pas de lien dans un lien.
+    expect(etiquettes[0].closest('a.annonce')).toBeNull();
+  });
+
   it("les annonces à relire, dans l'ordre de l'API, avec un lien vers chacune", async () => {
     relecture = vi.fn(() =>
       of(

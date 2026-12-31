@@ -315,6 +315,16 @@ export interface Tableau {
   quartiers_proposes: number;
 }
 
+/** Un quartier tapé par un bailleur, en attente de l'équipe (GET equipe/quartiers-proposes). */
+export interface QuartierPropose {
+  id: number;
+  name: string;
+  ville: { slug: string; name: string };
+  /** Les annonces qui portent ce nom. */
+  listings: number;
+  since: string;
+}
+
 export interface MotifRefus {
   code: string;
   label_fr: string;

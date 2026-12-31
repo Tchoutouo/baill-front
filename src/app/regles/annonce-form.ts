@@ -72,6 +72,23 @@ export const NOM_QUARTIER_MAX = 60;
 /** Le motif du back (QuartiersProposes) : une lettre ou un chiffre d'abord, puis lettres, chiffres, espaces, tirets, apostrophes, points. */
 const FORME_NOM_QUARTIER = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’.\-]*$/u;
 
+/**
+ * Ce qui ne va pas dans un nom de quartier (déjà passé par nomDeQuartier, non vide), selon les règles du back, ou null.
+ * Sert au nom tapé d'une annonce et au nom que l'équipe valide.
+ */
+export function erreurNomQuartier(nom: string): { kind: 'longueur' | 'forme'; message: string } | null {
+  const n = [...nom].length;
+  if (n < NOM_QUARTIER_MIN || n > NOM_QUARTIER_MAX) {
+    return { kind: 'longueur', message: $localize`:@@annonce.quartierLongueur:Le nom du quartier doit faire de 2 à 60 caractères.` };
+  }
+  return FORME_NOM_QUARTIER.test(nom)
+    ? null
+    : {
+        kind: 'forme',
+        message: $localize`:@@annonce.quartierForme:Le nom du quartier ne prend que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.`,
+      };
+}
+
 /** Le nom tapé tel qu'il part : sans espaces au bord, sans espaces en double. */
 export function nomDeQuartier(s: string): string {
   return s.replace(/\s+/gu, ' ').trim();
@@ -146,22 +163,13 @@ export const schemaAnnonce = schema<ModeleAnnonce>((p) => {
   const quartierTape = (ctx: FieldContext<unknown>) => ctx.valueOf(p.quartier_propose) !== null;
   required(p.quartier, { message: quartierRequis, when: (ctx) => !quartierTape(ctx) });
   hidden(p.quartier_propose, { when: (ctx) => !quartierTape(ctx) });
-  const longueurNom = $localize`:@@annonce.quartierLongueur:Le nom du quartier doit faire de 2 à 60 caractères.`;
-  const formeNom = $localize`:@@annonce.quartierForme:Le nom du quartier ne prend que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.`;
   validate(p.quartier_propose, ({ value }) => {
     const brut = value();
     if (brut === null) {
       return null;
     }
     const nom = nomDeQuartier(brut);
-    if (nom === '') {
-      return { kind: 'required', message: quartierRequis };
-    }
-    const n = [...nom].length;
-    if (n < NOM_QUARTIER_MIN || n > NOM_QUARTIER_MAX) {
-      return { kind: 'longueur', message: longueurNom };
-    }
-    return FORME_NOM_QUARTIER.test(nom) ? null : { kind: 'forme', message: formeNom };
+    return nom === '' ? { kind: 'required', message: quartierRequis } : erreurNomQuartier(nom);
   });
   maxLength(p.landmark, REPERE_MAX, { message: $localize`:@@annonce.repereMax:120 caractères au plus.` });
 

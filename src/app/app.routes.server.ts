@@ -28,6 +28,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'equipe/relecture', renderMode: RenderMode.Client },
   { path: 'equipe/annonces/:ref', renderMode: RenderMode.Client },
   { path: 'equipe/signalements', renderMode: RenderMode.Client },
+  { path: 'equipe/quartiers', renderMode: RenderMode.Client },
   { path: 'equipe/utilisateurs', renderMode: RenderMode.Client },
   { path: 'equipe/membres', renderMode: RenderMode.Client },
   // Les pages de quartier (/{ville}/{quartier}, route à matcher) et la page introuvable.

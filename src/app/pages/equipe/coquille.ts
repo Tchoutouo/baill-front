@@ -2,8 +2,9 @@ import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, Elemen
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { SessionService } from '../../commun/session.service';
 import { urlCourante } from '../../commun/url-courante';
+import { ComptesEquipe } from './comptes-equipe';
 
-type Onglet = 'tableau' | 'relecture' | 'signalements' | 'utilisateurs' | 'membres';
+type Onglet = 'tableau' | 'relecture' | 'signalements' | 'quartiers' | 'utilisateurs' | 'membres';
 
 /**
  * Le défilement de la barre d'onglets qui montre l'onglet ouvert, au plus près (12 px de marge au bord),
@@ -24,8 +25,8 @@ export function defilementPourOnglet(
 }
 
 /**
- * L'espace équipe : les onglets « Tableau », « Relecture », « Signalements », « Utilisateurs » et, pour le super admin,
- * « Équipe », au-dessus de la page ouverte. L'onglet de la page est marqué ; une annonce ouverte depuis la relecture
+ * L'espace équipe : les onglets « Tableau », « Relecture », « Signalements », « Quartiers » (avec le nombre de
+ * propositions en attente), « Utilisateurs » et, pour le super admin, « Équipe », au-dessus de la page ouverte. L'onglet de la page est marqué ; une annonce ouverte depuis la relecture
  * garde l'onglet « Relecture », comme section.
  */
 @Component({
@@ -45,6 +46,13 @@ export function defilementPourOnglet(
         i18n="@@equipe.signalements"
         >Signalements</a
       >
+      <a routerLink="/equipe/quartiers" [class.on]="onglet() === 'quartiers'" [attr.aria-current]="marque('quartiers')"
+        ><span i18n="@@equipe.quartiers">Quartiers</span>
+        @if (comptes.quartiersProposes() > 0) {
+          &ngsp;<span class="nombre">{{ comptes.quartiersProposes() }}</span
+          >&ngsp;<span class="visuellement-cache" i18n="@@equipe.quartiers.enAttente">en attente</span>
+        }
+      </a>
       <a
         routerLink="/equipe/utilisateurs"
         [class.on]="onglet() === 'utilisateurs'"
@@ -107,6 +115,19 @@ export function defilementPourOnglet(
       outline: 3px solid var(--green);
       outline-offset: -3px;
     }
+    .nombre {
+      display: inline-grid;
+      place-items: center;
+      min-width: 20px;
+      height: 20px;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 10px;
+      background: var(--green);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1;
+    }
     @media (min-width: 900px) {
       .onglets {
         padding: 14px 28px 0;
@@ -116,6 +137,7 @@ export function defilementPourOnglet(
 })
 export class Coquille {
   protected readonly session = inject(SessionService);
+  protected readonly comptes = inject(ComptesEquipe);
   private readonly url = urlCourante();
   private readonly barre = viewChild.required<ElementRef<HTMLElement>>('onglets');
 
@@ -128,7 +150,9 @@ export class Coquille {
       return 'relecture';
     }
     const page = chemin.split('/')[2];
-    return page === 'relecture' || page === 'signalements' || page === 'utilisateurs' || page === 'membres' ? page : null;
+    return page === 'relecture' || page === 'signalements' || page === 'quartiers' || page === 'utilisateurs' || page === 'membres'
+      ? page
+      : null;
   });
 
   constructor() {

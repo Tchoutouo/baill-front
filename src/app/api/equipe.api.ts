@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { API_BASE } from '../config';
-import { AnnonceEquipe, MotifRefus, Page, SignalementEquipe, Tableau, User } from './modeles';
+import { AnnonceEquipe, MotifRefus, Page, QuartierPropose, SignalementEquipe, Tableau, User } from './modeles';
 
 export type DecisionEquipe = 'accepter' | 'refuser' | 'masquer' | 'retirer' | 'remettre';
 
@@ -39,6 +39,26 @@ export class EquipeApi {
 
   classer(ref: string, text?: string): Observable<void> {
     return this.http.post<void>(`${this.urlAnnonce(ref)}/signalements/classer`, text ? { text } : {});
+  }
+
+  /** Les quartiers tapés par les bailleurs, par ville puis du plus ancien au plus récent. */
+  quartiersProposes(): Observable<{ data: QuartierPropose[] }> {
+    return this.http.get<{ data: QuartierPropose[] }>(`${this.base}/equipe/quartiers-proposes`);
+  }
+
+  /** Le quartier rejoint la liste de sa ville, sous ce nom (corrigé au besoin). */
+  validerQuartier(id: number, name: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/equipe/quartiers-proposes/${id}/valider`, { name });
+  }
+
+  /** Le nom devient une autre écriture d'un quartier de la liste (son slug) ; ses annonces y passent. */
+  rattacherQuartier(id: number, quartier: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/equipe/quartiers-proposes/${id}/rattacher`, { quartier });
+  }
+
+  /** Le nom n'entre pas dans la liste ; ses annonces le gardent. */
+  refuserQuartier(id: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/equipe/quartiers-proposes/${id}/refuser`, {});
   }
 
   utilisateurs(telephone: string | null, page: number): Observable<Page<User>> {

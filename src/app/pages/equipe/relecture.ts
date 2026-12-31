@@ -47,6 +47,12 @@ export function numeroPage(brut: string | undefined): number {
                     &ngsp;<span class="meta" i18n="@@equipe.relecture.envoyee">Envoyée {{ envoyee(a) }} par {{ bailleur(a) }}</span>
                   </span>
                 </a>
+                <!-- À côté de la carte, pas dedans : un lien ne va pas dans un lien. -->
+                @if (a.quartier_status === 'propose' && a.quartier_propose) {
+                  <a class="quartier-propose pill wait" routerLink="/equipe/quartiers" i18n="@@equipe.relecture.quartierPropose"
+                    >Quartier proposé&nbsp;: {{ a.quartier_propose }}</a
+                  >
+                }
               </li>
             }
           </ul>
@@ -91,6 +97,15 @@ export function numeroPage(brut: string | undefined): number {
     }
     .alerte p {
       margin: 0 0 10px;
+    }
+    .quartier-propose {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      margin: 6px 0 0 76px;
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
   `,
 })
