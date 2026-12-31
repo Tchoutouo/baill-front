@@ -38,6 +38,18 @@ const refs = (liste: Fiche[]) => liste.map((f) => f.reference);
 
 describe('HorsLigneService', () => {
   beforeEach(() => localStorage.clear());
+
+  it('une copie gardée avant les villes (sans ville ni statut de quartier) se relit à Yaoundé, sans casser la fiche', () => {
+    const { ville: _ville, ...sansVille } = fiche('BN-1000');
+    const ancienne = { ...sansVille, quartier: { slug: 'bastos', name: 'Bastos', map: null } };
+    localStorage.setItem('bn.hors-ligne', JSON.stringify([ancienne]));
+    const service = TestBed.inject(HorsLigneService);
+
+    const relue = service.lire('BN-1000');
+
+    expect(relue?.ville).toEqual({ slug: 'yaounde', name: 'Yaoundé' });
+    expect(relue?.quartier).toEqual({ slug: 'bastos', name: 'Bastos', map: null, status: 'valide' });
+  });
   afterEach(() => localStorage.clear());
 
   it("les 10 dernières, la plus récente d'abord, sans doublon", () => {

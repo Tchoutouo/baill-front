@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Fiche } from '../api/modeles';
 import { Stockage } from '../api/stockage';
+import { NOM_VILLE_PAR_DEFAUT, VILLE_PAR_DEFAUT } from '../regles/villes';
 
 const CLE = 'bn.hors-ligne';
 const MAXIMUM = 10;
@@ -28,8 +29,21 @@ export class HorsLigneService {
 
   liste(): Fiche[] {
     const brut = this.stockage.lire<unknown>(CLE, []);
-    return Array.isArray(brut) ? brut.filter(estFiche).slice(0, MAXIMUM) : [];
+    return Array.isArray(brut) ? brut.filter(estFiche).slice(0, MAXIMUM).map(completer) : [];
   }
+}
+
+/**
+ * Une copie gardée avant les villes n'a ni `ville` ni statut de quartier : elle était forcément à Yaoundé, dans un
+ * quartier de la liste. La fiche lit les deux sans précaution.
+ */
+function completer(f: Fiche): Fiche {
+  const ancienne = f as Fiche & { ville?: Fiche['ville']; quartier: Partial<Pick<Fiche['quartier'], 'status'>> };
+  return {
+    ...f,
+    ville: ancienne.ville ?? { slug: VILLE_PAR_DEFAUT, name: NOM_VILLE_PAR_DEFAUT },
+    quartier: { ...f.quartier, status: ancienne.quartier.status ?? 'valide' },
+  };
 }
 
 /** Une copie abîmée, ou d'un ancien format, ne doit pas casser la page : on vérifie ce que la fiche lit sans précaution. */
