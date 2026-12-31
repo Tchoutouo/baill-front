@@ -20,6 +20,7 @@ const aide: AideGardee = {
   alertes: [{ photo: 't1', motif: 'plaque' }],
   utilisee: true,
   couvertureChoisie: true,
+  gardees: ['t2'],
 };
 
 describe('BrouillonService', () => {
@@ -70,6 +71,7 @@ describe('BrouillonService', () => {
       marques: { champs: { whatsapp_phone: 'dit', type: 'invente', quartier: 'vu' }, equipements: { gardien: 'vu', wifi: 'oui', 3: 'dit' }, couverture: 12, retires: ['forage', 7, null] },
       alertes: [{ photo: 't1', motif: 'autre' }, { photo: 7, motif: 'floue' }, { photo: 't2', motif: 'sombre' }],
       utilisee: 'oui',
+      gardees: ['t1', 4, null],
     };
     localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, aide: retouchee }));
     expect(service.lire()?.aide).toEqual({
@@ -78,6 +80,7 @@ describe('BrouillonService', () => {
       alertes: [{ photo: 't2', motif: 'sombre' }],
       utilisee: false,
       couvertureChoisie: false,
+      gardees: ['t1'],
     });
     localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, aide: 'rien' }));
     expect(service.lire()?.aide).toBeNull();

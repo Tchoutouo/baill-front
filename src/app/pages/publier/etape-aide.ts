@@ -15,6 +15,7 @@ import {
 import { EnregistreurVoix } from './enregistreur-voix';
 import { EtapePhotos } from './etape-photos';
 import { FilePhotos } from './file-photos';
+import { MICRO } from './micro';
 import { SuiviLecture } from './suivi-lecture';
 
 /** Comme le serveur : au-delà, la lecture refuse le message. */
@@ -35,11 +36,11 @@ const TEXTE_MAX = 1000;
     <bn-etape-photos [photos]="photos()" [titre]="false" />
 
     @if (voix()) {
-      <bn-enregistreur-voix (texte)="ajouter($event)" (occupe)="transcription.set($event)" />
+      <bn-enregistreur-voix (texte)="ajouter($event)" (occupe)="transcription.set($event)" (perdue)="voixPossible.set(false)" />
     }
 
     <label for="aide-texte" class="libelle">
-      @if (voix()) {
+      @if (voix() && voixPossible()) {
         <span i18n="@@aide.ouEcrivez">ou écrivez</span>
       } @else {
         <span i18n="@@aide.decrivez">Décrivez votre logement</span>
@@ -152,6 +153,8 @@ export class EtapeAide {
   readonly aLaMain = output<void>();
 
   protected readonly suivi = inject(SuiviLecture);
+  /** Le bouton de note vocale peut s'afficher : un micro dans ce navigateur, et la voix pas perdue en route. */
+  protected readonly voixPossible = signal(inject(MICRO) !== null);
   protected readonly max = TEXTE_MAX;
   /** Une note vocale en cours de transcription : son texte n'est pas encore dans le champ, la lecture l'attend. */
   protected readonly transcription = signal(false);

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, timeout } from 'rxjs';
 import { erreurDepuis } from '../../api/erreurs';
 import { PublicationApi } from '../../api/publication.api';
 import { Icone } from '../../ui/icone/icone';
@@ -8,6 +8,8 @@ import { MICRO, PriseDeSon } from './micro';
 /** Deux minutes au plus, comme le serveur. */
 const DUREE_MAX = 120;
 const AVERTISSEMENT = 90;
+/** Le serveur attend 20 secondes la transcription ; l'envoi de la note sur un réseau lent s'y ajoute. */
+const DELAI_TRANSCRIPTION = 60_000;
 
 type Etat = 'repos' | 'ouverture' | 'enregistrement' | 'envoi';
 
@@ -30,8 +32,7 @@ const enMinutes = (s: number) => `${Math.floor(s / 60)}:${deux(s % 60)}`;
           type="button"
           class="micro"
           [class.actif]="etat() === 'enregistrement'"
-          [attr.aria-pressed]="etat() === 'enregistrement'"
-          [disabled]="etat() === 'ouverture' || etat() === 'envoi'"
+          [attr.aria-disabled]="etat() === 'ouverture' || etat() === 'envoi' ? 'true' : null"
           (click)="basculer()"
         >
           <bn-icone nom="i-mic" />
@@ -90,7 +91,8 @@ const enMinutes = (s: number) => `${Math.floor(s / 60)}:${deux(s % 60)}`;
       background: var(--red);
       color: #fff;
     }
-    .micro:disabled {
+    /* aria-disabled et non disabled : le bouton touché garde le focus pendant l'ouverture du micro et l'envoi. */
+    .micro[aria-disabled='true'] {
       opacity: 0.6;
       cursor: progress;
     }
@@ -127,6 +129,8 @@ export class EnregistreurVoix {
   readonly texte = output<string>();
   /** Vrai de l'arrêt de l'enregistrement jusqu'au retour du texte (ou de l'erreur) : la page attend avant de lire. */
   readonly occupe = output<boolean>();
+  /** La note vocale n'est plus possible ici (voix_indisponible, format refusé) : le bouton est parti. */
+  readonly perdue = output<void>();
 
   private readonly micro = inject(MICRO);
   private readonly api = inject(PublicationApi);
@@ -230,7 +234,7 @@ export class EnregistreurVoix {
     if (this.detruit) {
       return;
     }
-    this.envoi = this.api.transcrire(note, duree).subscribe({
+    this.envoi = this.api.transcrire(note, duree).pipe(timeout({ first: DELAI_TRANSCRIPTION })).subscribe({
       next: (texte) => {
         if (texte.trim() !== '') {
           this.texte.emit(texte.trim());
@@ -255,7 +259,13 @@ export class EnregistreurVoix {
     const erreur = erreurDepuis(e);
     if (erreur.code === 'voix_indisponible') {
       this.visible.set(false);
+      this.perdue.emit();
       this.erreur.set($localize`:@@voix.indisponible:La note vocale n'est pas disponible pour le moment. Écrivez votre description.`);
+    } else if (erreur.code === 'format_note') {
+      // Ce navigateur enregistre toujours dans ce format : réessayer n'y changerait rien.
+      this.visible.set(false);
+      this.perdue.emit();
+      this.erreur.set($localize`:@@voix.format:Ce navigateur enregistre dans un format que nous ne lisons pas. Écrivez votre description.`);
     } else if (erreur.code === 'note_vide') {
       this.erreur.set($localize`:@@voix.vide:Nous n'avons rien entendu. Réessayez plus près du micro.`);
     } else {

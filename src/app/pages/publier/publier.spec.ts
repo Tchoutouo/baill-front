@@ -122,6 +122,7 @@ describe('Publier', () => {
 
   const propre = (s: string | null | undefined) => s?.replace(/\s+/g, ' ').trim() ?? '';
   const page = () => propre(el.textContent);
+  const titre = () => propre(el.querySelector('h2')?.textContent);
   const feuilleOuverte = () => el.querySelector<HTMLDialogElement>('dialog[open]');
   const titreFeuille = () => propre(feuilleOuverte()?.querySelector('h2')?.textContent);
   const formulaire = () => fixture.debugElement.query(By.directive(FormulaireConnexionFactice))?.componentInstance as FormulaireConnexionFactice | undefined;
@@ -794,6 +795,23 @@ describe('Publier', () => {
       expect(vignettes()).toHaveLength(2);
     });
 
+    it('une photo gardée ne revient pas signalée à la relance', async () => {
+      publication = publicationFactice();
+      await etape2();
+      bouton('Garder').click();
+      await stable();
+      await cliquer('Retour');
+      await cliquer('Retour');
+      expect(titre()).toBe('Publiez en 2 minutes');
+      publication.lire.mockReturnValue(of(lectureFactice({ alertes: [{ photo: 't2', motif: 'numero_maison' }] })));
+      await cliquer('Remplir mon annonce');
+      await cliquer('Continuer');
+      expect(etape()).toBe('Étape 2 sur 5');
+      expect(alertes()).toBe('');
+      await pause(600);
+      expect(brouillonGarde().aide.gardees).toEqual(['t2']);
+    });
+
     it('Retirer retire la photo', async () => {
       await etape2();
       const retirer = [...(el.querySelector('.signalees')?.querySelectorAll('button') ?? [])].find((b) => propre(b.textContent) === 'Retirer');
@@ -824,7 +842,6 @@ describe('Publier', () => {
   });
 
   describe("l'écran d'aide", () => {
-    const titre = () => propre(el.querySelector('h2')?.textContent);
     const remplir = () => bouton('Remplir mon annonce');
     const texte = () => el.querySelector<HTMLTextAreaElement>('textarea')!;
     async function taper(valeur: string): Promise<void> {
@@ -835,6 +852,7 @@ describe('Publier', () => {
 
     it("sans brouillon, avec l'aide : l'écran d'aide", async () => {
       publication = publicationFactice();
+      micro = { ouvrir: vi.fn() };
       await creerPage();
       expect(titre()).toBe('Publiez en 2 minutes');
       expect(etape()).toBe('');
@@ -934,7 +952,23 @@ describe('Publier', () => {
       publication = publicationFactice({ voix: true });
       await creerPage();
       expect(page()).not.toContain('Décrire à voix haute');
+      // « ou écrivez » sans autre choix avant lui ne se comprend pas.
+      expect(champ('Décrivez votre logement')).toBe(texte());
+    });
+
+    it('après un format refusé, le bouton part et le libellé redevient « Décrivez votre logement »', async () => {
+      const prise = { arreter: vi.fn(async () => new Blob(['son'], { type: 'audio/ogg' })), annuler: vi.fn() };
+      micro = { ouvrir: vi.fn(async () => prise) };
+      publication = publicationFactice({ voix: true });
+      publication.transcrire.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 422, error: { code: 'format_note', message: 'Format' } })),
+      );
+      await creerPage();
       expect(champ('ou écrivez')).toBe(texte());
+      await cliquer('Décrire à voix haute');
+      await cliquer("Arrêter l'enregistrement");
+      expect(page()).not.toContain('Décrire à voix haute');
+      expect(champ('Décrivez votre logement')).toBe(texte());
     });
 
     it("« Remplir mon annonce » attend le texte d'une note vocale en cours de transcription", async () => {
@@ -983,6 +1017,8 @@ describe('Publier', () => {
   describe('Remplir mon annonce', () => {
     const MESSAGE = 'Studio meublé à Bastos, 25 000 la nuit';
     const ECHEC = "L'aide n'a pas pu lire vos photos. Vos photos sont gardées : continuez à la main.";
+    const ECHEC_MESSAGE = "L'aide n'a pas pu lire votre message. Continuez à la main.";
+    const RIEN = "L'aide n'a rien trouvé de plus à remplir. Continuez à la main.";
     const studioMeuble = lectureFactice({
       champs: {
         type: { valeur: 'studio', source: 'dit' },
@@ -1040,11 +1076,11 @@ describe('Publier', () => {
       expect(bandeau()).toBe('');
     });
 
-    it("rien de rempli : bandeau d'échec", async () => {
+    it("rien de rempli sur un message seul, l'IA muette : le bandeau parle du message, pas de photos", async () => {
       await ecranAide();
       await lireAvec(of(lectureFactice({ ia: false })));
       expect(etape()).toBe('Étape 1 sur 5');
-      expect(bandeau()).toBe(ECHEC);
+      expect(bandeau()).toBe(ECHEC_MESSAGE);
       await pause(600);
       expect(brouillonGarde().aide.utilisee).toBe(false);
     });
@@ -1070,8 +1106,53 @@ describe('Publier', () => {
       expect(bandeau()).toBe('');
       vi.advanceTimersByTime(1);
       await stable();
-      expect(bandeau()).toBe(ECHEC);
+      expect(bandeau()).toBe(ECHEC_MESSAGE);
       expect(etape()).toBe('Étape 1 sur 5');
+    });
+
+    it("l'IA a répondu mais n'a rien de nouveau : un bandeau qui le dit, sans parler d'échec", async () => {
+      await ecranAide();
+      await lireAvec(of(lectureFactice({})));
+      expect(etape()).toBe('Étape 1 sur 5');
+      expect(bandeau()).toBe(RIEN);
+    });
+
+    it('quitter la page arrête la lecture en cours', async () => {
+      await ecranAide();
+      const reponse = new Subject<Lecture>();
+      await lireAvec(reponse);
+      expect(reponse.observed).toBe(true);
+      fixture.destroy();
+      expect(reponse.observed).toBe(false);
+    });
+
+    it('Recommencer arrête une lecture en cours', async () => {
+      brouillonAide(0, MODELE_VIDE, { ...sansAide, texte: MESSAGE, utilisee: false });
+      publication = publicationFactice();
+      await creerPage();
+      const reponse = new Subject<Lecture>();
+      await lireAvec(reponse);
+      await cliquer('Recommencer');
+      expect(reponse.observed).toBe(false);
+      expect(page()).not.toContain('On lit vos photos et votre message…');
+      expect(titre()).toBe('Publiez en 2 minutes');
+    });
+
+    it('une photo disparue du serveur pendant la lecture est marquée, et le bandeau le dit', async () => {
+      publication = publicationFactice();
+      photos.elements.set([element('t1'), element('t2')]);
+      await creerPage();
+      await lireAvec(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { code: 'photos_introuvables', message: 'Certaines photos sont introuvables : envoyez-les de nouveau.', tokens: ['t2'] },
+            }),
+        ),
+      );
+      expect(photos.marquerDisparues).toHaveBeenCalledWith(['t2']);
+      expect(bandeau()).toBe("L'aide n'a pas pu lire vos photos : remettez à l'étape Photos celles qui sont signalées, ou continuez à la main.");
     });
 
     it('pendant la lecture, Annuler revient à l\'écran d\'aide sans rien changer', async () => {

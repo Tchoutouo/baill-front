@@ -12,12 +12,13 @@ const SON = new Blob(['son'], { type: 'audio/webm' });
 
 @Component({
   imports: [EnregistreurVoix],
-  template: `@if (affiche()) {<bn-enregistreur-voix (texte)="recu.push($event)" (occupe)="occupe.push($event)" />}`,
+  template: `@if (affiche()) {<bn-enregistreur-voix (texte)="recu.push($event)" (occupe)="occupe.push($event)" (perdue)="perdue = perdue + 1" />}`,
 })
 class Hote {
   readonly affiche = signal(true);
   readonly recu: string[] = [];
   readonly occupe: boolean[] = [];
+  perdue = 0;
 }
 
 describe('EnregistreurVoix', () => {
@@ -76,10 +77,11 @@ describe('EnregistreurVoix', () => {
   it('appuyer démarre, appuyer de nouveau envoie', async () => {
     await creer();
     expect(propre(bouton()?.textContent)).toBe('Décrire à voix haute');
-    expect(bouton()?.getAttribute('aria-pressed')).toBe('false');
+    // Le libellé dit déjà l'état : pas d'aria-pressed en plus.
+    expect(bouton()?.hasAttribute('aria-pressed')).toBe(false);
     await appuyer();
     expect(micro.ouvrir).toHaveBeenCalledTimes(1);
-    expect(bouton()?.getAttribute('aria-pressed')).toBe('true');
+    expect(bouton()?.hasAttribute('aria-pressed')).toBe(false);
     expect(propre(bouton()?.textContent)).toBe("Arrêter l'enregistrement");
     expect(compteur()).toBe('0:00 / 2:00');
     await attendre(12);
@@ -88,7 +90,6 @@ describe('EnregistreurVoix', () => {
     expect(prise.arreter).toHaveBeenCalledTimes(1);
     expect(api.transcrire).toHaveBeenCalledWith(SON, 12);
     expect(fixture.componentInstance.recu).toEqual(['Studio à Bastos']);
-    expect(bouton()?.getAttribute('aria-pressed')).toBe('false');
     expect(compteur()).toBe('');
   });
 
@@ -165,8 +166,8 @@ describe('EnregistreurVoix', () => {
     await creer();
     await appuyer();
     expect(alerte()).toBe("Le micro n'est pas autorisé. Autorisez-le dans votre navigateur, ou écrivez votre description.");
-    expect(bouton()).not.toBeNull();
-    expect(bouton()?.getAttribute('aria-pressed')).toBe('false');
+    expect(propre(bouton()?.textContent)).toBe('Décrire à voix haute');
+    expect(bouton()?.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('micro en panne', async () => {
@@ -185,6 +186,7 @@ describe('EnregistreurVoix', () => {
     await appuyer();
     expect(alerte()).toBe("La note vocale n'est pas disponible pour le moment. Écrivez votre description.");
     expect(bouton()).toBeNull();
+    expect(fixture.componentInstance.perdue).toBe(1);
   });
 
   it('note vide', async () => {
@@ -196,14 +198,60 @@ describe('EnregistreurVoix', () => {
     expect(bouton()).not.toBeNull();
   });
 
-  it('un format refusé', async () => {
+  it("un format refusé : réessayer n'y changerait rien, le bouton part", async () => {
     api.transcrire.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 422, error: { message: 'Format', errors: { note: ['Le format de la note est refusé.'] } } })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'format_note', message: 'Format', errors: { note: ["Ce format d'enregistrement n'est pas pris en charge."] } },
+          }),
+      ),
+    );
+    await creer();
+    await appuyer();
+    await appuyer();
+    expect(alerte()).toBe('Ce navigateur enregistre dans un format que nous ne lisons pas. Écrivez votre description.');
+    expect(bouton()).toBeNull();
+    expect(fixture.componentInstance.perdue).toBe(1);
+  });
+
+  it('un autre refus de la note : réessayer reste possible', async () => {
+    api.transcrire.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 422, error: { message: 'Envoi', errors: { note: ["La note n'a pas pu être envoyée."] } } })),
     );
     await creer();
     await appuyer();
     await appuyer();
     expect(alerte()).toBe("La note n'a pas pu être transcrite. Réessayez ou écrivez votre description.");
+    expect(bouton()).not.toBeNull();
+    expect(fixture.componentInstance.perdue).toBe(0);
+  });
+
+  it("pendant l'envoi, le bouton garde le focus et ne fait rien", async () => {
+    api.transcrire.mockReturnValue(new Subject<string>());
+    await creer();
+    await appuyer();
+    bouton()!.focus();
+    await appuyer();
+    expect(bouton()?.disabled).toBe(false);
+    expect(bouton()?.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(bouton());
+    await appuyer();
+    expect(prise.arreter).toHaveBeenCalledTimes(1);
+    expect(micro.ouvrir).toHaveBeenCalledTimes(1);
+  });
+
+  it("sans réponse du serveur en 60 secondes, l'enregistreur se libère", async () => {
+    api.transcrire.mockReturnValue(new Subject<string>());
+    await creer();
+    await appuyer();
+    await appuyer();
+    await attendre(59);
+    expect(alerte()).toBe('');
+    await attendre(1);
+    expect(alerte()).toBe("La note n'a pas pu être transcrite. Réessayez ou écrivez votre description.");
+    expect(fixture.componentInstance.occupe).toEqual([true, false]);
   });
 
   it("quitter la page pendant l'enregistrement coupe le micro", async () => {

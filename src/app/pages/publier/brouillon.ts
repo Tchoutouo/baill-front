@@ -21,6 +21,8 @@ export interface AideGardee {
   utilisee: boolean;
   /** La personne a choisi la couverture elle-même (« Mettre en premier ») : l'aide ne la change plus. */
   couvertureChoisie: boolean;
+  /** Les photos gardées malgré une alerte (« Garder ») : une nouvelle lecture ne les signale plus. */
+  gardees: string[];
 }
 
 /**
@@ -113,6 +115,7 @@ function aideDepuis(v: unknown): AideGardee | null {
       : [],
     utilisee: v['utilisee'] === true,
     couvertureChoisie: v['couvertureChoisie'] === true,
+    gardees: Array.isArray(v['gardees']) ? v['gardees'].filter((t): t is string => typeof t === 'string') : [],
   };
 }
 

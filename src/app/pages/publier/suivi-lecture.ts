@@ -26,6 +26,8 @@ export class SuiviLecture {
   readonly utilisee = signal(false);
   /** La couverture a été choisie à la main : une nouvelle lecture ne la change plus. */
   readonly couvertureChoisie = signal(false);
+  /** Les photos gardées malgré une alerte (« Garder ») : une nouvelle lecture ne les signale plus. */
+  readonly gardees = signal<string[]>([]);
 
   source(champ: ChampLisible): SourceChamp | null {
     return champ === 'equipments' ? null : (this.marques().champs[champ] ?? null);
@@ -82,6 +84,7 @@ export class SuiviLecture {
   /** « Garder » : la photo reste, ses alertes partent. */
   garderPhoto(token: string): void {
     this.alertes.update((liste) => liste.filter((a) => a.photo !== token));
+    this.gardees.update((l) => (l.includes(token) ? l : [...l, token]));
   }
 
   restaurer(aide: AideGardee | null): void {
@@ -90,6 +93,7 @@ export class SuiviLecture {
     this.alertes.set(aide?.alertes ?? []);
     this.utilisee.set(aide?.utilisee ?? false);
     this.couvertureChoisie.set(aide?.couvertureChoisie ?? false);
+    this.gardees.set(aide?.gardees ?? []);
   }
 
   /** Ce que le brouillon garde ; null quand l'aide n'a rien laissé. */
@@ -100,8 +104,15 @@ export class SuiviLecture {
       alertes: this.alertes(),
       utilisee: this.utilisee(),
       couvertureChoisie: this.couvertureChoisie(),
+      gardees: this.gardees(),
     };
-    const vide = aide.texte === '' && marquesVides(aide.marques) && aide.alertes.length === 0 && !aide.utilisee && !aide.couvertureChoisie;
+    const vide =
+      aide.texte === '' &&
+      marquesVides(aide.marques) &&
+      aide.alertes.length === 0 &&
+      !aide.utilisee &&
+      !aide.couvertureChoisie &&
+      aide.gardees.length === 0;
     return vide ? null : aide;
   }
 

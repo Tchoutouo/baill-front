@@ -79,7 +79,11 @@ const REPRISE_PHOTOS = 2_000;
 const REPRISES_PHOTOS = 10;
 
 /** En tête de l'étape 1 après une lecture : le nombre de champs remplis, ou l'échec. */
-type Bandeau = { remplis: number } | 'echec';
+/**
+ * Le bandeau après une lecture : le compte des champs remplis, ou pourquoi rien n'a été rempli (photos non lues,
+ * message non lu, rien de plus à remplir, photos disparues du serveur).
+ */
+type Bandeau = { remplis: number } | 'echec' | 'echecMessage' | 'rien' | 'disparues';
 
 const coupure = () =>
   $localize`:@@publier.coupure:L'annonce n'a pas pu être envoyée. Vérifiez votre connexion\u00a0: rien n'est perdu, réessayez.`;
@@ -128,6 +132,8 @@ export class Publier {
   protected readonly numeroEtape = computed(() => this.etape() ?? 0);
   protected readonly lectureEnCours = signal(false);
   protected readonly bandeau = signal<Bandeau | null>(null);
+  /** Tout bandeau sauf le compte des champs : la teinte d'avertissement. */
+  protected readonly bandeauSansCompte = computed(() => typeof this.bandeau() === 'string');
   private lecture: Subscription | null = null;
   private readonly elementsPhotos = toObservable(this.photos.elements);
   private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
@@ -196,7 +202,11 @@ export class Publier {
         untracked(() => this.programmer(etat));
       }
     });
-    inject(DestroyRef).onDestroy(() => this.ecrireMaintenant());
+    inject(DestroyRef).onDestroy(() => {
+      // Une réponse arrivée après le départ ne touche plus une page détruite.
+      this.lecture?.unsubscribe();
+      this.ecrireMaintenant();
+    });
   }
 
   protected valider(e: Event): void {
@@ -278,7 +288,17 @@ export class Publier {
       )
       .subscribe({
         next: (lecture) => this.poserLecture(lecture, avecPhotos),
-        error: () => this.finirLecture('echec'),
+        error: (e) => {
+          const erreur = erreurDepuis(e);
+          if (erreur.statut === 422 && erreur.code === 'photos_introuvables') {
+            // Le serveur n'a plus ces photos : elles sont marquées dans la grille, comme à l'envoi de l'annonce.
+            const tokens = erreur.donnees['tokens'];
+            this.photos.marquerDisparues(Array.isArray(tokens) ? tokens.filter((t): t is string => typeof t === 'string') : []);
+            this.finirLecture('disparues');
+          } else {
+            this.finirLecture(avecPhotos ? 'echec' : 'echecMessage');
+          }
+        },
       });
   }
 
@@ -318,12 +338,15 @@ export class Publier {
     this.modeleConnu = r.modele;
     this.modele.set(r.modele);
     this.suivi.marques.set(marques);
-    this.suivi.alertes.set(lecture.alertes);
+    // Une photo gardée malgré une alerte (« Garder ») n'est plus signalée.
+    this.suivi.alertes.set(lecture.alertes.filter((a) => !this.suivi.gardees().includes(a.photo)));
     if (r.remplis > 0) {
       this.suivi.utilisee.set(true);
     }
     // L'IA n'a pas répondu sur des photos : elles n'ont pas été regardées (ni vérifiées), la conception le dit (5.5).
-    this.finirLecture(r.remplis > 0 && (lecture.ia || !avecPhotos) ? { remplis: r.remplis } : 'echec');
+    this.finirLecture(
+      avecPhotos && !lecture.ia ? 'echec' : r.remplis > 0 ? { remplis: r.remplis } : lecture.ia ? 'rien' : 'echecMessage',
+    );
   }
 
   private finirLecture(bandeau: Bandeau): void {
@@ -345,6 +368,7 @@ export class Publier {
 
   /** Efface le brouillon, les photos et tout ce qui a été saisi. */
   protected recommencer(): void {
+    this.annulerLecture();
     this.aEcrire = null;
     clearTimeout(this.minuterie);
     this.brouillons.effacer();

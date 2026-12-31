@@ -13,6 +13,7 @@ const aide: AideGardee = {
   ],
   utilisee: true,
   couvertureChoisie: false,
+  gardees: [],
 };
 
 describe('SuiviLecture', () => {
@@ -23,10 +24,21 @@ describe('SuiviLecture', () => {
     suivi = TestBed.inject(SuiviLecture);
   });
 
+  it('garderPhoto retient la photo, une fois', () => {
+    suivi.alertes.set([{ photo: 't1', motif: 'floue' }]);
+    suivi.garderPhoto('t1');
+    suivi.garderPhoto('t1');
+    expect(suivi.alertes()).toEqual([]);
+    expect(suivi.gardees()).toEqual(['t1']);
+    expect(suivi.etat()?.gardees).toEqual(['t1']);
+    suivi.vider();
+    expect(suivi.gardees()).toEqual([]);
+  });
+
   it("etat est null tant que rien n'a servi", () => {
     expect(suivi.etat()).toBeNull();
     suivi.texte.set('Studio');
-    expect(suivi.etat()).toEqual({ texte: 'Studio', marques: MARQUES_VIDES, alertes: [], utilisee: false, couvertureChoisie: false });
+    expect(suivi.etat()).toEqual({ texte: 'Studio', marques: MARQUES_VIDES, alertes: [], utilisee: false, couvertureChoisie: false, gardees: [] });
   });
 
   it('restaurer puis etat rend la même aide', () => {
