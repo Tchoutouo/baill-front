@@ -97,6 +97,17 @@ describe('appliquerLecture', () => {
     expect(r.marques.retires).toEqual(['climatisation']);
   });
 
+  it('chaque équipement prend sa propre source quand le serveur la donne', () => {
+    const r = appliquerLecture(
+      modele(),
+      lectureFactice({
+        champs: { equipments: { valeur: ['gardien', 'climatisation'], source: 'vu', sources: { gardien: 'dit', climatisation: 'vu' } } },
+      }),
+      marques(),
+    );
+    expect(r.marques.equipements).toEqual({ gardien: 'dit', climatisation: 'vu' });
+  });
+
   it("equipementRetire retient un code marqué que la personne décoche ; equipementRemis l'oublie", () => {
     const m = marques({ equipements: { wifi: 'vu', forage: 'dit' } });
     const retire = equipementRetire(m, 'wifi');

@@ -1,4 +1,4 @@
-import { Lecture, SourceChamp } from '../api/modeles';
+import { EquipementsLus, Lecture, SourceChamp } from '../api/modeles';
 import { CHAMPS_ETAPES, Etape, ModeleAnnonce } from './annonce-form';
 
 /** Les champs que la lecture des photos et du message peut remplir : jamais les numéros ni le consentement. */
@@ -105,9 +105,10 @@ export function appliquerLecture(
     if (champ === 'equipments') {
       const libre = modele.equipments.every((code) => marques.equipements[code] !== undefined);
       if (libre) {
-        const codes = (lu.valeur as string[]).filter((code) => !marques.retires.includes(code));
+        const liste = lu as EquipementsLus;
+        const codes = liste.valeur.filter((code) => !marques.retires.includes(code));
         suivant.equipments = [...codes];
-        equipements = Object.fromEntries(codes.map((code) => [code, lu.source]));
+        equipements = Object.fromEntries(codes.map((code) => [code, liste.sources?.[code] ?? liste.source]));
         if (codes.length > 0) {
           remplis.add(champ);
         }

@@ -314,6 +314,11 @@ export interface ChampLu<T> {
   source: SourceChamp;
 }
 
+/** La liste des équipements lus : `source` vaut pour la liste, `sources` code par code (cité ou vu). */
+export interface EquipementsLus extends ChampLu<string[]> {
+  sources?: Partial<Record<string, SourceChamp>>;
+}
+
 /** Les champs que la lecture a pu remplir ; un champ absent n'a pas été trouvé. */
 export interface ChampsLus {
   publisher?: ChampLu<Publieur>;
@@ -329,7 +334,7 @@ export interface ChampsLus {
   price_night?: ChampLu<number>;
   price_week?: ChampLu<number>;
   stay_deposit?: ChampLu<number>;
-  equipments?: ChampLu<string[]>;
+  equipments?: EquipementsLus;
   title?: ChampLu<string>;
   description?: ChampLu<string>;
 }
