@@ -93,6 +93,34 @@ describe('appliquerLecture', () => {
     expect(r.remplis).toBe(0);
   });
 
+  it("un loyer au mois dit sans « meublé » est posé et compté : le formulaire le montrera au choix de « Non »", () => {
+    const r = appliquerLecture(
+      modele(),
+      lectureFactice({ champs: { price_month: { valeur: 30000, source: 'dit' }, advance_months: { valeur: 3, source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele.price_month).toBe(30000);
+    expect(r.modele.advance_months).toBe(3);
+    expect(r.marques.champs.price_month).toBe('dit');
+    expect(r.remplis).toBe(2);
+  });
+
+  it("une commission dite sans savoir qui publie est posée", () => {
+    const r = appliquerLecture(modele(), lectureFactice({ champs: { agent_commission: { valeur: 30000, source: 'dit' } } }), MARQUES_VIDES);
+    expect(r.modele.agent_commission).toBe(30000);
+    expect(r.remplis).toBe(1);
+  });
+
+  it("un loyer au mois pour un meublé loué à la nuit n'est pas rempli", () => {
+    const r = appliquerLecture(
+      modele({ furnished: true, location: 'nuit' }),
+      lectureFactice({ champs: { price_month: { valeur: 30000, source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele.price_month).toBeNull();
+    expect(r.remplis).toBe(0);
+  });
+
   it("la façon de louer n'est pas remplie pour un non-meublé", () => {
     const r = appliquerLecture(modele({ furnished: false }), lectureFactice({ champs: { location: { valeur: 'nuit', source: 'propose' } } }), MARQUES_VIDES);
     expect(r.modele.location).toBeNull();

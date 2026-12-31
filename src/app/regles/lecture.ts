@@ -1,5 +1,5 @@
 import { Lecture, SourceChamp } from '../api/modeles';
-import { aLaNuit, auMois, avecCommission, CHAMPS_ETAPES, Etape, ModeleAnnonce } from './annonce-form';
+import { CHAMPS_ETAPES, Etape, ModeleAnnonce } from './annonce-form';
 
 /** Les champs que la lecture des photos et du message peut remplir : jamais les numéros ni le consentement. */
 export type ChampLisible =
@@ -58,18 +58,25 @@ const DE_LA_NUIT: readonly ChampLisible[] = ['price_night', 'price_week', 'stay_
 
 const vide = (v: unknown): boolean => v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
-/** Le formulaire montre-t-il ce champ avec ce modèle ? Un champ caché n'est ni rempli ni compté. */
-function affiche(m: ModeleAnnonce, champ: ChampLisible): boolean {
+const pasAuMois = (m: ModeleAnnonce): boolean => m.furnished === true && m.location === 'nuit';
+const pasALaNuit = (m: ModeleAnnonce): boolean => m.furnished === false || (m.furnished === true && m.location === 'mois');
+
+/**
+ * Le modèle exclut-il ce champ ? Un champ exclu n'est ni rempli ni compté. Un champ que le formulaire ne montre pas
+ * encore parce qu'une réponse manque (meublé ou non, qui publie) n'est pas exclu : il apparaîtra avec sa valeur au
+ * choix de la personne, et l'envoi oublie de toute façon un champ caché (champsDepuisModele).
+ */
+function exclu(m: ModeleAnnonce, champ: ChampLisible): boolean {
   if (champ === 'location') {
-    return m.furnished === true;
+    return m.furnished === false;
   }
   if (champ === 'agent_commission') {
-    return avecCommission(m);
+    return m.publisher === 'proprietaire' || pasAuMois(m);
   }
   if (DU_MOIS.includes(champ)) {
-    return auMois(m);
+    return pasAuMois(m);
   }
-  return DE_LA_NUIT.includes(champ) ? aLaNuit(m) : true;
+  return DE_LA_NUIT.includes(champ) && pasALaNuit(m);
 }
 
 /**
@@ -112,9 +119,9 @@ export function appliquerLecture(
     }
   }
 
-  // Avec le modèle obtenu, un champ que le formulaire cache retrouve sa valeur et sa marque d'avant.
+  // Avec le modèle obtenu, un champ exclu retrouve sa valeur et sa marque d'avant.
   for (const champ of [...remplis]) {
-    if (champ !== 'equipments' && !affiche(suivant, champ)) {
+    if (champ !== 'equipments' && exclu(suivant, champ)) {
       (suivant as unknown as Record<string, unknown>)[champ] = modele[champ];
       if (marques.champs[champ] === undefined) {
         delete champs[champ];
