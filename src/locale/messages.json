@@ -615,7 +615,7 @@
     "comment.publier.texte": "Propriétaire ou agent, publiez votre logement en cinq étapes depuis votre téléphone. Notre équipe relit chaque annonce avant sa mise en ligne. Tous les 14 jours, un SMS vous demande si le logement est toujours libre.",
     "conditions.titre": "Conditions d'utilisation",
     "simples.provisoire": "Texte provisoire : la version définitive sera fournie par l'équipe.",
-    "conditions.intro": "BailleurNet aide à trouver un logement à louer à Yaoundé, au mois ou à la nuit, et vous met en relation avec les propriétaires et les agents. En utilisant le site, vous acceptez les règles ci-dessous.",
+    "conditions.intro": "BailleurNet aide à trouver un logement à louer au Cameroun, au mois ou à la nuit, et vous met en relation avec les propriétaires et les agents. En utilisant le site, vous acceptez les règles ci-dessous.",
     "conditions.annonces": "Les annonces",
     "conditions.annonces.texte": "Chaque annonce est relue par notre équipe avant sa mise en ligne. Celui qui la publie s'engage à décrire le logement tel qu'il est, avec son vrai prix et ses vraies photos.",
     "conditions.visite.texte": "Il est interdit de demander de l'argent pour une visite. Si cela vous arrive, signalez l'annonce : notre équipe traite ces signalements en premier.",
@@ -760,11 +760,14 @@
     "pagination.precedente": "Précédente",
     "pagination.position": "Page {$INTERPOLATION} sur {$INTERPOLATION_1}",
     "pagination.suivante": "Suivante",
-    "pied.quartiers": "Quartiers",
+    "pied.quartiers": "Quartiers à Yaoundé",
+    "pied.villes": "Villes",
     "pied.apropos": "À propos",
     "pied.conditions": "Conditions d'utilisation",
     "pied.confidentialite": "Confidentialité",
+    "pied.installer": "Installer l'application",
     "pied.langue": "Langue",
+    "pied.lieu": "BailleurNet, Cameroun",
     "rangee.toutVoir": "Tout voir{$START_TAG_SPAN} : {$INTERPOLATION}{$CLOSE_TAG_SPAN}"
   }
 }

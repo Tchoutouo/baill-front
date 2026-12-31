@@ -54,6 +54,7 @@ describe('Pages simples', () => {
     expect(texte(el.querySelector('h1'))).toBe("Conditions d'utilisation");
     expect(texte(el.querySelector('.provisoire'))).toBe(PROVISOIRE);
     const tout = texte(el);
+    expect(tout).toContain('BailleurNet aide à trouver un logement à louer au Cameroun, au mois ou à la nuit');
     expect(tout).toContain('Chaque annonce est relue par notre équipe avant sa mise en ligne.');
     expect(tout).toContain("Il est interdit de demander de l'argent pour une visite.");
     expect(tout).toContain('Un seul compte par numéro de téléphone, vérifié par SMS.');
