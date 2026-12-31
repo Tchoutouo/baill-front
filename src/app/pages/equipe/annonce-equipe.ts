@@ -178,7 +178,7 @@ export class PageAnnonceEquipe {
       return null;
     }
     const a = this.annonce.value();
-    return ficheApercu(a, this.referentiel.quartier(a.quartier), this.referentiel.equipements());
+    return ficheApercu(a, a.quartier === null ? undefined : this.referentiel.quartier(a.ville, a.quartier), this.referentiel.equipements());
   });
 
   protected readonly bailleur = computed(() => {
@@ -424,7 +424,7 @@ export class PageAnnonceEquipe {
       case 'type':
         return nomType(v as TypeLogement);
       case 'quartier':
-        return this.referentiel.nomQuartier(String(v)) ?? String(v);
+        return this.annonce.hasValue() ? (this.referentiel.nomQuartier(this.annonce.value().ville, String(v)) ?? String(v)) : String(v);
       case 'furnished':
         return v ? $localize`:@@equipe.oui:Oui` : $localize`:@@equipe.non:Non`;
       case 'publisher':

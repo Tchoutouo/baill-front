@@ -24,6 +24,7 @@ import { nombre, prix } from '../../regles/prix';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 import { Pagination } from '../../ui/pagination/pagination';
 import { Introuvable } from '../introuvable/introuvable';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 const ENTIER = /^\d+$/;
 
@@ -61,7 +62,7 @@ export class QuartierPage {
 
   protected readonly ressource = rxResource({
     params: () => this.quartier(),
-    stream: ({ params }) => this.api.quartier(params).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
+    stream: ({ params }) => this.api.quartier(VILLE_PAR_DEFAUT, params).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
   protected readonly q = computed(() => (this.ressource.hasValue() ? this.ressource.value() : null));
   protected readonly erreur = computed(() => (this.ressource.status() === 'error' ? erreurDepuis(this.ressource.error()) : null));
@@ -112,7 +113,7 @@ export class QuartierPage {
     if (!q?.parent) {
       return null;
     }
-    return this.referentiel.nomQuartier(q.parent) ?? q.neighbors.find((v) => v.slug === q.parent)?.name ?? null;
+    return this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, q.parent) ?? q.neighbors.find((v) => v.slug === q.parent)?.name ?? null;
   });
 
   constructor() {

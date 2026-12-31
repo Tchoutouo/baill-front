@@ -36,7 +36,7 @@ describe('AnnoncesApi', () => {
   it('quartier : GET /villes/yaounde/quartiers/{slug}', () => {
     const { api, ctrl } = monter();
     let nom = '';
-    api.quartier('ngoa-ekelle').subscribe((q) => (nom = q.name));
+    api.quartier('yaounde', 'ngoa-ekelle').subscribe((q) => (nom = q.name));
     const requete = ctrl.expectOne(`${BASE}/villes/yaounde/quartiers/ngoa-ekelle`);
     expect(requete.request.method).toBe('GET');
     requete.flush({ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé', map: null, parent: null, neighbors: [], stats: null });

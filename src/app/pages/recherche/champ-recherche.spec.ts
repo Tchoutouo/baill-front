@@ -24,6 +24,7 @@ const COMPRIS: Comprehension = {
   },
   source: 'regles',
   tabs: { mois: 12, nuit: 1 },
+  ville: 'yaounde',
 };
 
 interface Montage {
@@ -89,7 +90,7 @@ describe('ChampRecherche', () => {
     taper(e, 'chambre à Melen');
     e.querySelector('form')!.requestSubmit();
     await fixture.whenStable();
-    expect(comprendre).toHaveBeenCalledWith('chambre à Melen');
+    expect(comprendre).toHaveBeenCalledWith('chambre à Melen', 'yaounde');
     expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { q: 'chambre à Melen', periode: 'mois', quartier: 'melen' } });
   });
 
@@ -177,7 +178,7 @@ describe('ChampRecherche', () => {
     bouton(e, 'Appartement à Odza avec forage')!.click();
     await fixture.whenStable();
     expect(e.querySelector('input')!.value).toBe('Appartement à Odza avec forage');
-    expect(comprendre).toHaveBeenCalledWith('Appartement à Odza avec forage');
+    expect(comprendre).toHaveBeenCalledWith('Appartement à Odza avec forage', 'yaounde');
   });
 
   it('sans exemples par défaut', async () => {

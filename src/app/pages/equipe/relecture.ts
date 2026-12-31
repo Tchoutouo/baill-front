@@ -108,7 +108,7 @@ export class Relecture {
   }
 
   protected quartier(a: AnnonceEquipe): string {
-    return this.referentiel.nomQuartier(a.quartier) ?? a.quartier;
+    return a.quartier_propose ?? (a.quartier === null ? '' : (this.referentiel.nomQuartier(a.ville, a.quartier) ?? a.quartier));
   }
 
   /** Depuis la proposition pour des modifications, depuis l'envoi pour une annonce nouvelle. */

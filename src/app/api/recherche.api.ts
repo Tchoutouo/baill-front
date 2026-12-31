@@ -10,7 +10,8 @@ export class RechercheApi {
   private readonly base = inject(API_BASE);
 
   /** Les filtres compris dans une phrase, et le nombre d'annonces par onglet. */
-  comprendre(phrase: string): Observable<Comprehension> {
-    return this.http.post<Comprehension>(`${this.base}/recherche/comprendre`, { phrase, ville: 'yaounde' });
+  /** La ville nommée dans la phrase l'emporte sur `ville` ; la réponse dit celle utilisée. */
+  comprendre(phrase: string, ville: string): Observable<Comprehension> {
+    return this.http.post<Comprehension>(`${this.base}/recherche/comprendre`, { phrase, ville });
   }
 }

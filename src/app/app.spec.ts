@@ -17,7 +17,7 @@ async function monter(routes: Routes = []): Promise<HTMLElement> {
     providers: [
       provideRouter(routes),
       { provide: LOCALE_ID, useValue: 'fr' },
-      { provide: ReferentielService, useValue: { quartiersCarte: signal([]) } },
+      { provide: ReferentielService, useValue: { quartiersCarteDe: () => signal([]) } },
       { provide: SessionService, useValue: { verifierSession, utilisateur: signal(null) } },
     ],
   });

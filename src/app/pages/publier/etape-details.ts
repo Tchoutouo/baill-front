@@ -6,6 +6,7 @@ import { estAnglais } from '../../regles/langue';
 import { AVerifier } from './a-verifier';
 import { messageDe } from './choix';
 import { SuiviLecture } from './suivi-lecture';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /**
  * Le titre proposé (type, meublé, quartier) remplit le titre tant que la personne n'y a pas touché : à chaque nouvelle
@@ -15,7 +16,7 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
   const referentiel = inject(ReferentielService);
   const proposition = computed(() => {
     const quartier = champs.quartier().value();
-    return titrePropose(champs.type().value(), champs.furnished().value(), quartier === null ? null : referentiel.nomQuartier(quartier));
+    return titrePropose(champs.type().value(), champs.furnished().value(), quartier === null ? null : referentiel.nomQuartier(VILLE_PAR_DEFAUT, quartier));
   });
   let precedente: string | null = null;
   effect(() => {

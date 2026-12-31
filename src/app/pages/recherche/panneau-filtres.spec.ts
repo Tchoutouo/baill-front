@@ -6,7 +6,7 @@ import { FILTRES_VIDES } from '../../regles/filtres-url';
 import { PanneauFiltres, SectionFiltres } from './panneau-filtres';
 
 function quartier(slug: string, name: string): Quartier {
-  return { slug, name, map: null, parent: null, neighbors: [], stats: null };
+  return { slug, name, aliases: [], map: null, parent: null, neighbors: [], stats: null };
 }
 
 const QUARTIERS = [quartier('melen', 'Melen'), quartier('obili', 'Obili'), quartier('etoa-meki', 'Étoa-Meki'), quartier('bastos', 'Bastos')];
@@ -38,7 +38,7 @@ describe('PanneauFiltres', () => {
         {
           provide: ReferentielService,
           useValue: {
-            quartiers: signal(QUARTIERS),
+            quartiersDe: () => signal(QUARTIERS),
             equipements: signal(EQUIPEMENTS),
             libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
             chargerEquipements,

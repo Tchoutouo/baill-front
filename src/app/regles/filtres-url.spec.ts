@@ -163,6 +163,7 @@ describe('rechercheDepuisComprehension', () => {
     },
     source: 'regles',
     tabs,
+    ville: 'yaounde',
   });
 
   it('depuis « comprendre »', () => {

@@ -7,6 +7,7 @@ import { auMois, carteApercu, ModeleAnnonce } from '../../regles/annonce-form';
 import { pourSaisie } from '../../regles/telephone';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 import { messageDe } from './choix';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /**
  * Étape 5 : les numéros (celui du compte par défaut), l'accord pour les donner, et l'annonce telle que les visiteurs la
@@ -148,7 +149,7 @@ export class EtapeContact {
   protected readonly periode = computed(() => (auMois(this.modele()) ? 'mois' : 'nuit'));
   protected readonly carte = computed(() => {
     const m = this.modele();
-    const nom = m.quartier === null ? '' : (this.referentiel.nomQuartier(m.quartier) ?? '');
+    const nom = m.quartier === null ? '' : (this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, m.quartier) ?? '');
     return carteApercu(m, nom, this.couverture());
   });
 

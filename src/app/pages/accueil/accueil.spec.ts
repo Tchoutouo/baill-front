@@ -21,7 +21,8 @@ function carte(n: number, periode: 'mois' | 'nuit'): Carte {
     type: 'studio',
     furnished: periode === 'nuit',
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: periode === 'mois' ? 30000 : null,
     entry_total: periode === 'mois' ? 90000 : null,
@@ -43,8 +44,8 @@ function page(n: number, periode: 'mois' | 'nuit'): PageRecherche {
 }
 
 const QUARTIERS: Quartier[] = [
-  { slug: 'melen', name: 'Melen', map: { x: 1, y: 1 }, parent: null, neighbors: [], stats: { mois: { count: 14, median: null }, nuit: { count: 2, median: null } } },
-  { slug: 'bastos', name: 'Bastos', map: { x: 2, y: 2 }, parent: null, neighbors: [], stats: { mois: { count: 3, median: null }, nuit: { count: 5, median: null } } },
+  { slug: 'melen', name: 'Melen', aliases: [], map: { x: 1, y: 1 }, parent: null, neighbors: [], stats: { mois: { count: 14, median: null }, nuit: { count: 2, median: null } } },
+  { slug: 'bastos', name: 'Bastos', aliases: [], map: { x: 2, y: 2 }, parent: null, neighbors: [], stats: { mois: { count: 3, median: null }, nuit: { count: 5, median: null } } },
 ];
 
 interface Options {
@@ -84,7 +85,7 @@ async function monter(options: Options = {}): Promise<{ fixture: ComponentFixtur
       { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
       { provide: AnnoncesApi, useValue: { rechercher } },
       { provide: RechercheApi, useValue: { comprendre: vi.fn() } },
-      { provide: ReferentielService, useValue: { quartiers: signal(options.quartiers ?? QUARTIERS) } },
+      { provide: ReferentielService, useValue: { quartiersDe: () => signal(options.quartiers ?? QUARTIERS) } },
       ...(options.autres ?? []),
     ],
   });

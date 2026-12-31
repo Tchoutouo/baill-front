@@ -1,58 +1,115 @@
-import { httpResource } from '@angular/common/http';
-import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
+import { httpResource, HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable, Injector, LOCALE_ID, runInInjectionContext, Signal, signal, untracked } from '@angular/core';
 import { API_BASE } from '../config';
 import { ordreAlphabetique } from '../regles/quartiers';
-import { Equipement, Quartier } from './modeles';
+import { Equipement, Quartier, Ville } from './modeles';
 
 function donnees<T>(reponse: unknown): T[] {
   const data = (reponse as { data?: unknown } | null)?.data;
   return Array.isArray(data) ? (data as T[]) : [];
 }
 
-/** Les quartiers de Yaoundé et les équipements, chargés une fois par instance de l'app. */
+/** Une ville et ses quartiers, chargés à la première demande. */
+interface ListeDeVille {
+  ressource: HttpResourceRef<Quartier[] | undefined>;
+  quartiers: Signal<Quartier[]>;
+  carte: Signal<Quartier[]>;
+  erreur: Signal<boolean>;
+}
+
+/**
+ * Les villes ouvertes, les quartiers de chaque ville et les équipements : chaque liste est chargée à sa première
+ * demande, une fois par instance de l'app (une fois par ville pour les quartiers).
+ */
 @Injectable({ providedIn: 'root' })
 export class ReferentielService {
   private readonly base = inject(API_BASE);
+  private readonly injector = inject(Injector);
   private readonly anglais = inject(LOCALE_ID).toLowerCase().startsWith('en');
   private readonly equipementsDemandes = signal(false);
-
-  private readonly ressourceQuartiers = httpResource<Quartier[]>(() => `${this.base}/villes/yaounde/quartiers`, {
-    parse: (r) => donnees<Quartier>(r),
-  });
+  private readonly listes = new Map<string, ListeDeVille>();
 
   private readonly ressourceEquipements = httpResource<Equipement[]>(
     () => (this.equipementsDemandes() ? `${this.base}/equipements` : undefined),
     { parse: (r) => donnees<Equipement>(r) },
   );
 
-  readonly quartiers = computed<Quartier[]>(() => (this.ressourceQuartiers.hasValue() ? this.ressourceQuartiers.value() : []));
+  private listeDesVilles?: Signal<Ville[]>;
 
-  /** Les quartiers qui ont une pastille sur la carte, par ordre alphabétique. */
-  readonly quartiersCarte = computed<Quartier[]>(() =>
-    this.quartiers()
-      .filter((q) => q.map !== null && q.parent === null)
-      .sort((a, b) => ordreAlphabetique(a.name, b.name)),
-  );
+  /** Les villes ouvertes, demandées à la première lecture ; vide tant qu'elles ne sont pas venues. */
+  get villes(): Signal<Ville[]> {
+    this.listeDesVilles ??= this.creer(() => {
+      const ressource = httpResource<Ville[]>(() => `${this.base}/villes`, { parse: (r) => donnees<Ville>(r) });
+      return computed(() => (ressource.hasValue() ? ressource.value() : []));
+    });
+    return this.listeDesVilles;
+  }
 
   readonly equipements = computed<Equipement[]>(() => (this.ressourceEquipements.hasValue() ? this.ressourceEquipements.value() : []));
-
-  /** La liste des quartiers n'est pas venue : sans elle, on ne peut pas choisir le quartier d'une annonce. */
-  readonly erreurQuartiers = computed(() => this.ressourceQuartiers.status() === 'error');
 
   /** La liste des équipements n'est pas venue : l'annonce part sans, ils s'ajoutent plus tard. */
   readonly erreurEquipements = computed(() => this.ressourceEquipements.status() === 'error');
 
-  quartier(slug: string): Quartier | undefined {
-    return this.quartiers().find((q) => q.slug === slug);
+  ville(slug: string): Ville | undefined {
+    return this.villes().find((v) => v.slug === slug);
   }
 
-  nomQuartier(slug: string): string | null {
-    return this.quartier(slug)?.name ?? null;
+  /** Les quartiers de la liste de cette ville ; vide tant qu'ils ne sont pas venus. */
+  quartiersDe(ville: string): Signal<Quartier[]> {
+    return this.liste(ville).quartiers;
   }
 
-  /** Redemande la liste des quartiers (« Réessayer ») : sinon, elle n'est chargée qu'une fois par instance de l'app. */
-  rechargerQuartiers(): void {
-    this.ressourceQuartiers.reload();
+  /** Les quartiers de cette ville qui ont une pastille sur la carte, par ordre alphabétique. */
+  quartiersCarteDe(ville: string): Signal<Quartier[]> {
+    return this.liste(ville).carte;
+  }
+
+  /** La liste des quartiers de cette ville n'est pas venue : sans elle, on ne peut pas choisir le quartier d'une annonce. */
+  erreurQuartiers(ville: string): Signal<boolean> {
+    return this.liste(ville).erreur;
+  }
+
+  quartier(ville: string, slug: string): Quartier | undefined {
+    return this.quartiersDe(ville)().find((q) => q.slug === slug);
+  }
+
+  nomQuartier(ville: string, slug: string): string | null {
+    return this.quartier(ville, slug)?.name ?? null;
+  }
+
+  /** Redemande les quartiers d'une ville (« Réessayer ») : sinon, ils ne sont chargés qu'une fois par instance de l'app. */
+  rechargerQuartiers(ville: string): void {
+    this.liste(ville).ressource.reload();
+  }
+
+  /** La liste d'une ville, créée à sa première demande. */
+  private liste(ville: string): ListeDeVille {
+    let liste = this.listes.get(ville);
+    if (liste === undefined) {
+      liste = this.creer(() => {
+        const ressource = httpResource<Quartier[]>(() => `${this.base}/villes/${encodeURIComponent(ville)}/quartiers`, {
+          parse: (r) => donnees<Quartier>(r),
+        });
+        const quartiers = computed<Quartier[]>(() => (ressource.hasValue() ? ressource.value() : []));
+        return {
+          ressource,
+          quartiers,
+          carte: computed(() =>
+            quartiers()
+              .filter((q) => q.map !== null && q.parent === null)
+              .sort((a, b) => ordreAlphabetique(a.name, b.name)),
+          ),
+          erreur: computed(() => ressource.status() === 'error'),
+        };
+      });
+      this.listes.set(ville, liste);
+    }
+    return liste;
+  }
+
+  /** Une ressource créée à la demande, hors de tout contexte réactif (un computed, un gabarit), dans l'injecteur du service. */
+  private creer<T>(fabrique: () => T): T {
+    return untracked(() => runInInjectionContext(this.injector, fabrique));
   }
 
   chargerEquipements(): void {

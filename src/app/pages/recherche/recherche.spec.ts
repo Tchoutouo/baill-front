@@ -22,6 +22,7 @@ function quartier(slug: string, name: string, n: number): Quartier {
   return {
     slug,
     name,
+    aliases: [],
     map: { x: n, y: n },
     parent: null,
     neighbors: [],
@@ -44,7 +45,8 @@ function carte(n: number): Carte {
     type: 'chambre',
     furnished: false,
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: 30000,
     entry_total: 90000,
@@ -96,10 +98,10 @@ describe('Recherche', () => {
         {
           provide: ReferentielService,
           useValue: {
-            quartiers,
-            quartiersCarte: signal(options.carte ?? QUARTIERS),
+            quartiersDe: () => quartiers,
+            quartiersCarteDe: () => signal(options.carte ?? QUARTIERS),
             equipements: signal([]),
-            nomQuartier: (slug: string) => quartiers().find((q) => q.slug === slug)?.name ?? null,
+            nomQuartier: (_ville: string, slug: string) => quartiers().find((q) => q.slug === slug)?.name ?? null,
             libelleEquipement: () => null,
             chargerEquipements: vi.fn(),
           },

@@ -40,7 +40,8 @@ function donnees(changes: Partial<DonneesFiche> = {}): DonneesFiche {
     type: 'studio',
     furnished: true,
     publisher: 'proprietaire',
-    quartier: { slug: 'bastos', name: 'Bastos', map: { x: 300, y: 146 } },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'bastos', name: 'Bastos', status: 'valide', map: { x: 300, y: 146 } },
     photo: photo(1),
     price_month: null,
     entry_total: null,
@@ -84,7 +85,8 @@ function carte(n: number): Carte {
     type: 'studio',
     furnished: true,
     publisher: 'proprietaire',
-    quartier: { slug: 'bastos', name: 'Bastos' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'bastos', name: 'Bastos', status: 'valide' },
     photo: null,
     price_month: null,
     entry_total: null,
@@ -351,7 +353,7 @@ describe('Fiche', () => {
   });
 
   it('sans position sur la carte : pas de mini-carte', async () => {
-    configurer({ donnees: donnees({ quartier: { slug: 'nkolbisson', name: 'Nkolbisson', map: null } }) });
+    configurer({ donnees: donnees({ quartier: { slug: 'nkolbisson', name: 'Nkolbisson', status: 'valide', map: null } }) });
     const el = await ouvrir(CHEMIN);
     expect(el.querySelector('bn-mini-carte')).toBeNull();
     expect(texte(el, '.adresse')).toBe("L'adresse exacte vous est donnée par le propriétaire.");

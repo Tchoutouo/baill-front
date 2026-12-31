@@ -51,6 +51,9 @@ function annonce(changements: Partial<AnnonceBailleur> = {}): AnnonceBailleur {
     furnished: true,
     type: 'studio',
     quartier: 'bastos',
+    quartier_propose: null,
+    ville: 'yaounde',
+    quartier_status: 'valide',
     landmark: null,
     price_month: 25000,
     advance_months: 2,
@@ -286,10 +289,10 @@ describe('annonce-form', () => {
 
   it("aperçu de la fiche pour l'équipe", () => {
     const a = annonceEquipe({ equipments: ['forage', 'inconnu'] });
-    const melen: Quartier = { slug: 'melen', name: 'Melen', map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
+    const melen: Quartier = { slug: 'melen', name: 'Melen', aliases: [], map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
     const f = ficheApercu(a, melen, EQUIPEMENTS);
     expect(f.publisher_info).toEqual({ kind: 'proprietaire', first_name: 'Brice', initial: 'T', member_since: '2026-03-10T09:00:00+01:00' });
-    expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', map: { x: 40, y: 52 } });
+    expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', status: 'valide', map: { x: 40, y: 52 } });
     // Toutes les photos de la version proposée ; la première est la couverture.
     expect(f.photos).toEqual(a.photos);
     expect(f.photo).toEqual(a.photos[0]);
@@ -299,7 +302,7 @@ describe('annonce-form', () => {
 
     // Sans quartier connu ni nom de famille : le slug, pas de carte, pas d'initiale.
     const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, []);
-    expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', map: null });
+    expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', status: 'valide', map: null });
     expect(g.publisher_info.initial).toBeNull();
     expect(g.photo).toBeNull();
   });

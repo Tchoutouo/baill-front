@@ -14,6 +14,7 @@ import { CarteInstaller } from '../../ui/carte-installer/carte-installer';
 import { Icone } from '../../ui/icone/icone';
 import { Rangee } from '../../ui/rangee/rangee';
 import { ChampRecherche } from '../recherche/champ-recherche';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /**
  * L'accueil : la recherche, les quartiers, les deux rangées, le bandeau de la visite gratuite, l'encadré des bailleurs
@@ -32,7 +33,7 @@ export class Accueil {
   private readonly horsLigne = inject(HorsLigneService);
   private readonly navigateur = isPlatformBrowser(inject(PLATFORM_ID));
 
-  protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiers()));
+  protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiersDe(VILLE_PAR_DEFAUT)()));
   protected readonly nuit = this.rangee('nuit');
   protected readonly mois = this.rangee('mois');
   /** Dans le navigateur, quand les deux rangées échouent : les fiches gardées pour être relues sans connexion. */

@@ -17,6 +17,7 @@ import {
 import { FormValueControl } from '@angular/forms/signals';
 import { ReferentielService } from '../../api/referentiel.service';
 import { ordreAlphabetique, sansAccents } from '../../regles/quartiers';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 interface Entree {
   slug: string;
@@ -191,10 +192,10 @@ export class ChoixQuartier implements FormValueControl<string | null> {
   /** Le quartier mis en avant par les flèches, que Entrée choisit. */
   protected readonly actif = signal<string | null>(null);
 
-  protected readonly panne = this.referentiel.erreurQuartiers;
+  protected readonly panne = this.referentiel.erreurQuartiers(VILLE_PAR_DEFAUT);
 
   protected readonly tous = computed<Entree[]>(() =>
-    [...this.referentiel.quartiers()]
+    [...this.referentiel.quartiersDe(VILLE_PAR_DEFAUT)()]
       .sort((a, b) => ordreAlphabetique(a.name, b.name))
       .map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
   );
@@ -219,7 +220,7 @@ export class ChoixQuartier implements FormValueControl<string | null> {
   }
 
   protected recharger(): void {
-    this.referentiel.rechargerQuartiers();
+    this.referentiel.rechargerQuartiers(VILLE_PAR_DEFAUT);
   }
 
   focus(options?: FocusOptions): void {

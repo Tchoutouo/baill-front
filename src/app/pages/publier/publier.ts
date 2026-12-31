@@ -50,6 +50,7 @@ import { EtapePhotos } from './etape-photos';
 import { EtapePrix } from './etape-prix';
 import { FilePhotos } from './file-photos';
 import { SuiviLecture } from './suivi-lecture';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /** Le délai sans changement avant d'écrire le brouillon. */
 const PAUSE_BROUILLON = 500;
@@ -325,7 +326,7 @@ export class Publier {
   private poserLecture(lecture: Lecture, avecPhotos: boolean): void {
     const avant = this.modele();
     const quartier = avant.quartier;
-    const titreAuto = titrePropose(avant.type, avant.furnished, quartier === null ? null : this.referentiel.nomQuartier(quartier));
+    const titreAuto = titrePropose(avant.type, avant.furnished, quartier === null ? null : this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, quartier));
     const r = appliquerLecture(avant, lecture, this.suivi.marques(), titreAuto);
     let marques = r.marques;
     // La couverture proposée passe en premier, sauf si la personne a choisi la sienne.

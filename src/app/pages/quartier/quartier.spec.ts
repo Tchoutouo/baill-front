@@ -23,7 +23,8 @@ function carte(n: number): Carte {
     type: 'chambre',
     furnished: false,
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: 30000,
     entry_total: 90000,
@@ -41,6 +42,7 @@ function melen(champs: Partial<Quartier> = {}): Quartier {
   return {
     slug: 'melen',
     name: 'Melen',
+    aliases: [],
     map: { x: 180, y: 304 },
     parent: null,
     neighbors: [
@@ -52,7 +54,7 @@ function melen(champs: Partial<Quartier> = {}): Quartier {
   };
 }
 
-const obili: Quartier = { slug: 'obili', name: 'Obili', map: null, parent: 'melen', neighbors: [{ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé' }], stats: null };
+const obili: Quartier = { slug: 'obili', name: 'Obili', aliases: [], map: null, parent: 'melen', neighbors: [{ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé' }], stats: null };
 
 function resultats(cartes: Carte[], meta: Partial<PageRecherche['meta']> = {}): PageRecherche {
   return {
@@ -70,7 +72,7 @@ const tic = () => new Promise((r) => setTimeout(r));
 const texte = (el: Element | null | undefined) => el?.textContent?.replace(/[ \t\n\r]+/g, ' ').trim() ?? '';
 
 describe('QuartierPage', () => {
-  let quartierApi: ReturnType<typeof vi.fn<(slug: string) => Observable<Quartier>>>;
+  let quartierApi: ReturnType<typeof vi.fn<(ville: string, slug: string) => Observable<Quartier>>>;
   let rechercher: ReturnType<typeof vi.fn<(f: Filtres, page: number) => Observable<PageRecherche>>>;
   let init: ResponseInit;
   let harness: RouterTestingHarness | undefined;
@@ -85,7 +87,7 @@ describe('QuartierPage', () => {
     } = {},
   ): void {
     const quartiers = options.quartiers ?? { melen: melen() };
-    quartierApi = vi.fn((slug: string) => {
+    quartierApi = vi.fn((_ville: string, slug: string) => {
       if (options.erreur) {
         return throwError(() => options.erreur);
       }
@@ -107,7 +109,7 @@ describe('QuartierPage', () => {
           withComponentInputBinding(),
         ),
         { provide: AnnoncesApi, useValue: { quartier: quartierApi, rechercher } },
-        { provide: ReferentielService, useValue: { nomQuartier: (slug: string) => noms[slug] ?? null } },
+        { provide: ReferentielService, useValue: { nomQuartier: (_ville: string, slug: string) => noms[slug] ?? null } },
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
         { provide: LOCALE_ID, useValue: 'fr' },
         { provide: RESPONSE_INIT, useValue: init },
@@ -133,6 +135,7 @@ describe('QuartierPage', () => {
   it('titre, texte et annonces du quartier', async () => {
     configurer();
     const el = await ouvrir('/yaounde/melen');
+    expect(quartierApi).toHaveBeenCalledWith('yaounde', 'melen');
     expect(texte(el.querySelector('h1'))).toBe('Logements à louer à Melen, Yaoundé');
     const intro = texte(el.querySelector('.intro'));
     expect(intro).toContain('Chambres, studios, appartements et meublés à louer à Melen.');

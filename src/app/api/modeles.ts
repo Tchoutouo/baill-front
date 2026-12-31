@@ -13,6 +13,8 @@ export type SourceAnnonce = 'formulaire' | 'assistant' | 'whatsapp';
 /** D'où vient la valeur d'un champ lu : dite dans le message, vue sur les photos, ou proposée par l'aide. */
 export type SourceChamp = 'dit' | 'vu' | 'propose';
 export type MotifAlerte = 'numero_maison' | 'plaque' | 'personne' | 'document' | 'floue' | 'sombre';
+/** Un quartier de la liste, tapé par un bailleur en attente de l'équipe, ou refusé par elle. */
+export type StatutQuartier = 'valide' | 'propose' | 'refuse';
 export type Decision =
   | 'accepte'
   | 'refuse'
@@ -45,6 +47,20 @@ export interface QuartierCourt {
   name: string;
 }
 
+export interface VilleCourte {
+  slug: string;
+  name: string;
+}
+
+/** Une ville ouverte (GET /villes), avec le nombre de ses annonces en ligne. */
+export interface Ville {
+  slug: string;
+  name: string;
+  has_map: boolean;
+  country: { code: string; name: string };
+  listings: number;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -57,7 +73,9 @@ export interface Carte {
   type: TypeLogement;
   furnished: boolean;
   publisher: Publieur;
-  quartier: QuartierCourt;
+  ville: VilleCourte;
+  /** Un quartier proposé ou refusé n'a ni page, ni chiffres, ni place sur la carte. */
+  quartier: QuartierCourt & { status: StatutQuartier };
   /** La couverture. */
   photo: PhotoCarte | null;
   price_month: number | null;
@@ -94,7 +112,7 @@ export interface Entree extends EntreeCalculee {
 
 export interface Fiche extends Omit<Carte, 'quartier' | 'stay'> {
   /** map : position du quartier ou de son quartier de rattachement. */
-  quartier: QuartierCourt & { map: Point | null };
+  quartier: QuartierCourt & { status: StatutQuartier; map: Point | null };
   description: string;
   landmark: string | null;
   photos: PhotoCarte[];
@@ -114,6 +132,8 @@ export interface StatsOnglet {
 export interface Quartier {
   slug: string;
   name: string;
+  /** Les autres façons d'écrire le nom, en minuscules. */
+  aliases: string[];
   map: Point | null;
   /** Slug du quartier de rattachement. */
   parent: string | null;
@@ -179,6 +199,8 @@ export interface Comprehension {
   filters: FiltresCompris;
   source: 'regles' | 'regles+ia';
   tabs: { mois: number; nuit: number };
+  /** La ville utilisée : celle nommée dans la phrase, sinon celle demandée. */
+  ville: string;
 }
 
 export interface User {
@@ -204,8 +226,12 @@ export interface ChampsAnnonce {
   publisher: Publieur;
   furnished: boolean;
   type: TypeLogement;
-  /** Slug du quartier. */
-  quartier: string;
+  /** Slug d'un quartier de la liste ; null quand le quartier est tapé. */
+  quartier: string | null;
+  /** Le nom d'un quartier hors de la liste, tapé par le bailleur ; null pour un quartier de la liste. */
+  quartier_propose: string | null;
+  /** À la création : la ville du quartier (Yaoundé sans ville). Une annonce ne change pas de ville. */
+  ville?: string;
   landmark: string | null;
   /** Jetons des photos, dans l'ordre. */
   photos: string[];
@@ -226,8 +252,12 @@ export interface ChampsAnnonce {
   source?: 'formulaire' | 'assistant';
 }
 
-export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos' | 'source'> {
+export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos' | 'source' | 'ville'> {
   photos: Photo[];
+  /** Le slug de la ville de l'annonce. */
+  ville: string;
+  /** L'état du quartier de la version proposée. */
+  quartier_status: StatutQuartier;
   source: SourceAnnonce;
   reference: string;
   slug: string;
@@ -280,6 +310,7 @@ export interface Tableau {
   en_attente: number;
   signalements_ouverts: number;
   contacts_semaine: number;
+  quartiers_proposes: number;
 }
 
 export interface MotifRefus {
@@ -326,6 +357,8 @@ export interface ChampsLus {
   location?: ChampLu<'mois' | 'nuit' | 'les_deux'>;
   type?: ChampLu<TypeLogement>;
   quartier?: ChampLu<string>;
+  /** La ville, quand le message en nomme une. */
+  ville?: ChampLu<string>;
   landmark?: ChampLu<string>;
   price_month?: ChampLu<number>;
   advance_months?: ChampLu<number>;

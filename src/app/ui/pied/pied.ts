@@ -5,6 +5,7 @@ import { AIDE_WHATSAPP } from '../../config';
 import { urlCourante } from '../../commun/url-courante';
 import { estAnglais, urlAutreLangue } from '../../regles/langue';
 import { lienAide } from '../../regles/whatsapp';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /** Le pied de page : les quartiers de la carte, les pages de BailleurNet, la langue. */
 @Component({
@@ -128,7 +129,7 @@ export class Pied {
   private readonly url = urlCourante();
 
   protected readonly anglais = estAnglais(this.locale);
-  protected readonly quartiers = this.referentiel.quartiersCarte;
+  protected readonly quartiers = this.referentiel.quartiersCarteDe(VILLE_PAR_DEFAUT);
   protected readonly lienLangue = computed(() => urlAutreLangue(this.url(), this.locale));
   protected readonly lienWhatsapp = lienAide(this.aide);
 }

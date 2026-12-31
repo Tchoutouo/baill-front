@@ -654,7 +654,7 @@ describe('Publier', () => {
 
   it("la liste des quartiers n'a pas pu venir : on le dit, avec « Réessayer », au lieu de « Vérifiez l'orthographe »", async () => {
     referentiel.quartiers.set([]);
-    referentiel.erreurQuartiers.set(true);
+    referentiel.erreur.set(true);
     await creerPage();
     expect(page()).toContain("La liste des quartiers n'a pas pu se charger.");
     expect(page()).not.toContain("Vérifiez l'orthographe");
@@ -665,7 +665,7 @@ describe('Publier', () => {
   it('détails : une liste des quartiers en panne ne fait pas dire que les équipements manquent', async () => {
     brouillon(4);
     referentiel.equipements.set([]);
-    referentiel.erreurQuartiers.set(true);
+    referentiel.erreur.set(true);
     await creerPage();
     expect(page()).toContain('Équipements');
     expect(page()).not.toContain("La liste des équipements n'a pas pu être chargée.");

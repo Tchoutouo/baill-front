@@ -3,6 +3,7 @@ import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche
 import { calculerEntree } from './calcul';
 import { nomTypeMeuble } from './etiquettes';
 import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
+import { VILLE_PAR_DEFAUT } from './villes';
 
 /** Comment se loue un meublé ; un logement non meublé se loue au mois. Ce choix n'existe que dans le front. */
 export type Location = 'mois' | 'nuit' | 'les_deux';
@@ -247,6 +248,7 @@ export function champsDepuisModele(m: ModeleAnnonce, tokens: string[]): ChampsAn
     furnished: m.furnished as boolean,
     type: m.type as TypeLogement,
     quartier: m.quartier as string,
+    quartier_propose: null,
     landmark: texte(m.landmark),
     photos: [...tokens],
     price_month: mois ? nombre(m.price_month) : null,
@@ -346,7 +348,13 @@ export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, eq
     type: a.type,
     furnished: a.furnished,
     publisher: a.publisher,
-    quartier: { slug: quartier?.slug ?? a.quartier, name: quartier?.name ?? a.quartier, map: quartier?.map ?? null },
+    ville: { slug: a.ville, name: a.ville },
+    quartier: {
+      slug: quartier?.slug ?? a.quartier ?? '',
+      name: quartier?.name ?? a.quartier_propose ?? a.quartier ?? '',
+      status: a.quartier_status,
+      map: quartier?.map ?? null,
+    },
     photo: a.photos[0] ?? null,
     price_month: a.price_month,
     entry_total: a.entry?.total ?? null,
@@ -397,7 +405,8 @@ export function carteApercu(m: ModeleAnnonce, nomQuartier: string, photo: PhotoC
     type: m.type ?? 'chambre',
     furnished: m.furnished === true,
     publisher: m.publisher ?? 'proprietaire',
-    quartier: { slug: m.quartier ?? '', name: nomQuartier },
+    ville: { slug: VILLE_PAR_DEFAUT, name: 'Yaoundé' },
+    quartier: { slug: m.quartier ?? '', name: nomQuartier, status: 'valide' },
     photo,
     price_month: loyer,
     entry_total: entree?.total ?? null,

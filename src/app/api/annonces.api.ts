@@ -53,8 +53,8 @@ export class AnnoncesApi {
   }
 
   /** Un quartier de Yaoundé, ses voisins et ses chiffres. */
-  quartier(slug: string): Observable<Quartier> {
-    return this.http.get<Quartier>(`${this.base}/villes/yaounde/quartiers/${encodeURIComponent(slug)}`);
+  quartier(ville: string, slug: string): Observable<Quartier> {
+    return this.http.get<Quartier>(`${this.base}/villes/${encodeURIComponent(ville)}/quartiers/${encodeURIComponent(slug)}`);
   }
 
   fiche(ref: string, dates?: { arrivee: string; depart: string }): Observable<Fiche> {

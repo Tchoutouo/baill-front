@@ -8,6 +8,7 @@ import { FILTRES_VIDES } from '../../regles/filtres-url';
 import { ordreAlphabetique, sansAccents } from '../../regles/quartiers';
 import { Icone } from '../../ui/icone/icone';
 import { iconeEquipement } from '../../ui/icone/icones';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 export type SectionFiltres = 'type' | 'meuble' | 'quartier' | 'prix' | 'dates' | 'equipement';
 
@@ -113,7 +114,7 @@ export class PanneauFiltres {
   protected readonly rechercheQuartier = signal('');
 
   protected readonly quartiers = computed(() =>
-    [...this.referentiel.quartiers()].sort((a, b) => ordreAlphabetique(a.name, b.name)).map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
+    [...this.referentiel.quartiersDe(VILLE_PAR_DEFAUT)()].sort((a, b) => ordreAlphabetique(a.name, b.name)).map((q) => ({ slug: q.slug, nom: q.name, cle: sansAccents(q.name) })),
   );
   private readonly cleRecherche = computed(() => sansAccents(this.rechercheQuartier().trim()));
 

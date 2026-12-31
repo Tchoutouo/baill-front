@@ -13,7 +13,7 @@ function monter(aide: string) {
       { provide: AIDE_WHATSAPP, useValue: aide },
       {
         provide: ReferentielService,
-        useValue: { quartiersCarte: signal([{ slug: 'bastos', name: 'Bastos' }, { slug: 'tsinga', name: 'Tsinga' }]) },
+        useValue: { quartiersCarteDe: () => signal([{ slug: 'bastos', name: 'Bastos' }, { slug: 'tsinga', name: 'Tsinga' }]) },
       },
     ],
   });

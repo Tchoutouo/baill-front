@@ -22,7 +22,7 @@ describe('TableauEquipe', () => {
   }
 
   it('quatre chiffres, avec des liens vers la relecture et les signalements', async () => {
-    tableau = vi.fn(() => of({ en_ligne: 120, en_attente: 4, signalements_ouverts: 2, contacts_semaine: 37 }));
+    tableau = vi.fn(() => of({ en_ligne: 120, en_attente: 4, signalements_ouverts: 2, contacts_semaine: 37, quartiers_proposes: 0 }));
     const el = await ouvrir();
     expect([...el.querySelectorAll('.chiffre')].map((c) => propre(c.textContent))).toEqual([
       '120 Annonces en ligne',
@@ -40,7 +40,7 @@ describe('TableauEquipe', () => {
     tableau = vi.fn(refusApi(0, 'reseau'));
     const el = await ouvrir();
     expect(propre(el.querySelector('[role="alert"]')?.textContent)).toContain("Le tableau n'a pas pu se charger.");
-    tableau.mockImplementation(() => of({ en_ligne: 1, en_attente: 0, signalements_ouverts: 0, contacts_semaine: 0 }));
+    tableau.mockImplementation(() => of({ en_ligne: 1, en_attente: 0, signalements_ouverts: 0, contacts_semaine: 0, quartiers_proposes: 0 }));
     bouton(el, 'Réessayer').click();
     await tic();
     expect(tableau).toHaveBeenCalledTimes(2);

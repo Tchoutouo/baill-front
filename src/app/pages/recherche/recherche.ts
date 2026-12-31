@@ -24,7 +24,7 @@ import { Carte, FiltreRetirable, Filtres, PageRecherche, Periode } from '../../a
 import { ReferentielService } from '../../api/referentiel.service';
 import { EcranService } from '../../commun/ecran';
 import { Seo } from '../../commun/seo.service';
-import { cleEtiquette, Etiquette, etiquettes, sansEtiquette, sansFiltre, titreRecherche } from '../../regles/etiquettes';
+import { cleEtiquette, Etiquette, etiquettes, NomsReferentiel, sansEtiquette, sansFiltre, titreRecherche } from '../../regles/etiquettes';
 import { Recherche as Criteres, paramsDepuisRecherche, rechercheDepuisParams } from '../../regles/filtres-url';
 import { nombre } from '../../regles/prix';
 import { quartiersPopulaires } from '../../regles/quartiers';
@@ -35,6 +35,7 @@ import { Icone } from '../../ui/icone/icone';
 import { Pagination } from '../../ui/pagination/pagination';
 import { ChampRecherche } from './champ-recherche';
 import { PanneauFiltres, SectionFiltres } from './panneau-filtres';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 interface PanneauQuartier {
   nom: string;
@@ -91,14 +92,20 @@ export class Recherche {
   });
   protected readonly enPanne = computed(() => this.resultats.status() === 'error');
 
-  protected readonly etiquettes = computed(() => etiquettes(this.recherche(), this.referentiel, this.locale));
+  /** Les noms des quartiers de la ville de la recherche et des équipements, pour les étiquettes. */
+  private readonly noms: NomsReferentiel = {
+    nomQuartier: (slug) => this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, slug),
+    libelleEquipement: (code) => this.referentiel.libelleEquipement(code),
+  };
+
+  protected readonly etiquettes = computed(() => etiquettes(this.recherche(), this.noms, this.locale));
   protected readonly nombreFiltres = computed(() => this.etiquettes().filter((e) => e.cle !== 'nc').length);
-  protected readonly titre = computed(() => titreRecherche(this.recherche(), (slug) => this.referentiel.nomQuartier(slug)));
+  protected readonly titre = computed(() => titreRecherche(this.recherche(), (slug) => this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, slug)));
 
   /** Une partie de la phrase n'a pas été comprise et aucun quartier n'est choisi : les quartiers les plus fournis. */
   protected readonly raccourcis = computed(() => {
     const r = this.recherche();
-    return r.nc !== null && r.filtres.quartier.length === 0 ? quartiersPopulaires(this.referentiel.quartiers()) : [];
+    return r.nc !== null && r.filtres.quartier.length === 0 ? quartiersPopulaires(this.referentiel.quartiersDe(VILLE_PAR_DEFAUT)()) : [];
   });
 
   protected readonly dates = computed(() => {
@@ -128,7 +135,7 @@ export class Recherche {
   });
 
   /** Les quartiers qui ont une place sur la carte ; aucun dans une ville sans carte. */
-  protected readonly quartiersCarte = this.referentiel.quartiersCarte;
+  protected readonly quartiersCarte = this.referentiel.quartiersCarteDe(VILLE_PAR_DEFAUT);
 
   /** Au téléphone, la liste ou la carte ; sur ordinateur les deux sont côte à côte. */
   protected readonly vue = signal<'liste' | 'carte'>('liste');
@@ -148,7 +155,7 @@ export class Recherche {
     if (slug === null || this.vue() !== 'carte' || this.enPanne()) {
       return null;
     }
-    const nom = this.referentiel.nomQuartier(slug) ?? slug;
+    const nom = this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, slug) ?? slug;
     if (this.resultats.isLoading() || !this.resultats.hasValue()) {
       return { nom, chargement: true, total: 0, nombre: '', premiere: null };
     }
