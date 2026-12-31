@@ -14,7 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { erreurDepuis, estIndisponible, estIntrouvable } from '../../api/erreurs';
@@ -30,6 +30,7 @@ import { SITE_URL } from '../../config';
 import { NUITS_MAX } from '../../regles/calcul';
 import { joursEntre } from '../../regles/dates';
 import { nomType } from '../../regles/etiquettes';
+import { paramsVille } from '../../regles/filtres-url';
 import { plusGrande } from '../../regles/images';
 import { prix } from '../../regles/prix';
 import { Feuille } from '../../ui/feuille/feuille';
@@ -162,7 +163,12 @@ export class Fiche {
   /** « Retour » sans page précédente dans le site : les résultats du quartier et de la période. */
   private readonly arbreRetour = computed(() => {
     const f = this.fiche();
-    return this.router.createUrlTree(['/recherche'], { queryParams: f ? { periode: this.periodeAffichee(), quartier: f.quartier.slug } : {} });
+    return this.router.createUrlTree(['/recherche'], { queryParams: f ? this.parametresRecherche(f) : {} });
+  });
+  /** Les résultats proches de cette annonce : sa ville, sa période et, s'il est de la liste, son quartier. */
+  protected readonly lienSimilaires = computed(() => {
+    const f = this.fiche();
+    return f ? this.parametresRecherche(f) : {};
   });
   protected readonly lienRetour = computed(() => this.location.prepareExternalUrl(this.router.serializeUrl(this.arbreRetour())));
 
@@ -266,6 +272,12 @@ export class Fiche {
     } catch {
       this.messages.afficher($localize`:@@fiche.lienNonCopie:Le lien n'a pas pu être copié.`, 'erreur');
     }
+  }
+
+  /** ?ville= (hors Yaoundé), la période, et le quartier seulement s'il est de la liste : la recherche refuse les autres. */
+  private parametresRecherche(f: DonneesFiche): Params {
+    const quartier = f.quartier.status === 'valide' ? { quartier: f.quartier.slug } : {};
+    return { ...paramsVille(f.ville.slug), periode: this.periodeAffichee(), ...quartier };
   }
 
   private descriptionSeo(f: DonneesFiche, periode: Periode): string {

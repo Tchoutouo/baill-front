@@ -11,7 +11,7 @@
               &ngsp;<span i18n="@@quartier.mediane">Loyer médian&nbsp;: {{ m }} par mois.</span>
             }
           } @else if (nomParent(); as parent) {
-            &ngsp;<span i18n="@@quartier.rattache">Ce quartier est compté avec <a [routerLink]="['/yaounde', q.parent]">{{ parent }}</a> sur la carte.</span>
+            &ngsp;<span i18n="@@quartier.rattache">Ce quartier est compté avec <a [routerLink]="['/', ville(), q.parent]">{{ parent }}</a> sur la carte.</span>
           }
         </p>
         <p i18n="@@quartier.relues">Les annonces sont relues par notre équipe, et la visite est toujours gratuite.</p>
@@ -20,13 +20,13 @@
 
     <section class="annonces" [attr.aria-busy]="annonces.isLoading()">
       <nav class="onglets" aria-label="Au mois ou à la nuit" i18n-aria-label="@@recherche.onglets">
-        <a [routerLink]="['/yaounde', q.slug]" [attr.aria-current]="periodeAffichee() === 'mois' ? 'page' : null"
+        <a [routerLink]="['/', ville(), q.slug]" [attr.aria-current]="periodeAffichee() === 'mois' ? 'page' : null"
           ><span i18n="@@recherche.ongletMois">Au mois</span>
           @if (nombreOnglet('mois'); as n) {
             &ngsp;<span class="nombre-onglet">{{ n }}</span>
           }
         </a>
-        <a [routerLink]="['/yaounde', q.slug]" [queryParams]="{ periode: 'nuit' }" [attr.aria-current]="periodeAffichee() === 'nuit' ? 'page' : null"
+        <a [routerLink]="['/', ville(), q.slug]" [queryParams]="{ periode: 'nuit' }" [attr.aria-current]="periodeAffichee() === 'nuit' ? 'page' : null"
           ><span i18n="@@recherche.ongletNuit">À la nuit</span>
           @if (nombreOnglet('nuit'); as n) {
             &ngsp;<span class="nombre-onglet">{{ n }}</span>
@@ -56,7 +56,7 @@
         <p class="etat" aria-live="polite" i18n="@@quartier.chargementAnnonces">Chargement des annonces…</p>
       }
 
-      <a class="chercher" routerLink="/recherche" [queryParams]="{ periode: periodeAffichee(), quartier: q.slug }" i18n="@@quartier.chercher">Chercher à {{ q.name }} avec d'autres critères</a>
+      <a class="chercher" routerLink="/recherche" [queryParams]="lienRecherche()" i18n="@@quartier.chercher">Chercher à {{ q.name }} avec d'autres critères</a>
     </section>
 
     @if (q.neighbors.length > 0) {
@@ -64,7 +64,7 @@
         <h2 i18n="@@quartier.voisins">Quartiers voisins</h2>
         <ul>
           @for (v of q.neighbors; track v.slug) {
-            <li><a [routerLink]="['/yaounde', v.slug]">{{ v.name }}</a></li>
+            <li><a [routerLink]="['/', ville(), v.slug]">{{ v.name }}</a></li>
           }
         </ul>
       </section>

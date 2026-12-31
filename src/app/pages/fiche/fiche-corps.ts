@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, LOCALE_ID, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Equipement, Fiche, Periode, PhotoCarte } from '../../api/modeles';
+import { ReferentielService } from '../../api/referentiel.service';
 import { anciennete, ilYA } from '../../regles/dates';
 import { nomTypeMeuble } from '../../regles/etiquettes';
 import { estAnglais } from '../../regles/langue';
@@ -22,7 +24,7 @@ export function photosDeLaFiche(f: Fiche): PhotoCarte[] {
  */
 @Component({
   selector: 'bn-fiche-corps',
-  imports: [Galerie, VraiPrix, MiniCarte, Icone],
+  imports: [RouterLink, Galerie, VraiPrix, MiniCarte, Icone],
   templateUrl: './fiche-corps.html',
   styleUrl: './fiche-corps.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +39,7 @@ export class FicheCorps {
   readonly datesChangees = output<DatesSejour | null>();
 
   private readonly locale = inject(LOCALE_ID);
+  private readonly referentiel = inject(ReferentielService);
 
   protected readonly photos = computed(() => photosDeLaFiche(this.fiche()));
   protected readonly deuxPrix = computed(() => this.fiche().price_month !== null && this.fiche().price_night !== null);
@@ -45,10 +48,18 @@ export class FicheCorps {
     const quand = this.fiche().published_at;
     return quand ? $localize`:@@fiche.publie:Publié ${ilYA(quand, new Date(), this.locale)}:quand:` : null;
   });
-  protected readonly lieu = computed(() => {
+  /** La page du quartier, pour un quartier de la liste et hors des aperçus (on n'y quitte pas la page). */
+  protected readonly lienQuartier = computed(() => {
     const f = this.fiche();
-    return f.landmark ? `${f.quartier.name}, ${f.landmark}` : f.quartier.name;
+    return f.quartier.status === 'valide' && !this.apercu() ? ['/', f.ville.slug, f.quartier.slug] : null;
   });
+  /** Après le nom du quartier : « , Douala » et le repère. */
+  protected readonly suiteLieu = computed(() => {
+    const f = this.fiche();
+    return f.landmark ? `, ${f.ville.name}, ${f.landmark}` : `, ${f.ville.name}`;
+  });
+  /** La mini-carte, pour une ville qui a sa carte. */
+  protected readonly avecCarte = computed(() => this.referentiel.ville(this.fiche().ville.slug)?.has_map === true);
   protected readonly publieur = computed(() => {
     const p = this.fiche().publisher_info;
     return {

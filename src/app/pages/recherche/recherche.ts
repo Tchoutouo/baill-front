@@ -37,7 +37,7 @@ import { Icone } from '../../ui/icone/icone';
 import { Pagination } from '../../ui/pagination/pagination';
 import { ChampRecherche } from './champ-recherche';
 import { PanneauFiltres, SectionFiltres } from './panneau-filtres';
-import { NOM_VILLE_PAR_DEFAUT, VILLE_PAR_DEFAUT } from '../../regles/villes';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 interface PanneauQuartier {
   nom: string;
@@ -79,10 +79,7 @@ export class Recherche {
   protected readonly periode = computed(() => this.recherche().filtres.periode);
   /** La ville de l'adresse : elle fait foi, la ville retenue la suit. */
   protected readonly ville = computed(() => this.recherche().filtres.ville);
-  protected readonly nomVille = computed(() => {
-    const ville = this.ville();
-    return this.referentiel.ville(ville)?.name ?? (ville === VILLE_PAR_DEFAUT ? NOM_VILLE_PAR_DEFAUT : ville);
-  });
+  protected readonly nomVille = computed(() => this.referentiel.nomVille(this.ville()));
 
   /** Ce que l'API reçoit : une nouvelle phrase ou une partie non comprise retirée ne relancent pas la recherche. */
   private readonly criteres = computed(() => ({ filtres: this.recherche().filtres, page: this.recherche().page }), {

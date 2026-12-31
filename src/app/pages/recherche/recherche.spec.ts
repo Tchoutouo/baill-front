@@ -112,6 +112,7 @@ describe('Recherche', () => {
           useValue: {
             villes: signal(VILLES),
             ville: (slug: string) => VILLES.find((v) => v.slug === slug),
+            nomVille: (slug: string) => VILLES.find((v) => v.slug === slug)?.name ?? slug,
             quartiersDe,
             // Toute ville a ici des quartiers sur la carte : seule `has_map` décide de la montrer.
             quartiersCarteDe: () => signal(options.carte ?? QUARTIERS),

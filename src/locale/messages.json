@@ -506,7 +506,7 @@
     "quartier.voisins": "Quartiers voisins",
     "quartier.panne": "Ce quartier ne peut pas s'afficher pour l'instant. Réessayez dans un moment.",
     "quartier.chargement": "Chargement du quartier…",
-    "quartier.titre": "Logements à louer à {$quartier}, Yaoundé",
+    "quartier.titre": "Logements à louer à {$quartier}, {$ville}",
     "quartier.types": "Chambres, studios, appartements et meublés à louer à {$quartier}.",
     "quartier.rattacheSeo": "Ce quartier est compté avec {$parent} sur la carte.",
     "quartier.mois.aucune": "Aucune annonce au mois",

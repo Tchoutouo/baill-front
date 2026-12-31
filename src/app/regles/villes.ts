@@ -26,14 +26,15 @@ export const SLUGS_RESERVES: readonly string[] = [
 /** La forme d'un slug de ville ou de quartier, comme dans une adresse. */
 export const FORME_SLUG = /^[a-z0-9-]{1,60}$/;
 
-/** Les pages de quartier : /{ville}/{quartier}, la ville hors des slugs réservés. */
-export const villeQuartierMatcher: UrlMatcher = (segments: UrlSegment[]) => {
-  if (segments.length !== 2) {
-    return null;
+/** Le chemin d'une page de quartier : /{ville}/{quartier}, la ville hors des slugs réservés. */
+export function estCheminQuartier(morceaux: readonly string[]): boolean {
+  if (morceaux.length !== 2) {
+    return false;
   }
-  const [ville, quartier] = segments;
-  if (!FORME_SLUG.test(ville.path) || SLUGS_RESERVES.includes(ville.path) || !FORME_SLUG.test(quartier.path)) {
-    return null;
-  }
-  return { consumed: segments, posParams: { ville, quartier } };
-};
+  const [ville, quartier] = morceaux;
+  return FORME_SLUG.test(ville) && !SLUGS_RESERVES.includes(ville) && FORME_SLUG.test(quartier);
+}
+
+/** La route des pages de quartier, selon `estCheminQuartier`. */
+export const villeQuartierMatcher: UrlMatcher = (segments: UrlSegment[]) =>
+  estCheminQuartier(segments.map((s) => s.path)) ? { consumed: segments, posParams: { ville: segments[0], quartier: segments[1] } } : null;

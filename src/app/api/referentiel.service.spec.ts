@@ -106,6 +106,17 @@ describe('ReferentielService', () => {
     expect(service.ville('garoua')).toBeUndefined();
   });
 
+  it('nomVille : le nom de la liste ; avant elle, Yaoundé par son nom et les autres villes par leur slug', async () => {
+    const { service, ctrl } = monter();
+    expect(service.nomVille('yaounde')).toBe('Yaoundé');
+    expect(service.nomVille('douala')).toBe('douala');
+    TestBed.tick();
+    const douala: Ville = { slug: 'douala', name: 'Douala', has_map: false, country: { code: 'CM', name: 'Cameroun' }, listings: 3 };
+    ctrl.expectOne(`${BASE}/villes`).flush({ data: [douala] });
+    await stable();
+    expect(service.nomVille('douala')).toBe('Douala');
+  });
+
   it('listes vides tant que rien n’est arrivé, et erreurQuartiers si l’API échoue', async () => {
     const { service, ctrl } = monter();
     expect(service.quartiersDe('yaounde')()).toEqual([]);

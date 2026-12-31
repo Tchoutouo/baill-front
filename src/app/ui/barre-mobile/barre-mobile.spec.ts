@@ -1,6 +1,7 @@
 import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { villeQuartierMatcher } from '../../regles/villes';
 import { BarreMobile } from './barre-mobile';
 
 @Component({ template: '' })
@@ -12,14 +13,15 @@ async function surLaPage(url: string): Promise<HTMLElement> {
       provideRouter([
         '',
         'recherche',
-        'yaounde/:quartier',
         'favoris',
         'publier',
         'compte',
         'compte/annonces',
         'compte/annonces/:ref',
         'annonce/:ref/:slug',
-      ].map((path) => ({ path, component: Vide }))),
+      ]
+        .map((path) => ({ path, component: Vide }))
+        .concat([{ matcher: villeQuartierMatcher, component: Vide } as never])),
     ],
   });
   const fixture = TestBed.createComponent(BarreMobile);
@@ -44,7 +46,7 @@ describe('BarreMobile', () => {
     ]);
   });
 
-  it.each(['/', '/recherche?periode=nuit', '/yaounde/bastos'])('Explorer est l’onglet actif sur %s', async (url) => {
+  it.each(['/', '/recherche?periode=nuit', '/yaounde/bastos', '/douala/akwa', '/douala/akwa?periode=nuit'])('Explorer est l’onglet actif sur %s', async (url) => {
     expect(courants(await surLaPage(url))).toEqual(['Explorer']);
   });
 

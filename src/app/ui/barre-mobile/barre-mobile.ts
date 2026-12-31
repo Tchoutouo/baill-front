@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { urlCourante } from '../../commun/url-courante';
+import { estCheminQuartier } from '../../regles/villes';
 import { Icone } from '../icone/icone';
 
-/** Les pages où « Explorer » est l'onglet actif, comme dans les maquettes : l'accueil, les résultats, les quartiers. */
+/** Les pages où « Explorer » est l'onglet actif, comme dans les maquettes : l'accueil, les résultats, les quartiers de chaque ville. */
 export function dansExplorer(url: string): boolean {
   const chemin = url.split(/[?#]/)[0];
-  return chemin === '/' || chemin === '/recherche' || chemin.startsWith('/yaounde/');
+  return chemin === '/' || chemin === '/recherche' || estCheminQuartier(chemin.split('/').slice(1));
 }
 
 /** Sur une fiche, la barre « Contacter » prend la place de la barre des onglets. */

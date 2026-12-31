@@ -78,6 +78,13 @@ describe('CarteAnnonce', () => {
     expect(lien(e).search).toBe('');
   });
 
+  it('avecVille : « Quartier, Ville » ; sans, le quartier seul', async () => {
+    const douala = carte({ ville: { slug: 'douala', name: 'Douala' }, quartier: { slug: 'akwa', name: 'Akwa', status: 'valide' } });
+    expect(texte((await monter(douala, { avecVille: true })).nativeElement, '.k-meta')).toBe('Akwa, Douala Agent');
+    TestBed.resetTestingModule();
+    expect(texte((await monter(douala)).nativeElement, '.k-meta')).toBe('Akwa Agent');
+  });
+
   it('propriétaire : pas de commission', async () => {
     const e: HTMLElement = (await monter(carte({ publisher: 'proprietaire', commission: null }))).nativeElement;
     expect(texte(e, '.who')).toBe('Propriétaire');

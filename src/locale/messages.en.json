@@ -653,7 +653,7 @@
     "quartier.rattache": "This neighbourhood is counted with {$START_LINK}{$INTERPOLATION}{$CLOSE_LINK} on the map.",
     "quartier.rattacheSeo": "This neighbourhood is counted with {$parent} on the map.",
     "quartier.relues": "Listings are reviewed by our team, and visits are always free.",
-    "quartier.titre": "Homes to rent in {$quartier}, Yaoundé",
+    "quartier.titre": "Homes to rent in {$quartier}, {$ville}",
     "quartier.types": "Rooms, studios, flats and furnished homes to rent in {$quartier}.",
     "quartier.videMois": "No listings by the month in {$INTERPOLATION} yet.",
     "quartier.videNuit": "No listings by the night in {$INTERPOLATION} yet.",

@@ -38,7 +38,7 @@
         titre="Annonces similaires"
         i18n-titre="@@fiche.similaires"
         lien="/recherche"
-        [parametres]="{ periode: periodeAffichee(), quartier: f.quartier.slug }"
+        [parametres]="lienSimilaires()"
         [annonces]="cartesSimilaires()"
         [periode]="periodeAffichee()"
         [minimum]="1"

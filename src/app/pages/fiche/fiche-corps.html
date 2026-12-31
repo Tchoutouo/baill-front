@@ -16,7 +16,9 @@
     } @else {
       <h1 class="titre">{{ f.title }}</h1>
     }
-    <p class="lieu">{{ lieu() }}</p>
+    <p class="lieu">
+      @if (lienQuartier(); as lien) {<a [routerLink]="lien">{{ f.quartier.name }}</a>} @else {<span>{{ f.quartier.name }}</span>}<span>{{ suiteLieu() }}</span>
+    </p>
   </div>
   <ng-content select="[actions]" />
 </header>
@@ -101,7 +103,7 @@
     } @else {
       <h2 class="partie" i18n="@@fiche.ou">Où</h2>
     }
-    @if (f.quartier.map; as point) {
+    @if (avecCarte() ? f.quartier.map : null; as point) {
       <bn-mini-carte [x]="point.x" [y]="point.y" [nom]="f.quartier.name" />
     }
     @if (f.publisher === 'agent') {

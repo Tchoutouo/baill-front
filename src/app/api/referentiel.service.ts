@@ -2,6 +2,7 @@ import { httpResource, HttpResourceRef } from '@angular/common/http';
 import { computed, inject, Injectable, Injector, LOCALE_ID, runInInjectionContext, Signal, signal, untracked } from '@angular/core';
 import { API_BASE } from '../config';
 import { ordreAlphabetique } from '../regles/quartiers';
+import { NOM_VILLE_PAR_DEFAUT, VILLE_PAR_DEFAUT } from '../regles/villes';
 import { Equipement, Quartier, Ville } from './modeles';
 
 function donnees<T>(reponse: unknown): T[] {
@@ -55,6 +56,11 @@ export class ReferentielService {
   }
 
   /** Les quartiers de la liste de cette ville ; vide tant qu'ils ne sont pas venus. */
+  /** Le nom d'une ville ; tant que la liste n'est pas venue, Yaoundé par son nom et les autres par leur slug. */
+  nomVille(slug: string): string {
+    return this.ville(slug)?.name ?? (slug === VILLE_PAR_DEFAUT ? NOM_VILLE_PAR_DEFAUT : slug);
+  }
+
   quartiersDe(ville: string): Signal<Quartier[]> {
     return this.liste(ville).quartiers;
   }
