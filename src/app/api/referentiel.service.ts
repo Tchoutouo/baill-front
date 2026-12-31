@@ -44,6 +44,8 @@ export class ReferentielService {
   private readonly ressourceVilles = httpResource<Ville[]>(() => `${this.base}/villes`, { parse: (r) => donnees<Ville>(r) });
   /** Vide tant qu'elles ne sont pas venues. */
   readonly villes = computed<Ville[]>(() => (this.ressourceVilles.hasValue() ? this.ressourceVilles.value() : []));
+  /** Vrai une fois la réponse de GET /villes venue, ou en panne : on ne l'attend plus. */
+  readonly villesVenues = computed(() => !this.ressourceVilles.isLoading());
 
   readonly equipements = computed<Equipement[]>(() => (this.ressourceEquipements.hasValue() ? this.ressourceEquipements.value() : []));
 

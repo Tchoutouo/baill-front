@@ -193,6 +193,15 @@ export class Publier {
       const modele = this.modele();
       untracked(() => this.oublierMarquesTouchees(modele));
     });
+    // Une ville gardée (ou d'un brouillon) que la liste ne connaît plus, fermée depuis : l'annonce part de Yaoundé,
+    // que l'API acceptera, sans quartier de l'autre ville.
+    effect(() => {
+      const villes = this.referentiel.villes();
+      const ville = this.modele().ville;
+      if (villes.length > 0 && !villes.some((v) => v.slug === ville)) {
+        untracked(() => this.modele.update((m) => ({ ...m, ville: VILLE_PAR_DEFAUT, quartier: null, quartier_propose: null })));
+      }
+    });
 
     // Le brouillon, 500 ms après le dernier changement du modèle, des photos envoyées ou de l'étape. La première
     // lecture est l'état de départ : rien de neuf à écrire.

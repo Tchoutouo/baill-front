@@ -20,7 +20,7 @@ import { brice, CodeSmsFactice } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { element, filePhotos, photoServeur } from '../../../testing/file-photos';
 import { lectureFactice, publicationFactice } from '../../../testing/publication';
-import { referentielFactice } from '../../../testing/referentiel';
+import { referentielFactice, VILLES } from '../../../testing/referentiel';
 import { FilePhotos } from './file-photos';
 import { MICRO, Micro } from './micro';
 import { Publier } from './publier';
@@ -393,6 +393,7 @@ describe('Publier', () => {
 
   it('à Garoua, un quartier tapé : le titre proposé le dit, et l’annonce part avec la ville et le nom tapé', async () => {
     brouillonV3(5, { ...complet, ville: 'garoua', quartier: null, quartier_propose: '  Poumpoumré ', title: '' });
+    referentiel.villes.set([...VILLES, { ...VILLES[0], slug: 'garoua', name: 'Garoua', listings: 0 }]);
     photos.elements.set([element('t1'), element('t2')]);
     await creerPage();
     await cliquer("Envoyer l'annonce");
@@ -613,6 +614,17 @@ describe('Publier', () => {
     await choisir('Un agent');
     await pause(600);
     expect(JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null')).toMatchObject({ modele: { publisher: 'agent', ville: 'douala' } });
+  });
+
+  it('une ville gardée que la liste ne connaît plus (fermée depuis) revient à Yaoundé une fois la liste venue', async () => {
+    localStorage.setItem('bn.ville', JSON.stringify('libreville'));
+    referentiel.villes.set([]);
+    await creerPage();
+    referentiel.villes.set(VILLES);
+    await stable();
+    await choisir('Un agent');
+    await pause(600);
+    expect(JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null')).toMatchObject({ modele: { publisher: 'agent', ville: 'yaounde' } });
   });
 
   it("coupure à l'envoi : rien n'est perdu", async () => {

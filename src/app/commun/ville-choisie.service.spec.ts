@@ -1,10 +1,22 @@
-import { PLATFORM_ID } from '@angular/core';
+import { PLATFORM_ID, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Ville } from '../api/modeles';
+import { ReferentielService } from '../api/referentiel.service';
 import { Stockage } from '../api/stockage';
+import { VILLES } from '../../testing/referentiel';
 import { VilleChoisie } from './ville-choisie.service';
 
-function service(plateforme: 'browser' | 'server' = 'browser'): VilleChoisie {
-  TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: plateforme }] });
+/** La liste des villes ouvertes, venue (par défaut) ou encore vide. */
+let villes: WritableSignal<Ville[]>;
+
+function service(plateforme: 'browser' | 'server' = 'browser', liste: Ville[] = VILLES): VilleChoisie {
+  villes = signal(liste);
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: PLATFORM_ID, useValue: plateforme },
+      { provide: ReferentielService, useValue: { villes } },
+    ],
+  });
   return TestBed.inject(VilleChoisie);
 }
 
@@ -13,6 +25,23 @@ const garde = () => JSON.parse(localStorage.getItem('bn.ville') ?? 'null');
 describe('VilleChoisie', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
+
+  it('une ville gardée que la liste ne connaît pas (fermée depuis, ou mal écrite) donne Yaoundé une fois la liste venue', () => {
+    localStorage.setItem('bn.ville', JSON.stringify('libreville'));
+    const choisie = service('browser', []);
+    expect(choisie.slug()).toBe('libreville');
+
+    villes.set(VILLES);
+
+    expect(choisie.slug()).toBe('yaounde');
+  });
+
+  it('choisir une ville que la liste ne connaît pas ne change rien et ne garde rien', () => {
+    const choisie = service();
+    choisie.choisir('libreville');
+    expect(choisie.slug()).toBe('yaounde');
+    expect(garde()).toBeNull();
+  });
 
   it('Yaoundé sans rien de gardé', () => {
     expect(service().slug()).toBe('yaounde');

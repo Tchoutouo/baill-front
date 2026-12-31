@@ -93,7 +93,12 @@ describe('Recherche', () => {
   let retenue: ReturnType<typeof signal<string>>;
 
   /** large : la largeur que voit EcranService (la fenêtre de jsdom, 1024 px, applique toujours le CSS d'ordinateur). */
-  function configurer(options: { avecReponse?: boolean; large?: boolean; carte?: Quartier[]; retenue?: string } = {}): void {
+  let villes: ReturnType<typeof signal<Ville[]>>;
+  let villesVenues: ReturnType<typeof signal<boolean>>;
+
+  function configurer(
+    options: { avecReponse?: boolean; large?: boolean; carte?: Quartier[]; retenue?: string; villesVenues?: boolean } = {},
+  ): void {
     const avecReponse = options.avecReponse ?? false;
     ecranLarge = signal(options.large ?? true);
     rechercher = vi.fn((_f: Filtres, _p: number) => of(resultat([carte(1), carte(2), carte(3)], { total: 14, tabs: { mois: 14, nuit: 2 } })));
@@ -102,6 +107,8 @@ describe('Recherche', () => {
     const douala = signal(DOUALA);
     const quartiersDe = (ville: string) => (ville === 'douala' ? douala : quartiers);
     retenue = signal(options.retenue ?? 'yaounde');
+    villesVenues = signal(options.villesVenues ?? true);
+    villes = signal(villesVenues() ? VILLES : []);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'recherche', component: Recherche }]),
@@ -110,7 +117,8 @@ describe('Recherche', () => {
         {
           provide: ReferentielService,
           useValue: {
-            villes: signal(VILLES),
+            villes,
+            villesVenues,
             ville: (slug: string) => VILLES.find((v) => v.slug === slug),
             nomVille: (slug: string) => VILLES.find((v) => v.slug === slug)?.name ?? slug,
             quartiersDe,
@@ -197,6 +205,30 @@ describe('Recherche', () => {
     expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, quartier: ['melen'] }, 1);
     expect(texte(el.querySelector('button.ville')!)).toBe('Yaoundé');
     expect(retenue()).toBe('yaounde');
+  });
+
+  it("une ville que la liste ne connaît pas (lien ancien, faute de frappe, ville fermée) : Yaoundé, sans erreur de l'API", async () => {
+    configurer({ retenue: 'douala' });
+    const el = await ouvrir('/recherche?ville=libreville&quartier=akwa');
+
+    expect(rechercher).toHaveBeenCalledWith(FILTRES_VIDES, 1);
+    expect(rechercher.mock.calls.some(([f]) => f.ville === 'libreville')).toBe(false);
+    expect(texte(el.querySelector('button.ville')!)).toBe('Yaoundé');
+    expect(retenue()).toBe('yaounde');
+  });
+
+  it("une autre ville que Yaoundé attend la liste des villes avant d'appeler l'API", async () => {
+    configurer({ villesVenues: false });
+    await ouvrir('/recherche?ville=douala');
+    expect(rechercher).not.toHaveBeenCalled();
+    expect(retenue()).toBe('yaounde');
+
+    villes.set(VILLES);
+    villesVenues.set(true);
+    await harness.fixture.whenStable();
+
+    expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, ville: 'douala' }, 1);
+    expect(retenue()).toBe('douala');
   });
 
   it('choisir une autre ville : même période, sans quartier, page 1', async () => {

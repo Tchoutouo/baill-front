@@ -29,6 +29,7 @@ export function referentielFactice() {
     quartiers,
     erreur,
     villes: signal(VILLES),
+    villesVenues: signal(true),
     ville: (slug: string) => VILLES.find((v) => v.slug === slug),
     nomVille: (slug: string) => VILLES.find((v) => v.slug === slug)?.name ?? slug,
     quartiersDe: vi.fn((_ville: string) => quartiers.asReadonly()),

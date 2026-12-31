@@ -75,16 +75,32 @@ export class Recherche {
   private readonly reponse = inject(RESPONSE_INIT, { optional: true });
 
   private readonly parametres = toSignal(inject(ActivatedRoute).queryParams, { requireSync: true });
-  protected readonly recherche = computed(() => rechercheDepuisParams(this.parametres()));
+  private readonly rechercheDeLAdresse = computed(() => rechercheDepuisParams(this.parametres()));
+  /** Une ville de l'adresse que la liste ne connaît pas (lien ancien, faute de frappe, ville fermée) : la recherche de Yaoundé. */
+  private readonly villeInconnue = computed(() => {
+    const ville = this.rechercheDeLAdresse().filtres.ville;
+    const villes = this.referentiel.villes();
+    return villes.length > 0 && !villes.some((v) => v.slug === ville);
+  });
+  protected readonly recherche = computed(() =>
+    this.villeInconnue() ? changerVille(this.rechercheDeLAdresse(), VILLE_PAR_DEFAUT) : this.rechercheDeLAdresse(),
+  );
   protected readonly periode = computed(() => this.recherche().filtres.periode);
   /** La ville de l'adresse : elle fait foi, la ville retenue la suit. */
   protected readonly ville = computed(() => this.recherche().filtres.ville);
   protected readonly nomVille = computed(() => this.referentiel.nomVille(this.ville()));
 
-  /** Ce que l'API reçoit : une nouvelle phrase ou une partie non comprise retirée ne relancent pas la recherche. */
-  private readonly criteres = computed(() => ({ filtres: this.recherche().filtres, page: this.recherche().page }), {
-    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  });
+  /**
+   * Ce que l'API reçoit : une nouvelle phrase ou une partie non comprise retirée ne relancent pas la recherche.
+   * Une autre ville que Yaoundé attend la liste des villes, qui dira si elle existe (sinon l'API répondrait 422).
+   */
+  private readonly criteres = computed(
+    () => {
+      const r = this.recherche();
+      return r.filtres.ville !== VILLE_PAR_DEFAUT && !this.referentiel.villesVenues() ? undefined : { filtres: r.filtres, page: r.page };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   protected readonly resultats = rxResource({
     params: this.criteres,
@@ -196,7 +212,9 @@ export class Recherche {
     // La ville affichée devient la ville retenue : l'accueil, le pied de page et la publication la reprendront.
     effect(() => {
       const ville = this.ville();
-      untracked(() => this.villeChoisie.choisir(ville));
+      if (ville === VILLE_PAR_DEFAUT || this.referentiel.villesVenues()) {
+        untracked(() => this.villeChoisie.choisir(ville));
+      }
     });
     // Les noms des équipements, pour leurs étiquettes : demandés seulement si l'adresse en filtre.
     effect(() => {
