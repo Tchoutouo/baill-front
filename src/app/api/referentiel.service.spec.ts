@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, computed, LOCALE_ID } from '@angular/core';
+import { ApplicationRef, computed, LOCALE_ID, resource } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE } from '../config';
 import { Quartier, Ville } from './modeles';
@@ -25,13 +25,21 @@ function quartier(slug: string, name: string, map: { x: number; y: number } | nu
   };
 }
 
-function monter(locale = 'fr') {
+/**
+ * Le service et son contrôleur HTTP. Les villes sont demandées dès le départ : servies ici (vides par défaut) pour que
+ * l'application devienne stable ; `villes: null` les laisse en attente, pour le test qui les sert lui-même.
+ */
+function monter(locale = 'fr', villes: Ville[] | null = []) {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE, useValue: BASE }, { provide: LOCALE_ID, useValue: locale }],
   });
   const service = TestBed.inject(ReferentielService);
   TestBed.tick();
-  return { service, ctrl: TestBed.inject(HttpTestingController) };
+  const ctrl = TestBed.inject(HttpTestingController);
+  if (villes !== null) {
+    ctrl.expectOne(`${BASE}/villes`).flush({ data: villes });
+  }
+  return { service, ctrl };
 }
 
 describe('ReferentielService', () => {
@@ -70,9 +78,18 @@ describe('ReferentielService', () => {
     expect(service.quartiersDe('garoua')()).toEqual([]);
   });
 
-  it('rien n’est demandé avant le premier appel', () => {
-    const { ctrl } = monter();
-    ctrl.expectNone(() => true);
+  it('au départ, seules les villes sont demandées (le pied de page les montre partout)', () => {
+    const { ctrl } = monter('fr', null);
+    ctrl.expectOne(`${BASE}/villes`);
+    ctrl.verify();
+  });
+
+  it('les villes se lisent dans les paramètres d’une autre ressource (NG0992 : la rangée de l’accueil, rendue par le serveur)', () => {
+    const { service } = monter();
+    const rangee = TestBed.runInInjectionContext(() =>
+      resource({ params: () => ({ villes: service.villes().length }), loader: async ({ params }) => params.villes }),
+    );
+    expect(() => rangee.status()).not.toThrow();
   });
 
   it('une requête par ville, gardée pour la suite', async () => {
@@ -105,7 +122,7 @@ describe('ReferentielService', () => {
   });
 
   it('villes() vient de GET /villes', async () => {
-    const { service, ctrl } = monter();
+    const { service, ctrl } = monter('fr', null);
     expect(service.villes()).toEqual([]);
     TestBed.tick();
     const douala: Ville = { slug: 'douala', name: 'Douala', has_map: false, country: { code: 'CM', name: 'Cameroun' }, listings: 3 };
@@ -117,7 +134,7 @@ describe('ReferentielService', () => {
   });
 
   it('nomVille : le nom de la liste ; avant elle, Yaoundé par son nom et les autres villes par leur slug', async () => {
-    const { service, ctrl } = monter();
+    const { service, ctrl } = monter('fr', null);
     expect(service.nomVille('yaounde')).toBe('Yaoundé');
     expect(service.nomVille('douala')).toBe('douala');
     TestBed.tick();

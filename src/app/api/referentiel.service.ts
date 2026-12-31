@@ -36,16 +36,14 @@ export class ReferentielService {
     { parse: (r) => donnees<Equipement>(r) },
   );
 
-  private listeDesVilles?: Signal<Ville[]>;
-
-  /** Les villes ouvertes, demandées à la première lecture ; vide tant qu'elles ne sont pas venues. */
-  get villes(): Signal<Ville[]> {
-    this.listeDesVilles ??= this.creer(() => {
-      const ressource = httpResource<Ville[]>(() => `${this.base}/villes`, { parse: (r) => donnees<Ville>(r) });
-      return computed(() => (ressource.hasValue() ? ressource.value() : []));
-    });
-    return this.listeDesVilles;
-  }
+  /**
+   * Les villes ouvertes, demandées dès le départ : le pied de page les montre sur chaque page. Créée à la première
+   * lecture, la ressource pouvait naître dans les `params` d'une autre (la rangée de l'accueil), ce qu'Angular refuse
+   * (NG0992, au rendu serveur de l'accueil).
+   */
+  private readonly ressourceVilles = httpResource<Ville[]>(() => `${this.base}/villes`, { parse: (r) => donnees<Ville>(r) });
+  /** Vide tant qu'elles ne sont pas venues. */
+  readonly villes = computed<Ville[]>(() => (this.ressourceVilles.hasValue() ? this.ressourceVilles.value() : []));
 
   readonly equipements = computed<Equipement[]>(() => (this.ressourceEquipements.hasValue() ? this.ressourceEquipements.value() : []));
 
