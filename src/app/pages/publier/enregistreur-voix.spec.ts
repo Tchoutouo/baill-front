@@ -12,11 +12,12 @@ const SON = new Blob(['son'], { type: 'audio/webm' });
 
 @Component({
   imports: [EnregistreurVoix],
-  template: `@if (affiche()) {<bn-enregistreur-voix (texte)="recu.push($event)" />}`,
+  template: `@if (affiche()) {<bn-enregistreur-voix (texte)="recu.push($event)" (occupe)="occupe.push($event)" />}`,
 })
 class Hote {
   readonly affiche = signal(true);
   readonly recu: string[] = [];
+  readonly occupe: boolean[] = [];
 }
 
 describe('EnregistreurVoix', () => {
@@ -89,6 +90,31 @@ describe('EnregistreurVoix', () => {
     expect(fixture.componentInstance.recu).toEqual(['Studio à Bastos']);
     expect(bouton()?.getAttribute('aria-pressed')).toBe('false');
     expect(compteur()).toBe('');
+  });
+
+  it("pendant la transcription, le texte se voit et l'enregistreur se dit occupé", async () => {
+    const reponse = new Subject<string>();
+    api.transcrire.mockReturnValue(reponse);
+    await creer();
+    await appuyer();
+    await attendre(3);
+    await appuyer();
+    expect(propre(el.querySelector('.ecrit')?.textContent)).toBe('On écrit ce que vous avez dit…');
+    expect(fixture.componentInstance.occupe).toEqual([true]);
+    reponse.next('Studio à Bastos');
+    reponse.complete();
+    await stable();
+    expect(el.querySelector('.ecrit')).toBeNull();
+    expect(fixture.componentInstance.occupe).toEqual([true, false]);
+  });
+
+  it("une transcription en échec libère aussi l'enregistreur", async () => {
+    api.transcrire.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502, error: { code: 'transcription_echouee', message: 'x' } })));
+    await creer();
+    await appuyer();
+    await attendre(2);
+    await appuyer();
+    expect(fixture.componentInstance.occupe).toEqual([true, false]);
   });
 
   it("une note de moins d'une seconde compte pour une", async () => {

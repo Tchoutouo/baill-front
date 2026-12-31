@@ -44,6 +44,10 @@ const enMinutes = (s: number) => `${Math.floor(s / 60)}:${deux(s % 60)}`;
         @if (etat() === 'enregistrement') {
           <span class="compteur" role="timer">{{ compteur() }}</span>
         }
+        @if (etat() === 'envoi') {
+          <!-- Pour les yeux : la zone vivante ci-dessous le dit déjà aux lecteurs d'écran. -->
+          <span class="ecrit" aria-hidden="true" i18n="@@voix.envoi">On écrit ce que vous avez dit…</span>
+        }
       </div>
       <p class="visuellement-cache" aria-live="polite">{{ annonce() }}</p>
     }
@@ -90,6 +94,11 @@ const enMinutes = (s: number) => `${Math.floor(s / 60)}:${deux(s % 60)}`;
       opacity: 0.6;
       cursor: progress;
     }
+    .ecrit {
+      color: var(--slate);
+      font-size: 14px;
+      font-weight: 600;
+    }
     .compteur {
       color: var(--ink);
       font-size: 15px;
@@ -116,6 +125,8 @@ const enMinutes = (s: number) => `${Math.floor(s / 60)}:${deux(s % 60)}`;
 })
 export class EnregistreurVoix {
   readonly texte = output<string>();
+  /** Vrai de l'arrêt de l'enregistrement jusqu'au retour du texte (ou de l'erreur) : la page attend avant de lire. */
+  readonly occupe = output<boolean>();
 
   private readonly micro = inject(MICRO);
   private readonly api = inject(PublicationApi);
@@ -213,6 +224,7 @@ export class EnregistreurVoix {
     // Les secondes écoulées, arrondies au-dessus, entre 1 et 120 : le serveur compte ses minutes avec.
     const duree = Math.min(DUREE_MAX, Math.max(1, Math.ceil((Date.now() - this.debut) / 1000)));
     this.etat.set('envoi');
+    this.occupe.emit(true);
     this.annonce.set($localize`:@@voix.envoi:On écrit ce que vous avez dit…`);
     const note = await prise.arreter();
     if (this.detruit) {
@@ -230,6 +242,9 @@ export class EnregistreurVoix {
   }
 
   private finir(): void {
+    if (this.etat() === 'envoi') {
+      this.occupe.emit(false);
+    }
     this.etat.set('repos');
     this.annonce.set('');
     this.envoi = null;

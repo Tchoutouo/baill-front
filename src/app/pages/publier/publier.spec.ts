@@ -937,6 +937,24 @@ describe('Publier', () => {
       expect(champ('ou écrivez')).toBe(texte());
     });
 
+    it("« Remplir mon annonce » attend le texte d'une note vocale en cours de transcription", async () => {
+      const prise = { arreter: vi.fn(async () => new Blob(['son'], { type: 'audio/webm' })), annuler: vi.fn() };
+      micro = { ouvrir: vi.fn(async () => prise) };
+      publication = publicationFactice({ voix: true });
+      const reponse = new Subject<string>();
+      publication.transcrire.mockReturnValue(reponse);
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      await cliquer('Décrire à voix haute');
+      await cliquer("Arrêter l'enregistrement");
+      expect(bouton('Remplir mon annonce').disabled).toBe(true);
+      reponse.next('Studio meublé à Bastos');
+      reponse.complete();
+      await stable();
+      expect(texte().value).toBe('Studio meublé à Bastos');
+      expect(bouton('Remplir mon annonce').disabled).toBe(false);
+    });
+
     it('avec voix: false, pas de bouton de note vocale', async () => {
       publication = publicationFactice({ voix: false });
       micro = { ouvrir: vi.fn() };

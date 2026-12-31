@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { EnregistreurVoix } from './enregistreur-voix';
 import { EtapePhotos } from './etape-photos';
 import { FilePhotos } from './file-photos';
@@ -22,7 +22,7 @@ const TEXTE_MAX = 1000;
     <bn-etape-photos [photos]="photos()" [titre]="false" />
 
     @if (voix()) {
-      <bn-enregistreur-voix (texte)="ajouter($event)" />
+      <bn-enregistreur-voix (texte)="ajouter($event)" (occupe)="transcription.set($event)" />
     }
 
     <label for="aide-texte" class="libelle">
@@ -136,7 +136,11 @@ export class EtapeAide {
 
   protected readonly suivi = inject(SuiviLecture);
   protected readonly max = TEXTE_MAX;
-  protected readonly peutRemplir = computed(() => this.photos().tokens().length > 0 || this.suivi.texte().trim() !== '');
+  /** Une note vocale en cours de transcription : son texte n'est pas encore dans le champ, la lecture l'attend. */
+  protected readonly transcription = signal(false);
+  protected readonly peutRemplir = computed(
+    () => !this.transcription() && (this.photos().tokens().length > 0 || this.suivi.texte().trim() !== ''),
+  );
 
   protected valeur(e: Event): string {
     return (e.target as HTMLTextAreaElement).value;
