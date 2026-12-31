@@ -38,3 +38,18 @@ export function estCheminQuartier(morceaux: readonly string[]): boolean {
 /** La route des pages de quartier, selon `estCheminQuartier`. */
 export const villeQuartierMatcher: UrlMatcher = (segments: UrlSegment[]) =>
   estCheminQuartier(segments.map((s) => s.path)) ? { consumed: segments, posParams: { ville: segments[0], quartier: segments[1] } } : null;
+
+/**
+ * La clé de comparaison d'un nom de quartier, celle du back (QuartiersProposes::cle) : sans casse ni accents, œ et æ
+ * écrits en deux lettres, sans espaces, tirets, apostrophes ni points. « Mvog-Ada  Nord » et « mvog ada nord » se
+ * valent.
+ */
+export function cleQuartier(nom: string): string {
+  return nom
+    .replace(/[œŒ]/gu, 'oe')
+    .replace(/[æÆ]/gu, 'ae')
+    .toLocaleLowerCase('fr')
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .replace(/['’‘ʼ`´\-‐‑‒–—―.\s]/gu, '');
+}

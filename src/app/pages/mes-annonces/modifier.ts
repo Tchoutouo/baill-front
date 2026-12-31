@@ -102,7 +102,7 @@ const coupure = () =>
         <form id="modifier-panneau" class="pbody" role="tabpanel" novalidate [attr.aria-labelledby]="'modifier-onglet-' + onglet()" (submit)="enregistrer($event)">
           @switch (onglet()) {
             @case (1) {
-              <bn-etape-logement [champs]="f" />
+              <bn-etape-logement [champs]="f" [villeFixe]="true" />
             }
             @case (2) {
               <bn-etape-photos [photos]="photos" [erreur]="erreurPhotos()" />

@@ -52,6 +52,11 @@ function brouillon(etape: number, modele: ModeleAnnonce = complet, photos: Photo
   localStorage.setItem('bn.brouillon', JSON.stringify({ version: 1, enregistre: ENREGISTRE, etape, modele, photos }));
 }
 
+/** Un brouillon de version 3 : la ville et le quartier tapé. */
+function brouillonV3(etape: number, modele: ModeleAnnonce, photos: Photo[] = [photoServeur('t1'), photoServeur('t2')]): void {
+  localStorage.setItem('bn.brouillon', JSON.stringify({ version: 3, enregistre: ENREGISTRE, etape, modele, photos, aide: null }));
+}
+
 /** Un brouillon de version 2, avec ce que l'aide a laissé. */
 function brouillonAide(etape: number, modele: ModeleAnnonce, aide: object, photos: Photo[] = [photoServeur('t1'), photoServeur('t2')]): void {
   localStorage.setItem('bn.brouillon', JSON.stringify({ version: 2, enregistre: ENREGISTRE, etape, modele, photos, aide }));
@@ -386,6 +391,16 @@ describe('Publier', () => {
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces'], { queryParams: { envoyee: 'BN-4821' } });
   });
 
+  it('à Garoua, un quartier tapé : le titre proposé le dit, et l’annonce part avec la ville et le nom tapé', async () => {
+    brouillonV3(5, { ...complet, ville: 'garoua', quartier: null, quartier_propose: '  Poumpoumré ', title: '' });
+    photos.elements.set([element('t1'), element('t2')]);
+    await creerPage();
+    await cliquer("Envoyer l'annonce");
+    await cliquer('Connecté');
+    expect(creer).toHaveBeenCalledTimes(1);
+    expect(creer.mock.calls[0][0]).toMatchObject({ ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré', title: 'Chambre à Poumpoumré' });
+  });
+
   it("numéro pas confirmé : la feuille du numéro, puis l'annonce part", async () => {
     brouillon(5, { ...complet, whatsapp_phone: '6 99 12 34 56' });
     utilisateur.set(brice);
@@ -649,15 +664,16 @@ describe('Publier', () => {
     recherche.value = 'etoa';
     recherche.dispatchEvent(new Event('input'));
     await stable();
-    const options = () => [...el.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => propre(o.textContent));
-    expect(options()).toEqual(['Étoa-Méki']);
+    const liste = `[id="${recherche.getAttribute('aria-controls')}"]`;
+    const options = () => [...el.querySelectorAll<HTMLElement>(`${liste} [role="option"]`)].map((o) => propre(o.textContent));
+    expect(options()).toEqual(['Étoa-Méki', "Mon quartier n'est pas dans la liste"]);
     recherche.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await stable();
     const entree = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     recherche.dispatchEvent(entree);
     await stable();
     expect(entree.defaultPrevented).toBe(true);
-    const choisie = el.querySelector('[role="option"][aria-selected="true"]');
+    const choisie = el.querySelector(`${liste} [role="option"][aria-selected="true"]`);
     expect(propre(choisie?.textContent)).toBe('Étoa-Méki');
     expect(recherche.value).toBe('Étoa-Méki');
   });

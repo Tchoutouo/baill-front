@@ -149,6 +149,13 @@ describe('ModifierAnnonce', () => {
     expect(navigate).toHaveBeenCalledWith(['/compte/annonces']);
   });
 
+  it("la ville d'une annonce envoyée s'affiche en texte : le quartier change dans la même ville", async () => {
+    await creerPage();
+    expect([...el.querySelectorAll('label')].some((l) => propre(l.textContent) === 'Ville')).toBe(false);
+    expect(propre(el.querySelector('.ville-fixe')?.textContent)).toBe('Ville Yaoundé');
+    expect(champ('Quartier').value).toBe('Melen');
+  });
+
   it('modifications en relecture', async () => {
     modifier.mockReturnValue(of({ ...annonce, price_month: 30000, pending: { fields: ['price_month'], since: '2026-12-26T10:00:00+01:00' } }));
     await creerPage();

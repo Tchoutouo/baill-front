@@ -60,6 +60,16 @@ describe('ReferentielService', () => {
     expect(service.erreurQuartiers('yaounde')()).toBe(false);
   });
 
+  it('quartiersCharges : faux tant que la liste n’est pas venue, vrai ensuite, même vide', async () => {
+    const { service, ctrl } = monter();
+    expect(service.quartiersCharges('garoua')()).toBe(false);
+    TestBed.tick();
+    ctrl.expectOne(`${BASE}/villes/garoua/quartiers`).flush({ data: [] });
+    await stable();
+    expect(service.quartiersCharges('garoua')()).toBe(true);
+    expect(service.quartiersDe('garoua')()).toEqual([]);
+  });
+
   it('rien n’est demandé avant le premier appel', () => {
     const { ctrl } = monter();
     ctrl.expectNone(() => true);

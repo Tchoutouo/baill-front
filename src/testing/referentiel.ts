@@ -38,6 +38,7 @@ export function referentielFactice() {
     chargerEquipements: vi.fn(),
     equipements: signal(EQUIPEMENTS),
     erreurQuartiers: (_ville: string) => erreur.asReadonly(),
+    quartiersCharges: (_ville: string) => computed(() => quartiers().length > 0),
     erreurEquipements: signal(false),
     rechargerQuartiers: vi.fn(),
     libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,

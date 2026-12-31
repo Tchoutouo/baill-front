@@ -1,5 +1,5 @@
 import { Route, UrlSegment, UrlSegmentGroup } from '@angular/router';
-import { SLUGS_RESERVES, VILLE_PAR_DEFAUT, villeQuartierMatcher } from './villes';
+import { cleQuartier, SLUGS_RESERVES, VILLE_PAR_DEFAUT, villeQuartierMatcher } from './villes';
 
 function chemin(adresse: string) {
   const segments = adresse.split('/').map((s) => new UrlSegment(s, {}));
@@ -26,5 +26,15 @@ describe('villes', () => {
       expect(chemin(adresse), adresse).toBeNull();
     }
     expect(chemin(`${'a'.repeat(61)}/akwa`)).toBeNull();
+  });
+});
+
+describe('cleQuartier', () => {
+  it('la clé du back : sans accents, sans casse, sans espaces, tirets, apostrophes ni points', () => {
+    expect(cleQuartier('Mvog-Ada  Nord')).toBe('mvogadanord');
+    expect(cleQuartier("Ndog'Passi.")).toBe('ndogpassi');
+    expect(cleQuartier('BÉPANDA')).toBe('bepanda');
+    expect(cleQuartier('Nkol’Eton')).toBe('nkoleton');
+    expect(cleQuartier('Bœuf')).toBe('boeuf');
   });
 });

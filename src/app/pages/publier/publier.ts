@@ -71,7 +71,9 @@ export function modeleVide(ville: string = VILLE_PAR_DEFAUT): ModeleAnnonce {
 
 /** Rien de saisi : pas de brouillon à garder. Un texte ou une photo à l'étape d'aide en est un. */
 function estVide(e: EtatBrouillon): boolean {
-  return e.etape <= 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide(e.modele.ville));
+  // Dans une ville sans liste de quartiers, le champ du nom s'ouvre vide (`quartier_propose: ''`) : rien n'est saisi.
+  const modele = e.modele.quartier_propose === '' ? { ...e.modele, quartier_propose: null } : e.modele;
+  return e.etape <= 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(modele) === JSON.stringify(modeleVide(e.modele.ville));
 }
 
 const SANS_AIDE: AideIa = { lecture: false, voix: false, whatsapp: null };

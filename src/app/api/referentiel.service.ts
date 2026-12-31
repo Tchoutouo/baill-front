@@ -16,6 +16,7 @@ interface ListeDeVille {
   quartiers: Signal<Quartier[]>;
   carte: Signal<Quartier[]>;
   erreur: Signal<boolean>;
+  charges: Signal<boolean>;
 }
 
 /**
@@ -83,6 +84,11 @@ export class ReferentielService {
     return this.quartier(ville, slug)?.name ?? null;
   }
 
+  /** La liste des quartiers de cette ville est venue, même vide : une ville sans liste fait taper le nom du quartier. */
+  quartiersCharges(ville: string): Signal<boolean> {
+    return this.liste(ville).charges;
+  }
+
   /** Redemande les quartiers d'une ville (« Réessayer ») : sinon, ils ne sont chargés qu'une fois par instance de l'app. */
   rechargerQuartiers(ville: string): void {
     this.liste(ville).ressource.reload();
@@ -106,6 +112,7 @@ export class ReferentielService {
               .sort((a, b) => ordreAlphabetique(a.name, b.name)),
           ),
           erreur: computed(() => ressource.status() === 'error'),
+          charges: computed(() => ressource.hasValue()),
         };
       });
       this.listes.set(ville, liste);
