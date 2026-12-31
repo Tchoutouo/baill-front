@@ -40,7 +40,8 @@ export class PublicationApi {
   }
 
   /** Lit les photos (par leurs jetons) et le message, dans la langue de l'app. */
-  lire(photos: string[], texte: string): Observable<Lecture> {
-    return this.http.post<Lecture>(`${this.base}/publication/lecture`, { photos, texte, locale: this.locale });
+  /** La ville guide la lecture du quartier ; une ville nommée dans le message passe avant (conception 5.7). */
+  lire(photos: string[], texte: string, ville: string): Observable<Lecture> {
+    return this.http.post<Lecture>(`${this.base}/publication/lecture`, { photos, texte, ville, locale: this.locale });
   }
 }

@@ -6,7 +6,7 @@ import { AideGardee, Brouillon, BrouillonService } from './brouillon';
 const photo: Photo = { token: 'a'.repeat(32), status: 'prete', color: '#7a8b6c', width: 800, height: 600, sizes: [{ w: 400, url: 'https://exemple.cm/p-400.jpg' }] };
 
 const brouillon: Brouillon = {
-  version: 2,
+  version: 3,
   enregistre: 1766700000000,
   etape: 3,
   modele: { ...MODELE_VIDE, publisher: 'agent', furnished: false, type: 'chambre', quartier: 'melen', price_month: 25000 },
@@ -44,10 +44,36 @@ describe('BrouillonService', () => {
     expect(service.lire()).toBeNull();
   });
 
+  /** Le modèle tel qu'une version 1 ou 2 l'écrivait : ni ville ni quartier tapé. */
+  const { ville: _v, quartier_propose: _p, ...modeleAvantVilles } = brouillon.modele;
+
   it('un brouillon de version 1 reste lisible', () => {
-    const { aide: _sansAide, ...v1 } = { ...brouillon, version: 1 };
+    const { aide: _sansAide, ...v1 } = { ...brouillon, version: 1, modele: modeleAvantVilles };
     localStorage.setItem('bn.brouillon', JSON.stringify(v1));
     expect(service.lire()).toEqual({ ...brouillon, aide: null });
+  });
+
+  it('un brouillon de version 2 (sans ville) s’ouvre à Yaoundé, son quartier gardé', () => {
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, version: 2, aide, modele: modeleAvantVilles }));
+    expect(service.lire()).toEqual({ ...brouillon, aide });
+    expect(service.lire()?.modele).toMatchObject({ ville: 'yaounde', quartier: 'melen', quartier_propose: null });
+  });
+
+  it('la version 3 garde la ville et le quartier tapé ; une ville illisible donne Yaoundé ; le nom tapé est coupé à 60', () => {
+    const garoua = { ...brouillon, modele: { ...brouillon.modele, ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré' } };
+    localStorage.setItem('bn.brouillon', JSON.stringify(garoua));
+    expect(service.lire()).toEqual(garoua);
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, modele: { ...brouillon.modele, ville: 'Douala!' } }));
+    expect(service.lire()?.modele.ville).toBe('yaounde');
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, modele: { ...brouillon.modele, ville: 42 } }));
+    expect(service.lire()?.modele.ville).toBe('yaounde');
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, modele: { ...brouillon.modele, quartier: null, quartier_propose: 'B'.repeat(80) } }));
+    expect(service.lire()?.modele.quartier_propose).toBe('B'.repeat(60));
+    // Un nom tapé vide reste « tapé » : le champ du nom reste ouvert.
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, modele: { ...brouillon.modele, quartier: null, quartier_propose: '' } }));
+    expect(service.lire()?.modele.quartier_propose).toBe('');
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, modele: { ...brouillon.modele, quartier_propose: 7 } }));
+    expect(service.lire()?.modele.quartier_propose).toBeNull();
   });
 
   it("l'étape 0 est gardée", () => {
@@ -87,9 +113,9 @@ describe('BrouillonService', () => {
   });
 
   it('autre version : ignoré', () => {
-    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, version: 3 }));
+    localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, version: 4 }));
     expect(service.lire()).toBeNull();
-    localStorage.setItem('bn.brouillon', '{"version":2,');
+    localStorage.setItem('bn.brouillon', '{"version":3,');
     expect(service.lire()).toBeNull();
     localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, etape: 9 }));
     expect(service.lire()).toBeNull();

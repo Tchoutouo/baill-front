@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { AlertePhoto, MotifAlerte, Photo, Publieur, SourceChamp, TypeLogement } from '../../api/modeles';
 import { Stockage } from '../../api/stockage';
-import { EtapePublier, ETAPES, Location, MODELE_VIDE, ModeleAnnonce } from '../../regles/annonce-form';
+import { EtapePublier, ETAPES, Location, MODELE_VIDE, ModeleAnnonce, NOM_QUARTIER_MAX } from '../../regles/annonce-form';
 import { CHAMPS_LISIBLES, Marques } from '../../regles/lecture';
+import { FORME_SLUG, VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 const CLE = 'bn.brouillon';
 
@@ -27,10 +28,11 @@ export interface AideGardee {
 
 /**
  * L'annonce en cours, gardée sur le téléphone. `enregistre` : l'heure de l'écriture, en millisecondes. La version 2
- * (projet 2) ajoute l'étape d'aide (0) et `aide` ; une version 1 se relit avec `aide: null`.
+ * (projet 2) ajoute l'étape d'aide (0) et `aide` ; une version 1 se relit avec `aide: null`. La version 3 ajoute au
+ * modèle la ville et le quartier tapé ; une version 1 ou 2 s'ouvre à Yaoundé, quartier de la liste.
  */
 export interface Brouillon {
-  version: 2;
+  version: 3;
   enregistre: number;
   etape: EtapePublier;
   modele: ModeleAnnonce;
@@ -59,14 +61,18 @@ const nombre = (v: unknown): number | null => (typeof v === 'number' && Number.i
 const chaine = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** Le modèle relu champ par champ : une valeur d'un autre type (brouillon ancien ou retouché) repart à vide. */
-function modeleDepuis(v: Brut): ModeleAnnonce {
+function modeleDepuis(v: Brut, avecVille: boolean): ModeleAnnonce {
+  const ville = avecVille && typeof v['ville'] === 'string' && FORME_SLUG.test(v['ville']) ? v['ville'] : VILLE_PAR_DEFAUT;
+  const tape = avecVille && typeof v['quartier_propose'] === 'string' ? v['quartier_propose'].slice(0, NOM_QUARTIER_MAX) : null;
   return {
     ...MODELE_VIDE,
     publisher: parmi(PUBLIEURS, v['publisher']),
     furnished: typeof v['furnished'] === 'boolean' ? v['furnished'] : null,
     location: parmi(LOCATIONS, v['location']),
     type: parmi(TYPES, v['type']),
-    quartier: typeof v['quartier'] === 'string' && v['quartier'] !== '' ? v['quartier'] : null,
+    ville,
+    quartier: tape === null && typeof v['quartier'] === 'string' && v['quartier'] !== '' ? v['quartier'] : null,
+    quartier_propose: tape,
     landmark: chaine(v['landmark']),
     price_month: nombre(v['price_month']),
     advance_months: nombre(v['advance_months']),
@@ -141,21 +147,21 @@ export class BrouillonService {
   lire(): Brouillon | null {
     const b = this.stockage.lire<unknown>(CLE, null);
     const version = estObjet(b) ? b['version'] : null;
-    if (!estObjet(b) || (version !== 1 && version !== 2) || !estObjet(b['modele']) || !Array.isArray(b['photos'])) {
+    if (!estObjet(b) || (version !== 1 && version !== 2 && version !== 3) || !estObjet(b['modele']) || !Array.isArray(b['photos'])) {
       return null;
     }
-    const etape = parmi<EtapePublier>(version === 2 ? [0, ...ETAPES] : ETAPES, b['etape']);
+    const etape = parmi<EtapePublier>(version === 1 ? ETAPES : [0, ...ETAPES], b['etape']);
     const enregistre = nombre(b['enregistre']);
     if (etape === null || enregistre === null) {
       return null;
     }
     return {
-      version: 2,
+      version: 3,
       enregistre,
       etape,
-      modele: modeleDepuis(b['modele']),
+      modele: modeleDepuis(b['modele'], version === 3),
       photos: b['photos'].filter(estPhoto).map(heureLisible),
-      aide: version === 2 ? aideDepuis(b['aide']) : null,
+      aide: version === 1 ? null : aideDepuis(b['aide']),
     };
   }
 

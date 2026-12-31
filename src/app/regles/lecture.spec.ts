@@ -34,6 +34,62 @@ describe('appliquerLecture', () => {
     expect(r.remplis).toBe(4);
   });
 
+  it('une ville nommée dans le message : la ville change, et le quartier lu avec elle', () => {
+    const r = appliquerLecture(
+      modele({ ville: 'yaounde', quartier: 'melen' }),
+      lectureFactice({ champs: { ville: { valeur: 'douala', source: 'dit' }, quartier: { valeur: 'akwa', source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele).toMatchObject({ ville: 'douala', quartier: 'akwa', quartier_propose: null });
+    expect(r.marques.champs).toEqual({ ville: 'dit', quartier: 'dit' });
+    expect(r.remplis).toBe(2);
+  });
+
+  it('une autre ville sans quartier lu : le quartier repart vide, sa marque tombe, le nom tapé aussi', () => {
+    const r = appliquerLecture(
+      modele({ ville: 'yaounde', quartier: 'melen' }),
+      lectureFactice({ champs: { ville: { valeur: 'douala', source: 'dit' } } }),
+      marques({ champs: { quartier: 'dit' } }),
+    );
+    expect(r.modele).toMatchObject({ ville: 'douala', quartier: null, quartier_propose: null });
+    expect(r.marques.champs).toEqual({ ville: 'dit' });
+    expect(r.remplis).toBe(1);
+    const tape = appliquerLecture(
+      modele({ ville: 'yaounde', quartier: null, quartier_propose: 'Mvog Ada' }),
+      lectureFactice({ champs: { ville: { valeur: 'garoua', source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(tape.modele).toMatchObject({ ville: 'garoua', quartier: null, quartier_propose: null });
+  });
+
+  it('la même ville : rien ne change, ni marque', () => {
+    const r = appliquerLecture(
+      modele({ ville: 'douala', quartier: 'akwa' }),
+      lectureFactice({ champs: { ville: { valeur: 'douala', source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele).toMatchObject({ ville: 'douala', quartier: 'akwa' });
+    expect(r.marques.champs).toEqual({});
+    expect(r.remplis).toBe(0);
+  });
+
+  it('un quartier tapé par la personne n’est pas remplacé par un quartier lu', () => {
+    const r = appliquerLecture(
+      modele({ ville: 'douala', quartier: null, quartier_propose: 'Bonamoussadi' }),
+      lectureFactice({ champs: { quartier: { valeur: 'akwa', source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(r.modele).toMatchObject({ quartier: null, quartier_propose: 'Bonamoussadi' });
+    expect(r.remplis).toBe(0);
+    // Un champ de nom ouvert mais vide : le quartier lu le remplace, le champ se referme.
+    const vide = appliquerLecture(
+      modele({ ville: 'douala', quartier: null, quartier_propose: '  ' }),
+      lectureFactice({ champs: { quartier: { valeur: 'akwa', source: 'dit' } } }),
+      MARQUES_VIDES,
+    );
+    expect(vide.modele).toMatchObject({ quartier: 'akwa', quartier_propose: null });
+  });
+
   it('ne remplace pas un champ modifié', () => {
     const r = appliquerLecture(modele({ type: 'chambre' }), lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } }), MARQUES_VIDES);
     expect(r.modele.type).toBe('chambre');

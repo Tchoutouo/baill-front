@@ -7,6 +7,7 @@ export type ChampLisible =
   | 'furnished'
   | 'location'
   | 'type'
+  | 'ville'
   | 'quartier'
   | 'landmark'
   | 'price_month'
@@ -25,6 +26,8 @@ export const CHAMPS_LISIBLES: readonly ChampLisible[] = [
   'furnished',
   'location',
   'type',
+  // Avant le quartier : une autre ville vide le quartier, que la même lecture peut alors remplir.
+  'ville',
   'quartier',
   'landmark',
   'price_month',
@@ -59,6 +62,9 @@ const DU_MOIS: readonly ChampLisible[] = ['price_month', 'advance_months', 'depo
 const DE_LA_NUIT: readonly ChampLisible[] = ['price_night', 'price_week', 'stay_deposit'];
 
 const vide = (v: unknown): boolean => v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+/** Un nom de quartier tapé, même incomplet, est le geste de la personne : un quartier lu ne le remplace pas. */
+const quartierTape = (m: ModeleAnnonce): boolean => m.quartier_propose !== null && m.quartier_propose.trim() !== '';
 
 const pasAuMois = (m: ModeleAnnonce): boolean => m.furnished === true && m.location === 'nuit';
 const pasALaNuit = (m: ModeleAnnonce): boolean => m.furnished === false || (m.furnished === true && m.location === 'mois');
@@ -115,12 +121,29 @@ export function appliquerLecture(
       }
       continue;
     }
-    const actuelle = modele[champ];
-    const libre = vide(actuelle) || champs[champ] !== undefined || (champ === 'title' && titreAuto !== '' && actuelle === titreAuto);
+    if (champ === 'ville') {
+      // La ville du modèle n'est jamais vide (la ville retenue) : celle que le message nomme la remplace.
+      if (lu.valeur !== suivant.ville) {
+        suivant.ville = lu.valeur as string;
+        suivant.quartier = null;
+        suivant.quartier_propose = null;
+        delete champs.quartier;
+        champs.ville = lu.source;
+        remplis.add(champ);
+      }
+      continue;
+    }
+    const actuelle = suivant[champ];
+    const libre =
+      (champ !== 'quartier' || !quartierTape(suivant)) &&
+      (vide(actuelle) || champs[champ] !== undefined || (champ === 'title' && titreAuto !== '' && actuelle === titreAuto));
     if (libre) {
       (suivant as unknown as Record<string, unknown>)[champ] = lu.valeur;
       champs[champ] = lu.source;
       remplis.add(champ);
+      if (champ === 'quartier') {
+        suivant.quartier_propose = null;
+      }
     }
   }
 

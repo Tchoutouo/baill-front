@@ -82,17 +82,17 @@ describe('PublicationApi', () => {
     expect(((sansType.request.body as FormData).get('note') as File).name).toBe('note.webm');
   });
 
-  it('lire envoie les jetons, le texte et la langue', () => {
+  it('lire envoie les jetons, le texte, la ville et la langue', () => {
     const { api, ctrl } = monter('fr');
-    api.lire(['t1'], 'Studio').subscribe();
+    api.lire(['t1'], 'Studio', 'douala').subscribe();
     const requete = ctrl.expectOne(`${BASE}/publication/lecture`);
     expect(requete.request.method).toBe('POST');
-    expect(requete.request.body).toEqual({ photos: ['t1'], texte: 'Studio', locale: 'fr' });
+    expect(requete.request.body).toEqual({ photos: ['t1'], texte: 'Studio', ville: 'douala', locale: 'fr' });
   });
 
   it("lire en anglais envoie la langue en", () => {
     const { api, ctrl } = monter('en-US');
-    api.lire([], 'Studio').subscribe();
-    expect(ctrl.expectOne(`${BASE}/publication/lecture`).request.body).toEqual({ photos: [], texte: 'Studio', locale: 'en' });
+    api.lire([], 'Studio', 'yaounde').subscribe();
+    expect(ctrl.expectOne(`${BASE}/publication/lecture`).request.body).toEqual({ photos: [], texte: 'Studio', ville: 'yaounde', locale: 'en' });
   });
 });

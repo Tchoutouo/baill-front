@@ -211,7 +211,7 @@ describe('Publier', () => {
   it('quartier manquant : le message entre le champ et la liste, pas caché sous la liste', async () => {
     await creerPage();
     await cliquer('Continuer');
-    expect(messageDe('Quartier')).toBe('Choisissez le quartier dans la liste.');
+    expect(messageDe('Quartier')).toBe('Choisissez le quartier dans la liste, ou tapez son nom.');
     const message = el.querySelector('#pub-erreur-quartier');
     expect(message?.previousElementSibling).toBe(champ('Quartier'));
     expect(message?.nextElementSibling?.getAttribute('role')).toBe('listbox');
@@ -586,8 +586,18 @@ describe('Publier', () => {
     photos.elements.set([element('t1'), element('t2', 'envoi')]);
     await pause(600);
     const b = JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null');
-    expect(b).toMatchObject({ version: 2, etape: 1, modele: { publisher: 'agent' }, photos: [photoServeur('t1')] });
+    expect(b).toMatchObject({ version: 3, etape: 1, modele: { publisher: 'agent', ville: 'yaounde' }, photos: [photoServeur('t1')] });
     expect(page()).toContain('Brouillon gardé sur ce téléphone');
+  });
+
+  it('la ville retenue (Douala) préremplit le formulaire, sans faire un brouillon tant que rien n’est saisi', async () => {
+    localStorage.setItem('bn.ville', JSON.stringify('douala'));
+    await creerPage();
+    await pause(600);
+    expect(localStorage.getItem('bn.brouillon')).toBeNull();
+    await choisir('Un agent');
+    await pause(600);
+    expect(JSON.parse(localStorage.getItem('bn.brouillon') ?? 'null')).toMatchObject({ modele: { publisher: 'agent', ville: 'douala' } });
   });
 
   it("coupure à l'envoi : rien n'est perdu", async () => {
@@ -1001,7 +1011,7 @@ describe('Publier', () => {
       await creerPage();
       await taper('Studio meublé à Bastos');
       await pause(600);
-      expect(brouillonGarde()).toMatchObject({ version: 2, etape: 0, aide: { texte: 'Studio meublé à Bastos' } });
+      expect(brouillonGarde()).toMatchObject({ version: 3, etape: 0, aide: { texte: 'Studio meublé à Bastos' } });
     });
 
     it("Recommencer vide le texte et revient à l'écran d'aide", async () => {
@@ -1045,10 +1055,19 @@ describe('Publier', () => {
       await cliquer('Remplir mon annonce');
     }
 
+    it('la ville retenue (Douala) : la lecture la reçoit, et le brouillon part de Douala', async () => {
+      localStorage.setItem('bn.ville', JSON.stringify('douala'));
+      await ecranAide();
+      await lireAvec(of(studioMeuble));
+      expect(publication.lire).toHaveBeenCalledWith([], MESSAGE, 'douala');
+      await pause(600);
+      expect(brouillonGarde()?.modele.ville).toBe('douala');
+    });
+
     it('remplir applique la lecture', async () => {
       await ecranAide();
       await lireAvec(of(studioMeuble));
-      expect(publication.lire).toHaveBeenCalledWith([], MESSAGE);
+      expect(publication.lire).toHaveBeenCalledWith([], MESSAGE, 'yaounde');
       expect(etape()).toBe('Étape 1 sur 5');
       expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
       expect(el.querySelector('.bandeau')?.getAttribute('role')).toBe('status');
@@ -1206,7 +1225,7 @@ describe('Publier', () => {
       expect(publication.lire).not.toHaveBeenCalled();
       photos.elements.set([element('t1'), element('t2')]);
       await stable();
-      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '');
+      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '', 'yaounde');
       expect(etape()).toBe('Étape 1 sur 5');
     });
 
@@ -1222,7 +1241,7 @@ describe('Publier', () => {
         .mockReturnValueOnce(enCours())
         .mockReturnValueOnce(of(studioMeuble));
       await cliquer('Remplir mon annonce');
-      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '');
+      expect(publication.lire).toHaveBeenCalledWith(['t1', 't2'], '', 'yaounde');
       for (let i = 0; i < 3; i++) {
         vi.advanceTimersByTime(2_000);
         await stable();
@@ -1243,7 +1262,7 @@ describe('Publier', () => {
       expect(publication.lire).not.toHaveBeenCalled();
       photos.elements.set([element('t1')]);
       await stable();
-      expect(publication.lire).toHaveBeenCalledWith(['t1'], MESSAGE);
+      expect(publication.lire).toHaveBeenCalledWith(['t1'], MESSAGE, 'yaounde');
       expect(bandeau()).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
     });
 
@@ -1267,7 +1286,7 @@ describe('Publier', () => {
       photos.elements.set([element('t1', 'echec'), element('t2')]);
       await creerPage();
       await lireAvec(of(studioMeuble));
-      expect(publication.lire).toHaveBeenCalledWith(['t2'], '');
+      expect(publication.lire).toHaveBeenCalledWith(['t2'], '', 'yaounde');
     });
 
     it('photos en cours côté serveur : une nouvelle tentative', async () => {

@@ -32,6 +32,7 @@ import {
   ETAPES,
   MODELE_VIDE,
   ModeleAnnonce,
+  nomQuartierDuModele,
   schemaAnnonce,
   titrePropose,
 } from '../../regles/annonce-form';
@@ -50,6 +51,7 @@ import { EtapePhotos } from './etape-photos';
 import { EtapePrix } from './etape-prix';
 import { FilePhotos } from './file-photos';
 import { SuiviLecture } from './suivi-lecture';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /** Le délai sans changement avant d'écrire le brouillon. */
@@ -62,13 +64,14 @@ interface EtatBrouillon {
   aide: AideGardee | null;
 }
 
-export function modeleVide(): ModeleAnnonce {
-  return { ...MODELE_VIDE, equipments: [] };
+/** Un formulaire vide ; une nouvelle annonce part de la ville retenue. */
+export function modeleVide(ville: string = VILLE_PAR_DEFAUT): ModeleAnnonce {
+  return { ...MODELE_VIDE, ville, equipments: [] };
 }
 
 /** Rien de saisi : pas de brouillon à garder. Un texte ou une photo à l'étape d'aide en est un. */
 function estVide(e: EtatBrouillon): boolean {
-  return e.etape <= 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide());
+  return e.etape <= 1 && e.photos.length === 0 && e.aide === null && JSON.stringify(e.modele) === JSON.stringify(modeleVide(e.modele.ville));
 }
 
 const SANS_AIDE: AideIa = { lecture: false, voix: false, whatsapp: null };
@@ -137,7 +140,8 @@ export class Publier {
   protected readonly bandeauSansCompte = computed(() => typeof this.bandeau() === 'string');
   private lecture: Subscription | null = null;
   private readonly elementsPhotos = toObservable(this.photos.elements);
-  private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide());
+  private readonly villeChoisie = inject(VilleChoisie);
+  private readonly modele = signal<ModeleAnnonce>(this.brouillon?.modele ?? modeleVide(this.villeChoisie.slug()));
   protected readonly f = form(this.modele, schemaAnnonce);
   /** Le modèle déjà vu : un champ lisible qui change ensuite, sans venir de l'aide, perd sa marque « À vérifier ». */
   private modeleConnu = this.modele();
@@ -312,7 +316,8 @@ export class Publier {
 
   /** Une demande de lecture, reprise tant que le serveur traite encore une photo ; chaque demande a son délai. */
   private lire(tokens: string[], texte: string): Observable<Lecture> {
-    return defer(() => this.publication.lire(tokens, texte).pipe(timeout({ first: DELAI_LECTURE }))).pipe(
+    const ville = this.modele().ville;
+    return defer(() => this.publication.lire(tokens, texte, ville).pipe(timeout({ first: DELAI_LECTURE }))).pipe(
       retry({
         count: REPRISES_PHOTOS,
         delay: (e) => {
@@ -325,8 +330,7 @@ export class Publier {
 
   private poserLecture(lecture: Lecture, avecPhotos: boolean): void {
     const avant = this.modele();
-    const quartier = avant.quartier;
-    const titreAuto = titrePropose(avant.type, avant.furnished, quartier === null ? null : this.referentiel.nomQuartier(VILLE_PAR_DEFAUT, quartier));
+    const titreAuto = titrePropose(avant.type, avant.furnished, nomQuartierDuModele(avant, (v, s) => this.referentiel.nomQuartier(v, s)));
     const r = appliquerLecture(avant, lecture, this.suivi.marques(), titreAuto);
     let marques = r.marques;
     // La couverture proposée passe en premier, sauf si la personne a choisi la sienne.
@@ -373,7 +377,7 @@ export class Publier {
     this.aEcrire = null;
     clearTimeout(this.minuterie);
     this.brouillons.effacer();
-    this.f().reset(modeleVide());
+    this.f().reset(modeleVide(this.villeChoisie.slug()));
     this.photos.restaurer([], Date.now());
     this.suivi.vider();
     this.erreurPhotos.set(null);
@@ -550,6 +554,6 @@ export class Publier {
       return;
     }
     // Stockage plein ou refusé : rien n'est gardé, et la page ne le prétend pas.
-    this.garde.set(this.brouillons.ecrire({ version: 2, enregistre: Date.now(), ...etat }));
+    this.garde.set(this.brouillons.ecrire({ version: 3, enregistre: Date.now(), ...etat }));
   }
 }

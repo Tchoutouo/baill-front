@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, LOCALE_ID, untracked } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { ReferentielService } from '../../api/referentiel.service';
-import { DESCRIPTION_MAX, ModeleAnnonce, titrePropose } from '../../regles/annonce-form';
+import { DESCRIPTION_MAX, ModeleAnnonce, nomQuartierDuModele, titrePropose } from '../../regles/annonce-form';
 import { estAnglais } from '../../regles/langue';
 import { AVerifier } from './a-verifier';
 import { messageDe } from './choix';
 import { SuiviLecture } from './suivi-lecture';
-import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 /**
  * Le titre proposé (type, meublé, quartier) remplit le titre tant que la personne n'y a pas touché : à chaque nouvelle
@@ -15,8 +14,8 @@ import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
   const referentiel = inject(ReferentielService);
   const proposition = computed(() => {
-    const quartier = champs.quartier().value();
-    return titrePropose(champs.type().value(), champs.furnished().value(), quartier === null ? null : referentiel.nomQuartier(VILLE_PAR_DEFAUT, quartier));
+    const lieu = { ville: champs.ville().value(), quartier: champs.quartier().value(), quartier_propose: champs.quartier_propose().value() };
+    return titrePropose(champs.type().value(), champs.furnished().value(), nomQuartierDuModele(lieu, (v, s) => referentiel.nomQuartier(v, s)));
   });
   let precedente: string | null = null;
   effect(() => {
