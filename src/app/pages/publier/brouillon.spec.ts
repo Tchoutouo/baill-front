@@ -16,7 +16,7 @@ const brouillon: Brouillon = {
 
 const aide: AideGardee = {
   texte: 'Studio meublé à Bastos, 25 000 la nuit',
-  marques: { champs: { type: 'dit' }, equipements: { gardien: 'vu' }, couverture: 't1' },
+  marques: { champs: { type: 'dit' }, equipements: { gardien: 'vu' }, couverture: 't1', retires: ['wifi'] },
   alertes: [{ photo: 't1', motif: 'plaque' }],
   utilisee: true,
   couvertureChoisie: true,
@@ -67,14 +67,14 @@ describe('BrouillonService', () => {
   it('une aide retouchée est nettoyée', () => {
     const retouchee = {
       texte: 'a'.repeat(1200),
-      marques: { champs: { whatsapp_phone: 'dit', type: 'invente', quartier: 'vu' }, equipements: { gardien: 'vu', wifi: 'oui', 3: 'dit' }, couverture: 12 },
+      marques: { champs: { whatsapp_phone: 'dit', type: 'invente', quartier: 'vu' }, equipements: { gardien: 'vu', wifi: 'oui', 3: 'dit' }, couverture: 12, retires: ['forage', 7, null] },
       alertes: [{ photo: 't1', motif: 'autre' }, { photo: 7, motif: 'floue' }, { photo: 't2', motif: 'sombre' }],
       utilisee: 'oui',
     };
     localStorage.setItem('bn.brouillon', JSON.stringify({ ...brouillon, aide: retouchee }));
     expect(service.lire()?.aide).toEqual({
       texte: 'a'.repeat(1000),
-      marques: { champs: { quartier: 'vu' }, equipements: { gardien: 'vu', 3: 'dit' }, couverture: null },
+      marques: { champs: { quartier: 'vu' }, equipements: { gardien: 'vu', 3: 'dit' }, couverture: null, retires: ['forage'] },
       alertes: [{ photo: 't2', motif: 'sombre' }],
       utilisee: false,
       couvertureChoisie: false,

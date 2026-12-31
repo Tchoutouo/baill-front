@@ -57,7 +57,7 @@ function brouillonAide(etape: number, modele: ModeleAnnonce, aide: object, photo
   localStorage.setItem('bn.brouillon', JSON.stringify({ version: 2, enregistre: ENREGISTRE, etape, modele, photos, aide }));
 }
 
-const sansAide = { texte: '', marques: { champs: {}, equipements: {}, couverture: null }, alertes: [], utilisee: true };
+const sansAide = { texte: '', marques: { champs: {}, equipements: {}, couverture: null, retires: [] as string[] }, alertes: [], utilisee: true };
 
 const annonceRecue = { reference: 'BN-4821', slug: 'chambre-a-melen', status: 'en_attente' } as AnnonceBailleur;
 
@@ -1195,6 +1195,23 @@ describe('Publier', () => {
       await creerPage();
       await lireAvec(of(lectureFactice({ couverture: 't2' })));
       expect(photos.mettreEnPremier).not.toHaveBeenCalled();
+    });
+
+    it("relancer ne recoche pas un équipement que la personne a décoché", async () => {
+      publication = publicationFactice();
+      const marquees = { ...sansAide.marques, equipements: { wifi: 'vu' as const, forage: 'vu' as const } };
+      brouillonAide(4, { ...complet, equipments: ['wifi', 'forage'] }, { ...sansAide, marques: marquees });
+      photos.elements.set([element('t1')]);
+      await creerPage();
+      [...el.querySelectorAll('label.puce')].find((l) => propre(l.textContent).startsWith('Wi-Fi'))?.querySelector('input')?.click();
+      await stable();
+      for (let i = 0; i < 4; i++) {
+        await cliquer('Retour');
+      }
+      await lireAvec(of(lectureFactice({ champs: { equipments: { valeur: ['wifi', 'forage'], source: 'vu' } } })));
+      await pause(600);
+      expect(brouillonGarde().modele.equipments).toEqual(['forage']);
+      expect(brouillonGarde().aide.marques.retires).toEqual(['wifi']);
     });
 
     it('relancer ne remplace pas un champ modifié', async () => {

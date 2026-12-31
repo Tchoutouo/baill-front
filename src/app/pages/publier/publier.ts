@@ -493,8 +493,10 @@ export class Publier {
       const coches = new Set(modele.equipments);
       const avaient = new Set(avant.equipments);
       for (const code of new Set([...coches, ...avaient])) {
-        if (coches.has(code) !== avaient.has(code)) {
-          this.suivi.effacerEquipement(code);
+        if (avaient.has(code) && !coches.has(code)) {
+          this.suivi.retirerEquipement(code);
+        } else if (coches.has(code) && !avaient.has(code)) {
+          this.suivi.remettreEquipement(code);
         }
       }
     }

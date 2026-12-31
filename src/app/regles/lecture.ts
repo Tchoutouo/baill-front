@@ -49,9 +49,11 @@ export interface Marques {
   champs: Partial<Record<ChampSimple, SourceChamp>>;
   equipements: Partial<Record<string, SourceChamp>>;
   couverture: string | null;
+  /** Les équipements que l'aide avait cochés et que la personne a décochés : une nouvelle lecture ne les recoche pas. */
+  retires: string[];
 }
 
-export const MARQUES_VIDES: Readonly<Marques> = Object.freeze({ champs: {}, equipements: {}, couverture: null });
+export const MARQUES_VIDES: Readonly<Marques> = Object.freeze({ champs: {}, equipements: {}, couverture: null, retires: [] });
 
 const DU_MOIS: readonly ChampLisible[] = ['price_month', 'advance_months', 'deposit_months'];
 const DE_LA_NUIT: readonly ChampLisible[] = ['price_night', 'price_week', 'stay_deposit'];
@@ -103,10 +105,12 @@ export function appliquerLecture(
     if (champ === 'equipments') {
       const libre = modele.equipments.every((code) => marques.equipements[code] !== undefined);
       if (libre) {
-        const codes = lu.valeur as string[];
+        const codes = (lu.valeur as string[]).filter((code) => !marques.retires.includes(code));
         suivant.equipments = [...codes];
         equipements = Object.fromEntries(codes.map((code) => [code, lu.source]));
-        remplis.add(champ);
+        if (codes.length > 0) {
+          remplis.add(champ);
+        }
       }
       continue;
     }
@@ -132,7 +136,7 @@ export function appliquerLecture(
     }
   }
 
-  return { modele: suivant, marques: { champs, equipements, couverture: marques.couverture }, remplis: remplis.size };
+  return { modele: suivant, marques: { champs, equipements, couverture: marques.couverture, retires: [...marques.retires] }, remplis: remplis.size };
 }
 
 export function sansMarque(m: Marques, champ: ChampLisible): Marques {
@@ -150,6 +154,17 @@ export function sansMarqueEquipement(m: Marques, code: string): Marques {
   return { ...m, equipements };
 }
 
+/** La personne décoche un équipement : sa marque tombe, et s'il venait de l'aide, une nouvelle lecture ne le recoche pas. */
+export function equipementRetire(m: Marques, code: string): Marques {
+  const retire = m.equipements[code] !== undefined && !m.retires.includes(code);
+  return { ...sansMarqueEquipement(m, code), retires: retire ? [...m.retires, code] : [...m.retires] };
+}
+
+/** La personne coche un équipement : c'est son choix, ni marque ni refus. */
+export function equipementRemis(m: Marques, code: string): Marques {
+  return { ...sansMarqueEquipement(m, code), retires: m.retires.filter((c) => c !== code) };
+}
+
 /** « Continuer » sur une étape valide : la personne a vérifié ses champs, leurs marques tombent. */
 export function sansMarquesEtape(m: Marques, etape: Etape): Marques {
   const champs = { ...m.champs };
@@ -160,9 +175,10 @@ export function sansMarquesEtape(m: Marques, etape: Etape): Marques {
     champs,
     equipements: etape === 4 ? {} : { ...m.equipements },
     couverture: etape === 2 ? null : m.couverture,
+    retires: [...m.retires],
   };
 }
 
 export function marquesVides(m: Marques): boolean {
-  return Object.keys(m.champs).length === 0 && Object.keys(m.equipements).length === 0 && m.couverture === null;
+  return Object.keys(m.champs).length === 0 && Object.keys(m.equipements).length === 0 && m.couverture === null && m.retires.length === 0;
 }

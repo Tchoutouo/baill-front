@@ -105,6 +105,7 @@ function aideDepuis(v: unknown): AideGardee | null {
       champs: sources(marques['champs'], champsSimples),
       equipements: sources(marques['equipements']),
       couverture: typeof marques['couverture'] === 'string' ? marques['couverture'] : null,
+      retires: Array.isArray(marques['retires']) ? marques['retires'].filter((c): c is string => typeof c === 'string') : [],
     },
     alertes: Array.isArray(v['alertes'])
       ? v['alertes'].filter((a): a is AlertePhoto => estObjet(a) && typeof a['photo'] === 'string' && parmi(MOTIFS, a['motif']) !== null)

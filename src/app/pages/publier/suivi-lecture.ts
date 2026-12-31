@@ -1,7 +1,17 @@
 import { Injectable, signal } from '@angular/core';
 import { AlertePhoto, SourceChamp } from '../../api/modeles';
 import { Etape } from '../../regles/annonce-form';
-import { ChampLisible, Marques, MARQUES_VIDES, marquesVides, sansMarque, sansMarqueEquipement, sansMarquesEtape } from '../../regles/lecture';
+import {
+  ChampLisible,
+  equipementRemis,
+  equipementRetire,
+  Marques,
+  MARQUES_VIDES,
+  marquesVides,
+  sansMarque,
+  sansMarqueEquipement,
+  sansMarquesEtape,
+} from '../../regles/lecture';
 import { AideGardee } from './brouillon';
 
 /**
@@ -35,6 +45,16 @@ export class SuiviLecture {
 
   effacerEquipement(code: string): void {
     this.marques.update((m) => sansMarqueEquipement(m, code));
+  }
+
+  /** Un équipement décoché par la personne (voir equipementRetire). */
+  retirerEquipement(code: string): void {
+    this.marques.update((m) => equipementRetire(m, code));
+  }
+
+  /** Un équipement coché par la personne (voir equipementRemis). */
+  remettreEquipement(code: string): void {
+    this.marques.update((m) => equipementRemis(m, code));
   }
 
   effacerEtape(etape: Etape): void {

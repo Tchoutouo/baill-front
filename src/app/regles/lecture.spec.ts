@@ -1,6 +1,16 @@
 import { lectureFactice } from '../../testing/publication';
 import { ModeleAnnonce, MODELE_VIDE } from './annonce-form';
-import { appliquerLecture, Marques, MARQUES_VIDES, marquesVides, sansMarque, sansMarqueEquipement, sansMarquesEtape } from './lecture';
+import {
+  appliquerLecture,
+  equipementRemis,
+  equipementRetire,
+  Marques,
+  MARQUES_VIDES,
+  marquesVides,
+  sansMarque,
+  sansMarqueEquipement,
+  sansMarquesEtape,
+} from './lecture';
 
 const modele = (changements: Partial<ModeleAnnonce> = {}): ModeleAnnonce => ({ ...MODELE_VIDE, equipments: [], ...changements });
 const marques = (changements: Partial<Marques> = {}): Marques => ({ ...MARQUES_VIDES, ...changements });
@@ -76,6 +86,28 @@ describe('appliquerLecture', () => {
     expect(r.marques.equipements).toEqual({ television: 'dit' });
   });
 
+  it("un équipement décoché par la personne n'est pas recoché, le reste de la liste suit la lecture", () => {
+    const r = appliquerLecture(
+      modele({ equipments: ['television'] }),
+      lectureFactice({ champs: { equipments: { valeur: ['climatisation', 'television', 'gardien'], source: 'vu' } } }),
+      marques({ equipements: { television: 'vu' }, retires: ['climatisation'] }),
+    );
+    expect(r.modele.equipments).toEqual(['television', 'gardien']);
+    expect(r.marques.equipements).toEqual({ television: 'vu', gardien: 'vu' });
+    expect(r.marques.retires).toEqual(['climatisation']);
+  });
+
+  it("equipementRetire retient un code marqué que la personne décoche ; equipementRemis l'oublie", () => {
+    const m = marques({ equipements: { wifi: 'vu', forage: 'dit' } });
+    const retire = equipementRetire(m, 'wifi');
+    expect(retire.equipements).toEqual({ forage: 'dit' });
+    expect(retire.retires).toEqual(['wifi']);
+    expect(equipementRetire(m, 'gardien').retires).toEqual([]);
+    expect(marquesVides(marques({ retires: ['wifi'] }))).toBe(false);
+    expect(sansMarquesEtape(retire, 4).retires).toEqual(['wifi']);
+    expect(equipementRemis(retire, 'wifi').retires).toEqual([]);
+  });
+
   it("un prix à la nuit pour un non-meublé n'est pas rempli", () => {
     const r = appliquerLecture(modele({ furnished: false }), lectureFactice({ champs: { price_night: { valeur: 25000, source: 'dit' } } }), MARQUES_VIDES);
     expect(r.modele.price_night).toBeNull();
@@ -133,7 +165,7 @@ describe('appliquerLecture', () => {
       lectureFactice({ champs: { type: { valeur: 'studio', source: 'dit' } } }),
       marques({ champs: { quartier: 'vu' }, couverture: 't1' }),
     );
-    expect(r.marques).toEqual({ champs: { quartier: 'vu', type: 'dit' }, equipements: {}, couverture: 't1' });
+    expect(r.marques).toEqual({ champs: { quartier: 'vu', type: 'dit' }, equipements: {}, couverture: 't1', retires: [] });
   });
 
   it("ne touche ni au modèle ni aux marques reçus", () => {

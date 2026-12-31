@@ -5,7 +5,7 @@ import { SuiviLecture } from './suivi-lecture';
 
 const aide: AideGardee = {
   texte: 'Studio meublé à Bastos',
-  marques: { champs: { type: 'dit', price_night: 'dit' }, equipements: { wifi: 'vu', forage: 'dit' }, couverture: 't1' },
+  marques: { champs: { type: 'dit', price_night: 'dit' }, equipements: { wifi: 'vu', forage: 'dit' }, couverture: 't1', retires: [] },
   alertes: [
     { photo: 't1', motif: 'plaque' },
     { photo: 't2', motif: 'floue' },
