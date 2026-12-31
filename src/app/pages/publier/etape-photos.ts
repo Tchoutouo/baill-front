@@ -256,12 +256,16 @@ import { SuiviLecture } from './suivi-lecture';
       width: 15px;
       height: 15px;
     }
+    /* Au-dessus de « Couverture » : le haut de la vignette porte déjà l'œil d'une photo signalée et le ×. */
     bn-a-verifier.av-cov {
       position: absolute;
-      top: 4px;
-      left: 4px;
+      bottom: 30px;
+      left: 6px;
       z-index: 2;
+      max-width: calc(100% - 12px);
       margin: 0;
+      padding: 1px 6px;
+      font-size: 10.5px;
     }
     .signalees {
       display: grid;

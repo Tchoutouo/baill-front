@@ -88,7 +88,7 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-/* La barre du bas reste à portée de pouce pendant qu'on fait défiler l'étape. */
+
 .bandeau.plein {
   margin: 0 0 14px;
   padding: 12px 14px;
@@ -114,6 +114,7 @@
   text-align: center;
 }
 
+/* La barre du bas reste à portée de pouce pendant qu'on fait défiler l'étape. */
 .pbar {
   position: sticky;
   bottom: 0;
