@@ -36,7 +36,7 @@ interface Pays {
             @for (v of p.villes; track v.slug) {
               <li>
                 <button type="button" [attr.aria-current]="v.slug === ville() ? 'true' : null" (click)="choisir(v.slug)">
-                  <span class="nom">{{ v.name }}</span>&ngsp;<span class="nombre" i18n="@@choixVille.annonces"
+                  <span class="nom">{{ v.name }}</span>&ngsp;<span class="nb-annonces" i18n="@@choixVille.annonces"
                     >{v.listings, plural, =0 {Aucune annonce} =1 {1 annonce} other {{{ v.listings }} annonces}}</span
                   >
                   @if (v.slug === ville()) {
@@ -117,7 +117,7 @@ interface Pays {
     [aria-current='true'] .nom {
       color: var(--green-deep);
     }
-    .nombre {
+    .nb-annonces {
       color: var(--slate);
       font-size: 14px;
     }

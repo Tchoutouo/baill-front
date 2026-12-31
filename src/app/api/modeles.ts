@@ -169,6 +169,8 @@ export interface PageRecherche {
 
 /** Les filtres de la recherche, tels que l'adresse de la page les porte (tâche 7). */
 export interface Filtres {
+  /** Le slug de la ville ; `yaounde` quand l'adresse n'en dit rien. */
+  ville: string;
   periode: Periode;
   type: TypeLogement | null;
   meuble: boolean | null;

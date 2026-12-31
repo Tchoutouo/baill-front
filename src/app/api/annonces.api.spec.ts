@@ -12,7 +12,7 @@ function monter() {
   return { api: TestBed.inject(AnnoncesApi), ctrl: TestBed.inject(HttpTestingController) };
 }
 
-const vides: Filtres = { periode: 'mois', type: null, meuble: null, quartier: [], min: null, max: null, equipements: [], arrivee: null, depart: null };
+const vides: Filtres = { ville: 'yaounde', periode: 'mois', type: null, meuble: null, quartier: [], min: null, max: null, equipements: [], arrivee: null, depart: null };
 
 describe('AnnoncesApi', () => {
   it("n'envoie que les filtres remplis", () => {
@@ -31,6 +31,14 @@ describe('AnnoncesApi', () => {
     api.rechercher({ ...vides, periode: 'nuit', meuble: false, min: 0, arrivee: '2027-01-10', depart: '2027-01-12' }, 1, 50).subscribe();
     const requete = ctrl.expectOne((r) => r.url === `${BASE}/annonces`);
     expect(requete.request.urlWithParams).toBe(`${BASE}/annonces?periode=nuit&meuble=0&min=0&arrivee=2027-01-10&depart=2027-01-12&page=1&par_page=50`);
+  });
+
+  it('la ville part hors de Yaoundé seulement', () => {
+    const { api, ctrl } = monter();
+    api.rechercher({ ...vides, ville: 'douala' }, 1).subscribe();
+    expect(ctrl.expectOne((r) => r.url === `${BASE}/annonces`).request.urlWithParams).toBe(`${BASE}/annonces?ville=douala&periode=mois&page=1&par_page=20`);
+    api.rechercher({ ...vides, ville: 'yaounde' }, 1).subscribe();
+    expect(ctrl.expectOne((r) => r.url === `${BASE}/annonces`).request.urlWithParams).toBe(`${BASE}/annonces?periode=mois&page=1&par_page=20`);
   });
 
   it('quartier : GET /villes/yaounde/quartiers/{slug}', () => {

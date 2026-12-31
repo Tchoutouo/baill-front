@@ -106,13 +106,18 @@ describe('etiquettes', () => {
   });
 
   it('titre', () => {
-    expect(titreRecherche(recherche({ periode: 'nuit', quartier: ['melen'] }), noms.nomQuartier)).toBe('Meublés à la nuit à Melen');
-    expect(titreRecherche(recherche({ periode: 'mois' }), noms.nomQuartier)).toBe('Logements au mois à Yaoundé');
+    expect(titreRecherche(recherche({ periode: 'nuit', quartier: ['melen'] }), noms.nomQuartier, 'Yaoundé')).toBe('Meublés à la nuit à Melen');
+    expect(titreRecherche(recherche({ periode: 'mois' }), noms.nomQuartier, 'Yaoundé')).toBe('Logements au mois à Yaoundé');
   });
 
-  it('titre : un seul quartier connu, sinon Yaoundé', () => {
-    expect(titreRecherche(recherche({ quartier: ['melen', 'inconnu'] }), noms.nomQuartier)).toBe('Logements au mois à Melen');
-    expect(titreRecherche(recherche({ quartier: ['melen', 'obili'] }), noms.nomQuartier)).toBe('Logements au mois à Yaoundé');
-    expect(titreRecherche(recherche({ quartier: ['inconnu'] }), noms.nomQuartier)).toBe('Logements au mois à Yaoundé');
+  it('titre : un seul quartier connu, sinon la ville', () => {
+    expect(titreRecherche(recherche({ quartier: ['melen', 'inconnu'] }), noms.nomQuartier, 'Yaoundé')).toBe('Logements au mois à Melen');
+    expect(titreRecherche(recherche({ quartier: ['melen', 'obili'] }), noms.nomQuartier, 'Yaoundé')).toBe('Logements au mois à Yaoundé');
+    expect(titreRecherche(recherche({ quartier: ['inconnu'] }), noms.nomQuartier, 'Yaoundé')).toBe('Logements au mois à Yaoundé');
+  });
+
+  it('titre : la ville de la recherche', () => {
+    expect(titreRecherche(recherche({ ville: 'douala' }), noms.nomQuartier, 'Douala')).toBe('Logements au mois à Douala');
+    expect(titreRecherche(recherche({ ville: 'douala', periode: 'nuit' }), noms.nomQuartier, 'Douala')).toBe('Meublés à la nuit à Douala');
   });
 });

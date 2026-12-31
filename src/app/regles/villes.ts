@@ -2,6 +2,8 @@ import { UrlMatcher, UrlSegment } from '@angular/router';
 
 /** La ville d'une adresse ou d'une requête qui n'en dit aucune (conception 5.13). */
 export const VILLE_PAR_DEFAUT = 'yaounde';
+/** Son nom, tant que la liste des villes n'est pas venue. */
+export const NOM_VILLE_PAR_DEFAUT = 'Yaoundé';
 
 /** Le premier segment des pages du site : jamais lu comme une ville (le back refuse ces slugs pour une ville). */
 export const SLUGS_RESERVES: readonly string[] = [

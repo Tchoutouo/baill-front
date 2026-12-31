@@ -550,6 +550,7 @@
     "recherche.plusDeFiltres": "Plus de filtres",
     "recherche.choisirQuartier": "Ou choisissez un quartier",
     "recherche.nombre": "{VAR_PLURAL, plural, =1 {1 annonce} other {{INTERPOLATION} annonces, les plus récentes d'abord}}",
+    "recherche.villeVide": "Pas encore d'annonce à {$INTERPOLATION}",
     "recherche.vide": "Aucune annonce ne correspond pour l'instant.",
     "recherche.essayez": "Essayez sans l'un de vos filtres :",
     "recherche.sans": "Sans « {$INTERPOLATION} » : {$ICU}",

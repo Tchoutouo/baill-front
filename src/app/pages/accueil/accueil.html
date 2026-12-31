@@ -22,7 +22,7 @@
       <h2 i18n="@@accueil.quartiers">Ou partez d'un quartier</h2>
       <ul>
         @for (q of quartiers(); track q.slug) {
-          <li><a routerLink="/recherche" [queryParams]="{ periode: 'mois', ville: villeDuLien(), quartier: q.slug }">{{ q.name }}</a></li>
+          <li><a routerLink="/recherche" [queryParams]="{ ville: villeDuLien(), periode: 'mois', quartier: q.slug }">{{ q.name }}</a></li>
         }
       </ul>
     </div>
@@ -41,7 +41,7 @@
       titre="Meublés à la nuit"
       i18n-titre="@@accueil.nuit"
       lien="/recherche"
-      [parametres]="{ periode: 'nuit' }"
+      [parametres]="paramsNuit()"
       [annonces]="nuit() ?? []"
       periode="nuit"
       [prioritaires]="2"
@@ -68,7 +68,7 @@
       titre="Logements au mois"
       i18n-titre="@@accueil.mois"
       lien="/recherche"
-      [parametres]="{ periode: 'mois' }"
+      [parametres]="paramsMois()"
       [annonces]="mois() ?? []"
       periode="mois"
     />

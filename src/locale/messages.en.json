@@ -678,6 +678,7 @@
     "recherche.titreNuit": "Furnished stays by the night in {$lieu}",
     "recherche.toutVoir": "See all listings",
     "recherche.vide": "No listings match for now.",
+    "recherche.villeVide": "No listings in {$INTERPOLATION} yet",
     "recherche.voisins": "In nearby neighbourhoods: {$INTERPOLATION}",
     "signalement.aide": "So our team can call you back.",
     "signalement.arnaque": "Scam or fake landlord",

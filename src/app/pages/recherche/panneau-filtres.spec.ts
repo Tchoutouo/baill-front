@@ -30,15 +30,18 @@ describe('PanneauFiltres', () => {
   let el: HTMLElement;
   let chargerEquipements: ReturnType<typeof vi.fn>;
 
+  let quartiersDe: ReturnType<typeof vi.fn>;
+
   async function afficher(filtres: Partial<Filtres> = {}, section: SectionFiltres | null = null): Promise<void> {
     chargerEquipements = vi.fn();
+    quartiersDe = vi.fn((ville: string) => signal(ville === 'douala' ? [quartier('akwa', 'Akwa')] : QUARTIERS));
     TestBed.configureTestingModule({
       providers: [
         { provide: LOCALE_ID, useValue: 'fr' },
         {
           provide: ReferentielService,
           useValue: {
-            quartiersDe: () => signal(QUARTIERS),
+            quartiersDe,
             equipements: signal(EQUIPEMENTS),
             libelleEquipement: (code: string) => EQUIPEMENTS.find((e) => e.code === code)?.label_fr ?? null,
             chargerEquipements,
@@ -167,6 +170,19 @@ describe('PanneauFiltres', () => {
     await cliquer(bouton('Effacer'));
 
     expect(emis()).toEqual([{ ...FILTRES_VIDES, periode: 'nuit' }]);
+  });
+
+  it('à Douala : les quartiers de Douala, et la ville gardée en appliquant comme en effaçant', async () => {
+    await afficher({ ville: 'douala', type: 'studio' });
+    expect(quartiersDe).toHaveBeenCalledWith('douala');
+    expect([...el.querySelectorAll<HTMLElement>('[data-section="quartier"] li label')].map((l) => l.textContent!.trim())).toEqual(['Akwa']);
+
+    await cliquer(bouton('Voir les annonces'));
+    await cliquer(bouton('Effacer'));
+    expect(emis()).toEqual([
+      { ...FILTRES_VIDES, ville: 'douala', type: 'studio' },
+      { ...FILTRES_VIDES, ville: 'douala' },
+    ]);
   });
 
   it("les filtres de l'adresse sont repris à l'ouverture", async () => {

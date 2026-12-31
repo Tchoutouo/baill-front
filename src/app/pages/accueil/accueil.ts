@@ -1,15 +1,15 @@
 import { isPlatformBrowser } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, PLATFORM_ID, Signal, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { map } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { Carte, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { HorsLigneService } from '../../commun/hors-ligne.service';
 import { Seo } from '../../commun/seo.service';
 import { VilleChoisie } from '../../commun/ville-choisie.service';
-import { FILTRES_VIDES } from '../../regles/filtres-url';
+import { FILTRES_VIDES, paramsVille } from '../../regles/filtres-url';
 import { quartiersPopulaires } from '../../regles/quartiers';
 import { CarteInstaller } from '../../ui/carte-installer/carte-installer';
 import { ChoixVille } from '../../ui/choix-ville/choix-ville';
@@ -43,8 +43,10 @@ export class Accueil {
     return villes.length > 0 && !villes.some((v) => v.slug === slug) ? VILLE_PAR_DEFAUT : slug;
   });
   protected readonly quartiers = computed(() => quartiersPopulaires(this.referentiel.quartiersDe(this.ville())()));
-  /** La ville dans les liens des quartiers populaires : null (pas écrite) pour Yaoundé. */
+  /** La ville dans les liens vers la recherche : null (pas écrite) pour Yaoundé. */
   protected readonly villeDuLien = computed(() => (this.ville() === VILLE_PAR_DEFAUT ? null : this.ville()));
+  protected readonly paramsNuit = computed(() => ({ ...paramsVille(this.ville()), periode: 'nuit' }));
+  protected readonly paramsMois = computed(() => ({ ...paramsVille(this.ville()), periode: 'mois' }));
   protected readonly nuit = this.rangee('nuit');
   protected readonly mois = this.rangee('mois');
   /** Dans le navigateur, quand les deux rangées échouent : les fiches gardées pour être relues sans connexion. */
@@ -86,14 +88,15 @@ export class Accueil {
     this.champ().focaliser();
   }
 
-  /** Les 10 annonces les plus récentes d'une période ; null si elles ne se chargent pas (la rangée est alors masquée). */
+  /**
+   * Les 10 annonces les plus récentes d'une période dans la ville ; null si elles ne se chargent pas (la rangée est
+   * alors masquée), vide pendant le chargement.
+   */
   private rangee(periode: Periode): Signal<Carte[] | null> {
-    return toSignal(
-      this.api.rechercher({ ...FILTRES_VIDES, periode }, 1, 10).pipe(
-        map((p) => (Array.isArray(p?.data) ? p.data : [])),
-        catchError(() => of(null)),
-      ),
-      { initialValue: [] },
-    );
+    const ressource = rxResource({
+      params: () => ({ ...FILTRES_VIDES, ville: this.ville(), periode }),
+      stream: ({ params }) => this.api.rechercher(params, 1, 10).pipe(map((p) => (Array.isArray(p?.data) ? p.data : []))),
+    });
+    return computed(() => (ressource.status() === 'error' ? null : ressource.hasValue() ? ressource.value() : []));
   }
 }

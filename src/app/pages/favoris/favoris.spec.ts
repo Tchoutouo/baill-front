@@ -97,6 +97,12 @@ describe('Favoris', () => {
     expect(el.querySelector('.aucune a')?.textContent?.trim()).toBe('Voir les annonces');
   });
 
+  it('aucun favori : « Voir les annonces » mène à la ville retenue', async () => {
+    localStorage.setItem('bn.ville', JSON.stringify('douala'));
+    await monter([], of([]));
+    expect(el.querySelector('.aucune a')?.getAttribute('href')).toBe('/recherche?ville=douala');
+  });
+
   it('API arrêtée : la liste est gardée', async () => {
     await monter(['BN-1', 'BN-2'], throwError(() => new ErreurApi(0, 'reseau', 'Pas de réseau.')));
     expect(refs()).toEqual(['BN-1', 'BN-2']);

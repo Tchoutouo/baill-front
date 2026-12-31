@@ -163,10 +163,10 @@ export function cleEtiquette(cle: FiltreRetirable): CleEtiquette {
   return cle === 'equipements' ? 'equipement' : cle;
 }
 
-/** « Logements au mois à Melen », « Meublés à la nuit à Yaoundé » : le quartier seulement s'il y en a un seul de connu. */
-export function titreRecherche(r: Recherche, nomQuartier: (slug: string) => string | null): string {
+/** « Logements au mois à Melen », « Meublés à la nuit à Douala » : le quartier seulement s'il y en a un seul de connu, sinon la ville. */
+export function titreRecherche(r: Recherche, nomQuartier: (slug: string) => string | null, nomVille: string): string {
   const noms = r.filtres.quartier.map(nomQuartier).filter((nom): nom is string => nom !== null);
-  const lieu = noms.length === 1 ? noms[0] : 'Yaoundé';
+  const lieu = noms.length === 1 ? noms[0] : nomVille;
   return r.filtres.periode === 'nuit'
     ? $localize`:@@recherche.titreNuit:Meublés à la nuit à ${lieu}:lieu:`
     : $localize`:@@recherche.titreMois:Logements au mois à ${lieu}:lieu:`;

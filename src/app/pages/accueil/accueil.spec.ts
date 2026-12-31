@@ -180,6 +180,7 @@ describe('Accueil', () => {
       ['mois', 1, 10],
     ]);
     expect(rechercher.mock.calls[0][0]).toEqual({
+      ville: 'yaounde',
       periode: 'nuit',
       type: null,
       meuble: null,
@@ -205,7 +206,17 @@ describe('Accueil', () => {
     expect(quartiersDe).toHaveBeenCalledWith('douala');
     expect(quartiersDe).not.toHaveBeenCalledWith('yaounde');
     const liens = [...e.querySelectorAll<HTMLAnchorElement>('.quartiers a')];
-    expect(liens[0].getAttribute('href')).toBe('/recherche?periode=mois&ville=douala&quartier=melen');
+    expect(liens[0].getAttribute('href')).toBe('/recherche?ville=douala&periode=mois&quartier=melen');
+  });
+
+  it('la ville choisie : les rangées en viennent, et leurs liens « Tout voir » aussi', async () => {
+    const { e, rechercher } = await monter({ ville: 'douala' });
+    expect(rechercher.mock.calls.map(([f]) => [f.periode, f.ville])).toEqual([
+      ['nuit', 'douala'],
+      ['mois', 'douala'],
+    ]);
+    const toutVoir = [...e.querySelectorAll<HTMLAnchorElement>('a.tout-voir')].map((a) => a.getAttribute('href'));
+    expect(toutVoir).toEqual(['/recherche?ville=douala&periode=nuit', '/recherche?ville=douala&periode=mois']);
   });
 
   it('choisir une autre ville la retient', async () => {
