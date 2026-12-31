@@ -123,6 +123,24 @@ describe('ChampRecherche', () => {
     expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { periode: 'mois' } });
   });
 
+  it('à Douala, une phrase vide ouvre les résultats de Douala', async () => {
+    const { fixture, e, navigate } = await monter({ ville: 'douala' });
+    taper(e, '');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { ville: 'douala', periode: 'mois' } });
+  });
+
+  it("à Douala, sans réponse de l'API, la recherche part quand même à Douala", async () => {
+    const { fixture, e, navigate } = await monter({ ville: 'douala', reponse: () => throwError(() => new ErreurApi(0, 'reseau', 'injoignable')) });
+    taper(e, 'chambre à Akwa');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/recherche'], {
+      queryParams: { ville: 'douala', q: 'chambre à Akwa', periode: 'mois', nc: 'chambre à Akwa' },
+    });
+  });
+
   it("pendant l'appel : bouton désactivé, « Recherche… », aria-busy", async () => {
     const reponse = new Subject<Comprehension>();
     const { fixture, e, navigate } = await monter({ reponse: () => reponse });

@@ -1,4 +1,4 @@
-import { Component, LOCALE_ID, RESPONSE_INIT } from '@angular/core';
+import { Component, LOCALE_ID, RESPONSE_INIT, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Meta, Title } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -126,6 +126,8 @@ describe('QuartierPage', () => {
           useValue: {
             nomQuartier: (_ville: string, slug: string) => noms[slug] ?? null,
             nomVille: (slug: string) => ({ yaounde: 'Yaoundé', douala: 'Douala' })[slug] ?? slug,
+            // Lue par VilleChoisie, pour le lien « Voir les annonces » de la page introuvable.
+            villes: signal([]),
           },
         },
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
