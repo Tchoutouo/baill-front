@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { EnregistreurVoix } from './enregistreur-voix';
 import { EtapePhotos } from './etape-photos';
 import { FilePhotos } from './file-photos';
@@ -46,11 +59,12 @@ const TEXTE_MAX = 1000;
 
     <p class="ia" i18n="@@aide.ia">Vos photos et votre message sont lus par un service d'IA pour remplir l'annonce. L'enregistrement de votre voix est effacé dès qu'il est transcrit.</p>
 
+    <!-- Toujours là, vide hors lecture : un lecteur d'écran annonce ce qui s'y écrit. -->
+    <p class="lecture" role="status">@if (enCours()) {<span i18n="@@aide.lecture">On lit vos photos et votre message…</span>}</p>
     @if (enCours()) {
-      <p class="lecture" role="status" i18n="@@aide.lecture">On lit vos photos et votre message…</p>
-      <button type="button" class="btn-full secondaire" (click)="annuler.emit()" i18n="@@aide.annuler">Annuler</button>
+      <button #boutonAnnuler type="button" class="btn-full secondaire" (click)="annuler.emit()" i18n="@@aide.annuler">Annuler</button>
     } @else {
-      <button type="button" class="btn-full" [disabled]="!peutRemplir()" (click)="remplir.emit()" i18n="@@aide.remplir">Remplir mon annonce</button>
+      <button #boutonRemplir type="button" class="btn-full" [disabled]="!peutRemplir()" (click)="remplir.emit()" i18n="@@aide.remplir">Remplir mon annonce</button>
     }
     <button type="button" class="moi-meme" [disabled]="enCours()" (click)="aLaMain.emit()" i18n="@@aide.moiMeme">Remplir moi-même</button>
   `,
@@ -72,6 +86,9 @@ const TEXTE_MAX = 1000;
       color: var(--green-deep);
       font-size: 13px;
       line-height: 1.45;
+    }
+    .lecture:empty {
+      margin: 0;
     }
     .lecture {
       margin: 16px 0 0;
@@ -141,6 +158,24 @@ export class EtapeAide {
   protected readonly peutRemplir = computed(
     () => !this.transcription() && (this.photos().tokens().length > 0 || this.suivi.texte().trim() !== ''),
   );
+
+  private readonly boutonAnnuler = viewChild<ElementRef<HTMLButtonElement>>('boutonAnnuler');
+  private readonly boutonRemplir = viewChild<ElementRef<HTMLButtonElement>>('boutonRemplir');
+
+  constructor() {
+    // Le bouton touché disparaît (« Remplir mon annonce » devient « Annuler », et l'inverse) : le focus suit,
+    // au lieu de tomber sur la page.
+    const injector = inject(Injector);
+    let depart = true;
+    effect(() => {
+      const enCours = this.enCours();
+      if (depart) {
+        depart = false;
+        return;
+      }
+      afterNextRender(() => (enCours ? this.boutonAnnuler() : this.boutonRemplir())?.nativeElement.focus(), { injector });
+    });
+  }
 
   protected valeur(e: Event): string {
     return (e.target as HTMLTextAreaElement).value;

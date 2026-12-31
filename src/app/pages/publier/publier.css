@@ -89,7 +89,7 @@
   cursor: pointer;
 }
 /* La barre du bas reste à portée de pouce pendant qu'on fait défiler l'étape. */
-.bandeau {
+.bandeau.plein {
   margin: 0 0 14px;
   padding: 12px 14px;
   border-radius: 12px;

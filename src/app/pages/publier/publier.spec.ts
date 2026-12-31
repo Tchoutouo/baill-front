@@ -1091,6 +1091,32 @@ describe('Publier', () => {
       expect(champ('Studio').checked).toBe(false);
     });
 
+    it('le focus passe de « Remplir mon annonce » à « Annuler », et revient après Annuler', async () => {
+      await ecranAide();
+      await lireAvec(new Subject<Lecture>());
+      expect(document.activeElement).toBe(bouton('Annuler'));
+      await cliquer('Annuler');
+      expect(document.activeElement).toBe(bouton('Remplir mon annonce'));
+    });
+
+    it("« On lit… » et le bandeau s'écrivent dans des zones d'annonce déjà présentes", async () => {
+      await ecranAide();
+      const statut = el.querySelector('bn-etape-aide [role="status"]');
+      const zoneBandeau = el.querySelector('.bandeau[role="status"]');
+      expect(statut).not.toBeNull();
+      expect(propre(statut?.textContent)).toBe('');
+      expect(zoneBandeau).not.toBeNull();
+      expect(propre(zoneBandeau?.textContent)).toBe('');
+      const reponse = new Subject<Lecture>();
+      await lireAvec(reponse);
+      expect(el.querySelector('bn-etape-aide [role="status"]')).toBe(statut);
+      expect(propre(statut?.textContent)).toBe('On lit vos photos et votre message…');
+      reponse.next(studioMeuble);
+      await stable();
+      expect(el.querySelector('.bandeau[role="status"]')).toBe(zoneBandeau);
+      expect(propre(zoneBandeau?.textContent)).toBe('Nous avons rempli 3 champs. Vérifiez chaque étape.');
+    });
+
     it('attend les photos en route', async () => {
       publication = publicationFactice();
       photos.elements.set([element('t1', 'envoi'), element('t2')]);
