@@ -27,6 +27,10 @@
                 <div class="txt">
                   <h2 class="ttl" [id]="'annonce-' + a.reference">{{ a.title }}</h2>
                   <p class="meta">{{ a.reference }}</p>
+                  <p class="meta lieu">{{ lieu(a) }}</p>
+                  @if (a.quartier_status === 'propose') {
+                    <p class="meta quartier-attente" i18n="@@mesAnnonces.quartierAttente">Quartier en attente de vérification par l'équipe</p>
+                  }
                   @switch (a.status) {
                     @case ('en_ligne') {
                       <span class="pill on" i18n="@@mesAnnonces.enLigne">En ligne</span>

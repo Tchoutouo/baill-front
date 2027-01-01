@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, RESPONSE_INIT } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, RESPONSE_INIT } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Seo } from '../../commun/seo.service';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
+import { paramsVille } from '../../regles/filtres-url';
 
 /** La page des adresses inconnues : statut 404 quand elle est rendue par le serveur, jamais indexée. */
 @Component({
@@ -13,7 +15,7 @@ import { Seo } from '../../commun/seo.service';
       <p i18n="@@introuvable.texte">Le lien est peut-être ancien, ou l'annonce n'est plus en ligne.</p>
       <p class="liens">
         <a routerLink="/" i18n="@@introuvable.accueil">Revenir à l'accueil</a>
-        <a routerLink="/recherche" i18n="@@introuvable.annonces">Voir les annonces</a>
+        <a routerLink="/recherche" [queryParams]="paramsAnnonces()" i18n="@@introuvable.annonces">Voir les annonces</a>
       </p>
     </section>
   `,
@@ -31,6 +33,9 @@ import { Seo } from '../../commun/seo.service';
   `,
 })
 export class Introuvable {
+  private readonly villeChoisie = inject(VilleChoisie);
+  protected readonly paramsAnnonces = computed(() => paramsVille(this.villeChoisie.slug()));
+
   constructor() {
     const reponse = inject(RESPONSE_INIT, { optional: true });
     if (reponse) {

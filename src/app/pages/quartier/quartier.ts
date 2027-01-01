@@ -19,7 +19,7 @@ import { signalerPanne } from '../../commun/panne-serveur';
 import { PageRecherche, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { Seo } from '../../commun/seo.service';
-import { FILTRES_VIDES } from '../../regles/filtres-url';
+import { FILTRES_VIDES, paramsVille } from '../../regles/filtres-url';
 import { nombre, prix } from '../../regles/prix';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 import { Pagination } from '../../ui/pagination/pagination';
@@ -28,8 +28,8 @@ import { Introuvable } from '../introuvable/introuvable';
 const ENTIER = /^\d+$/;
 
 /**
- * La page d'un quartier, par exemple /yaounde/melen : un court texte tiré de ses chiffres, ses annonces au mois ou à la nuit,
- * un lien vers la recherche et les quartiers voisins. Rendue par le serveur pour que Google la lise.
+ * La page d'un quartier, par exemple /yaounde/melen ou /douala/akwa : un court texte tiré de ses chiffres, ses annonces au
+ * mois ou à la nuit, un lien vers la recherche et les quartiers voisins. Rendue par le serveur pour que Google la lise.
  */
 @Component({
   selector: 'bn-quartier',
@@ -46,7 +46,8 @@ export class QuartierPage {
   /** Fourni seulement par le serveur de rendu. */
   private readonly reponse = inject(RESPONSE_INIT, { optional: true });
 
-  /** Le slug de l'adresse. */
+  /** Les slugs de l'adresse. */
+  readonly ville = input.required<string>();
   readonly quartier = input.required<string>();
   /** ?periode= et ?page= de l'adresse. */
   readonly periode = input<string>();
@@ -60,8 +61,8 @@ export class QuartierPage {
   protected readonly tailles = '(min-width: 900px) 340px, (min-width: 640px) 50vw, calc(100vw - 32px)';
 
   protected readonly ressource = rxResource({
-    params: () => this.quartier(),
-    stream: ({ params }) => this.api.quartier(params).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
+    params: () => ({ ville: this.ville(), slug: this.quartier() }),
+    stream: ({ params }) => this.api.quartier(params.ville, params.slug).pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
   protected readonly q = computed(() => (this.ressource.hasValue() ? this.ressource.value() : null));
   protected readonly erreur = computed(() => (this.ressource.status() === 'error' ? erreurDepuis(this.ressource.error()) : null));
@@ -74,11 +75,11 @@ export class QuartierPage {
   protected readonly annonces = rxResource({
     params: () => {
       const q = this.q();
-      return q ? { slug: q.slug, periode: this.periodeAffichee(), page: this.numeroPage() } : undefined;
+      return q ? { ville: this.ville(), slug: q.slug, periode: this.periodeAffichee(), page: this.numeroPage() } : undefined;
     },
     stream: ({ params }) =>
       this.api
-        .rechercher({ ...FILTRES_VIDES, periode: params.periode, quartier: [params.slug] }, params.page)
+        .rechercher({ ...FILTRES_VIDES, ville: params.ville, periode: params.periode, quartier: [params.slug] }, params.page)
         .pipe(tap({ error: (e: unknown) => signalerPanne(this.reponse, e) })),
   });
 
@@ -89,9 +90,14 @@ export class QuartierPage {
   });
   protected readonly annoncesEnPanne = computed(() => this.annonces.status() === 'error');
 
+  protected readonly nomVille = computed(() => this.referentiel.nomVille(this.ville()));
+  /** Les liens de la page : la page du quartier, ses voisins, la recherche dans la ville. */
+  protected readonly lienRecherche = computed(() => ({ ...paramsVille(this.ville()), periode: this.periodeAffichee(), quartier: this.q()?.slug }));
+
   protected readonly titre = computed(() => {
     const nom = this.q()?.name ?? '';
-    return $localize`:@@quartier.titre:Logements à louer à ${nom}:quartier:, Yaoundé`;
+    const ville = this.nomVille();
+    return $localize`:@@quartier.titre:Logements à louer à ${nom}:quartier:, ${ville}:ville:`;
   });
   protected readonly phraseTypes = computed(() => {
     const nom = this.q()?.name ?? '';
@@ -112,7 +118,7 @@ export class QuartierPage {
     if (!q?.parent) {
       return null;
     }
-    return this.referentiel.nomQuartier(q.parent) ?? q.neighbors.find((v) => v.slug === q.parent)?.name ?? null;
+    return this.referentiel.nomQuartier(this.ville(), q.parent) ?? q.neighbors.find((v) => v.slug === q.parent)?.name ?? null;
   });
 
   constructor() {
@@ -125,7 +131,8 @@ export class QuartierPage {
       const deuxieme = this.phraseNombres() ?? (parent ? $localize`:@@quartier.rattacheSeo:Ce quartier est compté avec ${parent}:parent: sur la carte.` : null);
       const description = deuxieme ? `${this.phraseTypes()} ${deuxieme}` : this.phraseTypes();
       const titre = this.titre();
-      untracked(() => this.seo.definir({ titre, description, chemin: `/yaounde/${q.slug}` }));
+      const chemin = `/${this.ville()}/${q.slug}`;
+      untracked(() => this.seo.definir({ titre, description, chemin }));
     });
   }
 

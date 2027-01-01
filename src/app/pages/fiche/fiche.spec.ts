@@ -6,11 +6,13 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
+import { ReferentielService } from '../../api/referentiel.service';
 import { ErreurApi } from '../../api/erreurs';
 import { Carte, Fiche as DonneesFiche, Periode, PhotoCarte } from '../../api/modeles';
 import { FavorisService } from '../../commun/favoris.service';
 import { MessagesService } from '../../commun/messages.service';
 import { SITE_URL } from '../../config';
+import { referentielFactice } from '../../../testing/referentiel';
 import { Fiche } from './fiche';
 
 const NBSP = '\u00a0';
@@ -40,7 +42,8 @@ function donnees(changes: Partial<DonneesFiche> = {}): DonneesFiche {
     type: 'studio',
     furnished: true,
     publisher: 'proprietaire',
-    quartier: { slug: 'bastos', name: 'Bastos', map: { x: 300, y: 146 } },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'bastos', name: 'Bastos', status: 'valide', map: { x: 300, y: 146 } },
     photo: photo(1),
     price_month: null,
     entry_total: null,
@@ -84,7 +87,8 @@ function carte(n: number): Carte {
     type: 'studio',
     furnished: true,
     publisher: 'proprietaire',
-    quartier: { slug: 'bastos', name: 'Bastos' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'bastos', name: 'Bastos', status: 'valide' },
     photo: null,
     price_month: null,
     entry_total: null,
@@ -142,10 +146,12 @@ describe('Fiche', () => {
             { path: 'annonce/:ref', component: Fiche },
             { path: 'annonce/:ref/:slug', component: Fiche },
             { path: 'recherche', component: Vide },
+            { path: ':ville/:quartier', component: Vide },
           ],
           withComponentInputBinding(),
         ),
         { provide: AnnoncesApi, useValue: { fiche: ficheApi, similaires, vue } },
+        { provide: ReferentielService, useValue: referentielFactice() },
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
         { provide: LOCALE_ID, useValue: 'fr' },
         ...(options.serveur ? [{ provide: PLATFORM_ID, useValue: 'server' }] : []),
@@ -191,7 +197,8 @@ describe('Fiche', () => {
     expect(texte(el, 'h1')).toBe('Studio meublé lumineux');
     expect(texte(el, '.ligne-type .type')).toBe('Studio meublé');
     expect(texte(el, '.ligne-type .publie')).toBe('Publié il y a 3 jours');
-    expect(texte(el, '.lieu')).toBe('Bastos, près du rond-point Bastos');
+    expect(texte(el, '.lieu')).toBe('Bastos, Yaoundé, près du rond-point Bastos');
+    expect(el.querySelector('.lieu a')?.getAttribute('href')).toBe('/yaounde/bastos');
     expect(texte(el, '.publieur .nom')).toBe('Nadine M.');
     expect(texte(el, '.publieur .who')).toBe('Propriétaire');
     expect(texte(el, '.publieur .depuis')).toBe('Sur BailleurNet depuis 9 mois');
@@ -350,8 +357,36 @@ describe('Fiche', () => {
     expect(meta('description')).toBe(`Studio à Bastos, 25${FINE}000${NBSP}FCFA par mois. Publié par l'agent sur BailleurNet.`);
   });
 
+  it('à Douala, quartier de la liste : le nom mène à sa page, sans mini-carte (Douala n’a pas de carte), liens avec la ville', async () => {
+    configurer({
+      donnees: donnees({ ville: { slug: 'douala', name: 'Douala' }, quartier: { slug: 'akwa', name: 'Akwa', status: 'valide', map: { x: 10, y: 20 } } }),
+      similaires: [carte(7)],
+    });
+    const el = await ouvrir(CHEMIN);
+    expect(texte(el, '.lieu')).toBe('Akwa, Douala, près du rond-point Bastos');
+    expect(el.querySelector('.lieu a')?.getAttribute('href')).toBe('/douala/akwa');
+    expect(el.querySelector('bn-mini-carte')).toBeNull();
+    expect(el.querySelector('a.retour')?.getAttribute('href')).toBe('/recherche?ville=douala&periode=nuit&quartier=akwa');
+    expect(el.querySelector('bn-rangee .tout-voir')?.getAttribute('href')).toBe('/recherche?ville=douala&periode=nuit&quartier=akwa');
+  });
+
+  it('quartier proposé : son nom en texte, sans lien, sans mini-carte ; les liens vers la recherche sans quartier', async () => {
+    configurer({
+      donnees: donnees({ ville: { slug: 'douala', name: 'Douala' }, quartier: { slug: 'bonamoussadi', name: 'Bonamoussadi', status: 'propose', map: null } }),
+      similaires: [carte(7)],
+    });
+    const el = await ouvrir(CHEMIN);
+    expect(texte(el, '.lieu')).toBe('Bonamoussadi, Douala, près du rond-point Bastos');
+    expect(el.querySelector('.lieu a')).toBeNull();
+    expect(el.querySelector('bn-mini-carte')).toBeNull();
+    expect(el.querySelector('a.retour')?.getAttribute('href')).toBe('/recherche?ville=douala&periode=nuit');
+    expect(el.querySelector('bn-rangee .tout-voir')?.getAttribute('href')).toBe('/recherche?ville=douala&periode=nuit');
+    // Le vrai prix est celui de l'annonce (loyer, entrée), pas un chiffre du quartier : il reste.
+    expect(el.querySelector('.encadre bn-vrai-prix')).not.toBeNull();
+  });
+
   it('sans position sur la carte : pas de mini-carte', async () => {
-    configurer({ donnees: donnees({ quartier: { slug: 'nkolbisson', name: 'Nkolbisson', map: null } }) });
+    configurer({ donnees: donnees({ quartier: { slug: 'nkolbisson', name: 'Nkolbisson', status: 'valide', map: null } }) });
     const el = await ouvrir(CHEMIN);
     expect(el.querySelector('bn-mini-carte')).toBeNull();
     expect(texte(el, '.adresse')).toBe("L'adresse exacte vous est donnée par le propriétaire.");

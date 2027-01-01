@@ -5,11 +5,12 @@ import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { ErreurApi } from '../../api/erreurs';
-import { Carte, Fiche, Filtres, PageRecherche, Quartier } from '../../api/modeles';
+import { Carte, Fiche, Filtres, PageRecherche, Quartier, Ville } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
 import { ReferentielService } from '../../api/referentiel.service';
 import { EcranService } from '../../commun/ecran';
 import { InstallationService } from '../../commun/installation.service';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { SITE_URL } from '../../config';
 import { Accueil } from './accueil';
 
@@ -21,7 +22,8 @@ function carte(n: number, periode: 'mois' | 'nuit'): Carte {
     type: 'studio',
     furnished: periode === 'nuit',
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: periode === 'mois' ? 30000 : null,
     entry_total: periode === 'mois' ? 90000 : null,
@@ -43,15 +45,31 @@ function page(n: number, periode: 'mois' | 'nuit'): PageRecherche {
 }
 
 const QUARTIERS: Quartier[] = [
-  { slug: 'melen', name: 'Melen', map: { x: 1, y: 1 }, parent: null, neighbors: [], stats: { mois: { count: 14, median: null }, nuit: { count: 2, median: null } } },
-  { slug: 'bastos', name: 'Bastos', map: { x: 2, y: 2 }, parent: null, neighbors: [], stats: { mois: { count: 3, median: null }, nuit: { count: 5, median: null } } },
+  { slug: 'melen', name: 'Melen', aliases: [], map: { x: 1, y: 1 }, parent: null, neighbors: [], stats: { mois: { count: 14, median: null }, nuit: { count: 2, median: null } } },
+  { slug: 'bastos', name: 'Bastos', aliases: [], map: { x: 2, y: 2 }, parent: null, neighbors: [], stats: { mois: { count: 3, median: null }, nuit: { count: 5, median: null } } },
+];
+
+const CAMEROUN = { code: 'CM', name: 'Cameroun' };
+const VILLES: Ville[] = [
+  { slug: 'yaounde', name: 'Yaoundé', has_map: true, country: CAMEROUN, listings: 12 },
+  { slug: 'douala', name: 'Douala', has_map: false, country: CAMEROUN, listings: 1 },
+  { slug: 'garoua', name: 'Garoua', has_map: false, country: CAMEROUN, listings: 0 },
 ];
 
 interface Options {
   nuit?: () => Observable<PageRecherche>;
   mois?: () => Observable<PageRecherche>;
   quartiers?: Quartier[];
+  ville?: string;
   autres?: Provider[];
+}
+
+interface Montage {
+  fixture: ComponentFixture<Accueil>;
+  e: HTMLElement;
+  rechercher: ReturnType<typeof vi.fn>;
+  quartiersDe: ReturnType<typeof vi.fn>;
+  choisir: ReturnType<typeof vi.fn>;
 }
 
 /** Une fiche telle que la garde HorsLigneService. */
@@ -75,7 +93,11 @@ function fiche(reference: string, periode: 'mois' | 'nuit'): Fiche {
 
 const coupure = () => throwError(() => new ErreurApi(0, 'reseau', "L'API est injoignable."));
 
-async function monter(options: Options = {}): Promise<{ fixture: ComponentFixture<Accueil>; e: HTMLElement; rechercher: ReturnType<typeof vi.fn> }> {
+async function monter(options: Options = {}): Promise<Montage> {
+  const quartiers = signal(options.quartiers ?? QUARTIERS);
+  const quartiersDe = vi.fn((_ville: string) => quartiers.asReadonly());
+  const ville = signal(options.ville ?? 'yaounde');
+  const choisir = vi.fn((slug: string) => ville.set(slug));
   const rechercher = vi.fn((f: Filtres) => (f.periode === 'nuit' ? (options.nuit ?? (() => of(page(4, 'nuit'))))() : (options.mois ?? (() => of(page(5, 'mois'))))()));
   TestBed.configureTestingModule({
     providers: [
@@ -84,13 +106,14 @@ async function monter(options: Options = {}): Promise<{ fixture: ComponentFixtur
       { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
       { provide: AnnoncesApi, useValue: { rechercher } },
       { provide: RechercheApi, useValue: { comprendre: vi.fn() } },
-      { provide: ReferentielService, useValue: { quartiers: signal(options.quartiers ?? QUARTIERS) } },
+      { provide: ReferentielService, useValue: { villes: signal(VILLES), quartiersDe } },
+      { provide: VilleChoisie, useValue: { slug: ville.asReadonly(), choisir } },
       ...(options.autres ?? []),
     ],
   });
   const fixture = TestBed.createComponent(Accueil);
   await fixture.whenStable();
-  return { fixture, e: fixture.nativeElement, rechercher };
+  return { fixture, e: fixture.nativeElement, rechercher, quartiersDe, choisir };
 }
 
 const NBSP = '\u00a0';
@@ -104,8 +127,8 @@ describe('Accueil', () => {
 
   it("les sections suivent l'ordre de la conception", async () => {
     const { e } = await monter();
-    // Le champ puis les titres des sections, dans l'ordre du document.
-    const ordre = [...e.querySelectorAll('bn-champ-recherche, h2')].map((el) =>
+    // Le champ puis les titres des sections, dans l'ordre du document (sans la feuille fermée du choix de la ville).
+    const ordre = [...e.querySelectorAll('bn-champ-recherche, h2')].filter((el) => !el.closest('dialog')).map((el) =>
       el.tagName === 'H2' ? el.textContent?.replace(/[ \t\n\r]+/g, ' ').trim() : 'champ',
     );
     expect(ordre).toEqual([
@@ -117,7 +140,7 @@ describe('Accueil', () => {
       'Vous louez un logement ou un meublé' + NBSP + '?',
     ]);
     expect(e.querySelector('h1')?.textContent?.trim()).toBe('Que cherchez-vous' + NBSP + '?');
-    expect(e.querySelector('.sous-ligne')?.textContent?.trim()).toBe('Annonces relues par notre équipe, à Yaoundé. La visite est toujours gratuite.');
+    expect(e.querySelector('.sous-ligne')?.textContent?.trim()).toBe('Annonces relues par notre équipe, au Cameroun. La visite est toujours gratuite.');
   });
 
   it('le bandeau dit la règle et comment signaler une annonce', async () => {
@@ -157,6 +180,7 @@ describe('Accueil', () => {
       ['mois', 1, 10],
     ]);
     expect(rechercher.mock.calls[0][0]).toEqual({
+      ville: 'yaounde',
       periode: 'nuit',
       type: null,
       meuble: null,
@@ -176,6 +200,42 @@ describe('Accueil', () => {
     expect(liens[0].getAttribute('href')).toBe('/recherche?periode=mois&quartier=melen');
   });
 
+  it('la ville choisie : le sélecteur la dit, les quartiers populaires viennent de sa liste', async () => {
+    const { e, quartiersDe } = await monter({ ville: 'douala' });
+    expect(e.querySelector('button.ville')?.textContent?.trim()).toBe('Douala');
+    expect(quartiersDe).toHaveBeenCalledWith('douala');
+    expect(quartiersDe).not.toHaveBeenCalledWith('yaounde');
+    const liens = [...e.querySelectorAll<HTMLAnchorElement>('.quartiers a')];
+    expect(liens[0].getAttribute('href')).toBe('/recherche?ville=douala&periode=mois&quartier=melen');
+  });
+
+  it('la ville choisie : les rangées en viennent, et leurs liens « Tout voir » aussi', async () => {
+    const { e, rechercher } = await monter({ ville: 'douala' });
+    expect(rechercher.mock.calls.map(([f]) => [f.periode, f.ville])).toEqual([
+      ['nuit', 'douala'],
+      ['mois', 'douala'],
+    ]);
+    const toutVoir = [...e.querySelectorAll<HTMLAnchorElement>('a.tout-voir')].map((a) => a.getAttribute('href'));
+    expect(toutVoir).toEqual(['/recherche?ville=douala&periode=nuit', '/recherche?ville=douala&periode=mois']);
+  });
+
+  it('choisir une autre ville la retient', async () => {
+    const { fixture, e, choisir, quartiersDe } = await monter();
+    e.querySelector<HTMLButtonElement>('button.ville')!.click();
+    const garoua = [...e.querySelectorAll<HTMLButtonElement>('dialog li button')].find((b) => b.textContent?.includes('Garoua'))!;
+    garoua.click();
+    await fixture.whenStable();
+    expect(choisir).toHaveBeenCalledWith('garoua');
+    expect(quartiersDe).toHaveBeenLastCalledWith('garoua');
+    expect(e.querySelector('button.ville')?.textContent?.trim()).toBe('Garoua');
+  });
+
+  it('une ville retenue qui n\'est plus ouverte : Yaoundé', async () => {
+    const { e, quartiersDe } = await monter({ ville: 'kribi' });
+    expect(e.querySelector('button.ville')?.textContent?.trim()).toBe('Yaoundé');
+    expect(quartiersDe).toHaveBeenLastCalledWith('yaounde');
+  });
+
   it('« Tout voir » mène aux résultats de la rangée', async () => {
     const { e } = await monter();
     const toutVoir = [...e.querySelectorAll<HTMLAnchorElement>('a.tout-voir')].map((a) => a.getAttribute('href'));
@@ -184,9 +244,9 @@ describe('Accueil', () => {
 
   it('titre, description et adresse canonique', async () => {
     await monter();
-    expect(TestBed.inject(Title).getTitle()).toBe('Location de chambres, studios et meublés à Yaoundé | BailleurNet');
+    expect(TestBed.inject(Title).getTitle()).toBe('Location de chambres, studios et meublés au Cameroun | BailleurNet');
     expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
-      'Chambres, studios, appartements et meublés à louer à Yaoundé, au mois ou à la nuit. Annonces relues par notre équipe ; la visite est toujours gratuite.',
+      'Chambres, studios, appartements et meublés à louer à Yaoundé, Douala et dans les autres villes du Cameroun, au mois ou à la nuit. Annonces relues par notre équipe ; la visite est toujours gratuite.',
     );
     expect(document.head.querySelector('link[rel="canonical"]:not([hreflang])')?.getAttribute('href')).toBe('https://bailleurnet.com/');
   });

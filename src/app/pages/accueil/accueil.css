@@ -45,6 +45,9 @@ h1 {
   font-size: 13px;
   line-height: 1.4;
 }
+bn-choix-ville {
+  margin: 12px 16px 0;
+}
 bn-champ-recherche {
   margin: 12px 14px 0;
 }
@@ -239,6 +242,9 @@ bn-champ-recherche {
     margin: 0 0 24px;
     padding: 0;
     font-size: 17px;
+  }
+  bn-choix-ville {
+    margin: -8px 0 16px;
   }
   bn-champ-recherche {
     width: 100%;

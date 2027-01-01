@@ -10,7 +10,7 @@ import { Seo } from '../../commun/seo.service';
     <article class="simple">
       <h1 i18n="@@conditions.titre">Conditions d'utilisation</h1>
       <p class="provisoire" i18n="@@simples.provisoire">Texte provisoire&nbsp;: la version définitive sera fournie par l'équipe.</p>
-      <p i18n="@@conditions.intro">BailleurNet aide à trouver un logement à louer à Yaoundé, au mois ou à la nuit, et vous met en relation avec les propriétaires et les agents. En utilisant le site, vous acceptez les règles ci-dessous.</p>
+      <p i18n="@@conditions.intro">BailleurNet aide à trouver un logement à louer au Cameroun, au mois ou à la nuit, et vous met en relation avec les propriétaires et les agents. En utilisant le site, vous acceptez les règles ci-dessous.</p>
       <section>
         <h2 i18n="@@conditions.annonces">Les annonces</h2>
         <p i18n="@@conditions.annonces.texte">Chaque annonce est relue par notre équipe avant sa mise en ligne. Celui qui la publie s'engage à décrire le logement tel qu'il est, avec son vrai prix et ses vraies photos.</p>

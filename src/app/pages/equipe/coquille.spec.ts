@@ -4,22 +4,24 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { propre } from '../../../testing/equipe';
 import { SessionService } from '../../commun/session.service';
+import { ComptesEquipe } from './comptes-equipe';
 import { Coquille, defilementPourOnglet } from './coquille';
 
 @Component({ template: '' })
 class Vide {}
 
-async function ouvrir(url: string, superAdmin: boolean): Promise<HTMLElement> {
+async function ouvrir(url: string, superAdmin: boolean, quartiersProposes = 0): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
         {
           path: 'equipe',
           component: Coquille,
-          children: ['', 'relecture', 'annonces/:ref', 'signalements', 'utilisateurs', 'membres'].map((path) => ({ path, component: Vide })),
+          children: ['', 'relecture', 'annonces/:ref', 'signalements', 'quartiers', 'utilisateurs', 'membres'].map((path) => ({ path, component: Vide })),
         },
       ]),
       { provide: SessionService, useValue: { estSuperAdmin: signal(superAdmin) } },
+      { provide: ComptesEquipe, useValue: { quartiersProposes: signal(quartiersProposes), recharger: vi.fn() } },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -33,12 +35,12 @@ const actifs = (el: HTMLElement) => [...el.querySelectorAll('nav a[aria-current=
 
 describe('Coquille', () => {
   it("l'onglet Équipe pour le super admin seulement", async () => {
-    expect(liens(await ouvrir('/equipe', false))).toEqual(['Tableau', 'Relecture', 'Signalements', 'Utilisateurs']);
+    expect(liens(await ouvrir('/equipe', false))).toEqual(['Tableau', 'Relecture', 'Signalements', 'Quartiers', 'Utilisateurs']);
   });
 
   it("l'onglet Équipe pour le super admin", async () => {
     const el = await ouvrir('/equipe', true);
-    expect(liens(el)).toEqual(['Tableau', 'Relecture', 'Signalements', 'Utilisateurs', 'Équipe']);
+    expect(liens(el)).toEqual(['Tableau', 'Relecture', 'Signalements', 'Quartiers', 'Utilisateurs', 'Équipe']);
     expect(el.querySelector('nav a:last-child')?.getAttribute('href')).toBe('/equipe/membres');
   });
 
@@ -46,6 +48,25 @@ describe('Coquille', () => {
     expect(actifs(await ouvrir('/equipe', false))).toEqual(['Tableau']);
     TestBed.resetTestingModule();
     expect(actifs(await ouvrir('/equipe/signalements', false))).toEqual(['Signalements']);
+  });
+
+  it("l'onglet Quartiers mène à /equipe/quartiers, marqué sur cette page", async () => {
+    const el = await ouvrir('/equipe/quartiers', false);
+    const lien = [...el.querySelectorAll('nav a')].find((a) => propre(a.textContent).startsWith('Quartiers'));
+    expect(lien?.getAttribute('href')).toBe('/equipe/quartiers');
+    expect(actifs(el)).toEqual(['Quartiers']);
+  });
+
+  it("l'onglet Quartiers montre les propositions en attente, rien quand il n'y en a pas", async () => {
+    const el = await ouvrir('/equipe', false, 3);
+    const lien = [...el.querySelectorAll('nav a')].find((a) => propre(a.textContent).startsWith('Quartiers'))!;
+    expect(propre(lien.querySelector('.nombre')?.textContent)).toBe('3');
+    expect(propre(lien.textContent)).toBe('Quartiers 3 en attente');
+    expect(propre(lien.querySelector('.visuellement-cache')?.textContent)).toBe('en attente');
+    TestBed.resetTestingModule();
+    const sans = await ouvrir('/equipe', false, 0);
+    const vide = [...sans.querySelectorAll('nav a')].find((a) => propre(a.textContent).startsWith('Quartiers'))!;
+    expect(vide.querySelector('.nombre')).toBeNull();
   });
 
   it("une annonce ouverte depuis la relecture garde l'onglet Relecture, comme section", async () => {

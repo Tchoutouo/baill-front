@@ -1,13 +1,16 @@
 import { FieldContext, FieldTree, hidden, max, maxLength, min, required, schema, validate } from '@angular/forms/signals';
-import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche, PhotoCarte, Publieur, Quartier, TypeLogement } from '../api/modeles';
+import { AnnonceBailleur, AnnonceEquipe, Carte, ChampsAnnonce, Equipement, Fiche, PhotoCarte, Publieur, Quartier, TypeLogement, Ville } from '../api/modeles';
 import { calculerEntree } from './calcul';
 import { nomTypeMeuble } from './etiquettes';
 import { normaliserTelephone, pourSaisie, validerTelephone } from './telephone';
+import { NOM_VILLE_PAR_DEFAUT, VILLE_PAR_DEFAUT } from './villes';
 
 /** Comment se loue un meublé ; un logement non meublé se loue au mois. Ce choix n'existe que dans le front. */
 export type Location = 'mois' | 'nuit' | 'les_deux';
 export type Etape = 1 | 2 | 3 | 4 | 5;
 export const ETAPES: readonly Etape[] = [1, 2, 3, 4, 5];
+/** Les étapes de la page Publier : l'écran d'aide (0, projet 2), puis les cinq du formulaire. */
+export type EtapePublier = 0 | Etape;
 
 /** Le formulaire de publication, tel qu'on le remplit (et tel que le brouillon le garde). */
 export interface ModeleAnnonce {
@@ -15,7 +18,12 @@ export interface ModeleAnnonce {
   furnished: boolean | null;
   location: Location | null;
   type: TypeLogement | null;
+  /** Le slug de la ville de l'annonce ; elle ne change plus une fois l'annonce créée. */
+  ville: string;
+  /** Slug d'un quartier de la liste ; null quand le quartier est tapé. */
   quartier: string | null;
+  /** null : le quartier est choisi dans la liste. Une chaîne, même vide : il est tapé (« Mon quartier n'est pas dans la liste »). */
+  quartier_propose: string | null;
   landmark: string;
   price_month: number | null;
   advance_months: number | null;
@@ -37,7 +45,9 @@ export const MODELE_VIDE: Readonly<ModeleAnnonce> = Object.freeze({
   furnished: null,
   location: null,
   type: null,
+  ville: VILLE_PAR_DEFAUT,
   quartier: null,
+  quartier_propose: null,
   landmark: '',
   price_month: null,
   advance_months: null,
@@ -56,6 +66,44 @@ export const MODELE_VIDE: Readonly<ModeleAnnonce> = Object.freeze({
 
 // Les bornes d'AnnonceRequest dans le back.
 export const REPERE_MAX = 120;
+/** Le nom d'un quartier tapé : de 2 à 60 caractères, comme au back. */
+export const NOM_QUARTIER_MIN = 2;
+export const NOM_QUARTIER_MAX = 60;
+/** Le motif du back (QuartiersProposes) : une lettre ou un chiffre d'abord, puis lettres, chiffres, espaces, tirets, apostrophes, points. */
+const FORME_NOM_QUARTIER = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’.\-]*$/u;
+
+/**
+ * Ce qui ne va pas dans un nom de quartier (déjà passé par nomDeQuartier, non vide), selon les règles du back, ou null.
+ * Sert au nom tapé d'une annonce et au nom que l'équipe valide.
+ */
+export function erreurNomQuartier(nom: string): { kind: 'longueur' | 'forme'; message: string } | null {
+  const n = [...nom].length;
+  if (n < NOM_QUARTIER_MIN || n > NOM_QUARTIER_MAX) {
+    return { kind: 'longueur', message: $localize`:@@annonce.quartierLongueur:Le nom du quartier doit faire de 2 à 60 caractères.` };
+  }
+  return FORME_NOM_QUARTIER.test(nom)
+    ? null
+    : {
+        kind: 'forme',
+        message: $localize`:@@annonce.quartierForme:Le nom du quartier ne prend que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.`,
+      };
+}
+
+/** Le nom tapé tel qu'il part : sans espaces au bord, sans espaces en double. */
+export function nomDeQuartier(s: string): string {
+  return s.replace(/\s+/gu, ' ').trim();
+}
+
+/** Le nom du quartier du modèle : le nom tapé, sinon celui de la liste de sa ville ; null s'il manque. */
+export function nomQuartierDuModele(
+  m: Pick<ModeleAnnonce, 'ville' | 'quartier' | 'quartier_propose'>,
+  nomQuartier: (ville: string, slug: string) => string | null,
+): string | null {
+  if (m.quartier_propose !== null) {
+    return nomDeQuartier(m.quartier_propose) || null;
+  }
+  return m.quartier === null ? null : nomQuartier(m.ville, m.quartier);
+}
 export const TITRE_MAX = 90;
 export const DESCRIPTION_MAX = 3000;
 const TITRE_MIN = 5;
@@ -110,7 +158,19 @@ export const schemaAnnonce = schema<ModeleAnnonce>((p) => {
     when: (ctx) => ctx.valueOf(p.furnished) === true,
   });
   required(p.type, { message: $localize`:@@annonce.typeRequis:Choisissez le type de logement.` });
-  required(p.quartier, { message: $localize`:@@annonce.quartierRequis:Choisissez le quartier dans la liste.` });
+  // Le quartier vient de la liste, ou il est tapé : l'un ou l'autre est requis, avec le même message.
+  const quartierRequis = $localize`:@@annonce.quartierRequis:Choisissez le quartier dans la liste, ou tapez son nom.`;
+  const quartierTape = (ctx: FieldContext<unknown>) => ctx.valueOf(p.quartier_propose) !== null;
+  required(p.quartier, { message: quartierRequis, when: (ctx) => !quartierTape(ctx) });
+  hidden(p.quartier_propose, { when: (ctx) => !quartierTape(ctx) });
+  validate(p.quartier_propose, ({ value }) => {
+    const brut = value();
+    if (brut === null) {
+      return null;
+    }
+    const nom = nomDeQuartier(brut);
+    return nom === '' ? { kind: 'required', message: quartierRequis } : erreurNomQuartier(nom);
+  });
   maxLength(p.landmark, REPERE_MAX, { message: $localize`:@@annonce.repereMax:120 caractères au plus.` });
 
   // 3. Le prix, au mois.
@@ -192,7 +252,7 @@ export const schemaAnnonce = schema<ModeleAnnonce>((p) => {
 
 /** Les champs de chaque étape, dans l'ordre de la page ; « photos » n'est pas dans le modèle (la file des photos). */
 export const CHAMPS_ETAPES: Readonly<Record<Etape, readonly string[]>> = {
-  1: ['publisher', 'furnished', 'location', 'type', 'quartier', 'landmark'],
+  1: ['publisher', 'furnished', 'location', 'type', 'ville', 'quartier', 'quartier_propose', 'landmark'],
   2: ['photos'],
   3: ['price_month', 'advance_months', 'deposit_months', 'agent_commission', 'price_night', 'price_week', 'stay_deposit'],
   4: ['equipments', 'title', 'description'],
@@ -244,7 +304,10 @@ export function champsDepuisModele(m: ModeleAnnonce, tokens: string[]): ChampsAn
     publisher: m.publisher as Publieur,
     furnished: m.furnished as boolean,
     type: m.type as TypeLogement,
-    quartier: m.quartier as string,
+    ville: m.ville,
+    // L'un ou l'autre, jamais les deux : le back refuse un quartier de la liste avec un nom tapé.
+    quartier: m.quartier_propose === null ? m.quartier : null,
+    quartier_propose: m.quartier_propose === null ? null : nomDeQuartier(m.quartier_propose),
     landmark: texte(m.landmark),
     photos: [...tokens],
     price_month: mois ? nombre(m.price_month) : null,
@@ -277,7 +340,9 @@ export function modeleDepuisAnnonce(a: AnnonceBailleur): ModeleAnnonce {
     furnished: a.furnished,
     location,
     type: a.type,
+    ville: a.ville,
     quartier: a.quartier,
+    quartier_propose: a.quartier_propose,
     landmark: a.landmark ?? '',
     price_month: a.price_month,
     advance_months: a.advance_months,
@@ -335,7 +400,7 @@ export function titrePropose(type: TypeLogement | null, meuble: boolean | null, 
  * (la première en couverture), et son bailleur comme « qui publie », formé comme le fait l'API (prénom, initiale du nom,
  * date d'inscription). `quartier` porte la position à montrer ; inconnu, on garde son slug, sans carte.
  */
-export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, equipements: Equipement[]): Fiche {
+export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, equipements: Equipement[], ville: Ville | undefined): Fiche {
   const nom = (a.owner.last_name ?? '').trim();
   return {
     reference: a.reference,
@@ -344,7 +409,13 @@ export function ficheApercu(a: AnnonceEquipe, quartier: Quartier | undefined, eq
     type: a.type,
     furnished: a.furnished,
     publisher: a.publisher,
-    quartier: { slug: quartier?.slug ?? a.quartier, name: quartier?.name ?? a.quartier, map: quartier?.map ?? null },
+    ville: { slug: a.ville, name: ville?.name ?? (a.ville === VILLE_PAR_DEFAUT ? NOM_VILLE_PAR_DEFAUT : a.ville) },
+    quartier: {
+      slug: quartier?.slug ?? a.quartier ?? '',
+      name: quartier?.name ?? a.quartier_propose ?? a.quartier ?? '',
+      status: a.quartier_status,
+      map: quartier?.map ?? null,
+    },
     photo: a.photos[0] ?? null,
     price_month: a.price_month,
     entry_total: a.entry?.total ?? null,
@@ -395,7 +466,8 @@ export function carteApercu(m: ModeleAnnonce, nomQuartier: string, photo: PhotoC
     type: m.type ?? 'chambre',
     furnished: m.furnished === true,
     publisher: m.publisher ?? 'proprietaire',
-    quartier: { slug: m.quartier ?? '', name: nomQuartier },
+    ville: { slug: m.ville, name: m.ville === VILLE_PAR_DEFAUT ? NOM_VILLE_PAR_DEFAUT : m.ville },
+    quartier: m.quartier_propose === null ? { slug: m.quartier ?? '', name: nomQuartier, status: 'valide' } : { slug: '', name: nomQuartier, status: 'propose' },
     photo,
     price_month: loyer,
     entry_total: entree?.total ?? null,

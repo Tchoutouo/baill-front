@@ -1,5 +1,7 @@
 import { Comprehension, Filtres, Periode, TypeLogement } from '../api/modeles';
+import { Params } from '@angular/router';
 import { NUITS_MAX, nuitsEntre } from './calcul';
+import { FORME_SLUG, VILLE_PAR_DEFAUT } from './villes';
 
 /** Une recherche telle que l'adresse la porte : les filtres, la phrase tapée, ce que la phrase n'a pas permis de comprendre, la page. */
 export interface Recherche {
@@ -10,6 +12,7 @@ export interface Recherche {
 }
 
 export const FILTRES_VIDES: Filtres = {
+  ville: VILLE_PAR_DEFAUT,
   periode: 'mois',
   type: null,
   meuble: null,
@@ -97,8 +100,10 @@ export function rechercheDepuisParams(p: Record<string, string | undefined>): Re
   const brutePage = texteBrut(p['page']);
   const page = brutePage !== null && ENTIER.test(brutePage) && Number(brutePage) >= 1 ? Number(brutePage) : 1;
 
+  const ville = texteBrut(p['ville']);
   return {
     filtres: {
+      ville: ville !== null && FORME_SLUG.test(ville) ? ville : VILLE_PAR_DEFAUT,
       periode,
       type,
       meuble,
@@ -120,6 +125,7 @@ export function paramsDepuisRecherche(r: Recherche): Record<string, string> {
   const f = r.filtres;
   const valeurs: [string, string | null][] = [
     ['q', r.q],
+    ['ville', f.ville === VILLE_PAR_DEFAUT ? null : f.ville],
     ['periode', f.periode],
     ['type', f.type],
     ['meuble', f.meuble === null ? null : f.meuble ? '1' : '0'],
@@ -151,6 +157,7 @@ export function rechercheDepuisComprehension(c: Comprehension, phrase: string): 
   const periode: Periode = f.periode ?? (c.tabs.mois === 0 && c.tabs.nuit > 0 ? 'nuit' : 'mois');
   return rechercheDepuisParams({
     q: phrase,
+    ville: c.ville,
     periode,
     type: f.type ?? undefined,
     meuble: f.meuble === null ? undefined : f.meuble ? '1' : '0',
@@ -163,4 +170,17 @@ export function rechercheDepuisComprehension(c: Comprehension, phrase: string): 
     depart: f.depart ?? undefined,
     nc: f.non_compris,
   });
+}
+
+/**
+ * Une autre ville : la même recherche (période, type, prix…), sans les quartiers de l'ancienne ville ni la phrase, qui
+ * pouvait les nommer ; page 1.
+ */
+export function changerVille(r: Recherche, ville: string): Recherche {
+  return { filtres: { ...r.filtres, ville, quartier: [] }, q: null, nc: null, page: 1 };
+}
+
+/** La ville dans un lien vers la recherche : rien pour Yaoundé, que l'adresse sous-entend. */
+export function paramsVille(ville: string): Params {
+  return ville === VILLE_PAR_DEFAUT ? {} : { ville };
 }

@@ -10,6 +10,8 @@ import { brice } from '../../../testing/code-sms';
 import { FormulaireConnexionFactice } from '../../../testing/connexion';
 import { ActionBailleur, BailleurApi } from '../../api/bailleur.api';
 import { AnnonceBailleur, User } from '../../api/modeles';
+import { ReferentielService } from '../../api/referentiel.service';
+import { referentielFactice } from '../../../testing/referentiel';
 import { MessagesService } from '../../commun/messages.service';
 import { SessionService } from '../../commun/session.service';
 import { AIDE_WHATSAPP } from '../../config';
@@ -22,6 +24,9 @@ const tic = () => new Promise((r) => setTimeout(r));
 function refusApi(statut: number, code: string): () => Observable<never> {
   return () => throwError(() => new HttpErrorResponse({ status: statut, error: { code, message: `Réponse ${code}` } }));
 }
+
+const QUARTIERS_PAR_VILLE: Record<string, string> = { 'yaounde/melen': 'Melen', 'douala/akwa': 'Akwa' };
+const NOMS_DE_VILLES: Record<string, string> = { yaounde: 'Yaoundé', douala: 'Douala', garoua: 'Garoua' };
 
 const enLigne = annonceBailleur();
 const refusee = annonceBailleur({
@@ -57,6 +62,14 @@ describe('MesAnnonces', () => {
         { provide: BailleurApi, useValue: { liste, action } },
         { provide: SessionService, useValue: { utilisateur, expiree, connecte: (u: User) => utilisateur.set(u) } },
         { provide: AIDE_WHATSAPP, useValue: options.aide ?? '' },
+        {
+          provide: ReferentielService,
+          useValue: {
+            ...referentielFactice(),
+            nomQuartier: (ville: string, slug: string) => QUARTIERS_PAR_VILLE[`${ville}/${slug}`] ?? null,
+            nomVille: (slug: string) => NOMS_DE_VILLES[slug] ?? slug,
+          },
+        },
       ],
     });
     TestBed.overrideComponent(FeuilleConnexion, { remove: { imports: [FormulaireConnexion] }, add: { imports: [FormulaireConnexionFactice] } });
@@ -104,6 +117,18 @@ describe('MesAnnonces', () => {
     await stable();
   }
   const feuilleOuverte = () => el.querySelector<HTMLDialogElement>('dialog[open]');
+
+  it('chaque annonce dit « Quartier, Ville » ; un quartier tapé attend la vérification de l’équipe', async () => {
+    const tapee = annonceBailleur({ reference: 'BN-7001', ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré', quartier_status: 'propose' });
+    const rattachee = annonceBailleur({ reference: 'BN-7002', ville: 'douala', quartier: 'akwa', quartier_propose: null, quartier_status: 'valide' });
+    liste = vi.fn(() => of([enLigne, tapee, rattachee]));
+    await creerPage();
+    const articles = [...el.querySelectorAll('article.annonce')];
+    const lieu = (a: Element) => a.querySelector('.lieu')?.textContent?.replace(/\s+/g, ' ').trim();
+    const attente = (a: Element) => a.querySelector('.quartier-attente')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    expect(articles.map(lieu)).toEqual(['Melen, Yaoundé', 'Poumpoumré, Garoua', 'Akwa, Douala']);
+    expect(articles.map(attente)).toEqual([null, "Quartier en attente de vérification par l'équipe", null]);
+  });
 
   it('états et compteurs', async () => {
     await creerPage();

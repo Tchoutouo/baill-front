@@ -5,6 +5,7 @@ import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { ErreurApi } from '../../api/erreurs';
 import { Comprehension } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { VoixService } from '../../commun/voix.service';
 import { ChampRecherche } from './champ-recherche';
 
@@ -24,6 +25,7 @@ const COMPRIS: Comprehension = {
   },
   source: 'regles',
   tabs: { mois: 12, nuit: 1 },
+  ville: 'yaounde',
 };
 
 interface Montage {
@@ -33,13 +35,16 @@ interface Montage {
   navigate: ReturnType<typeof vi.spyOn>;
 }
 
-async function monter(options: { reponse?: () => Observable<Comprehension>; voix?: Partial<VoixService>; exemples?: boolean } = {}): Promise<Montage> {
+async function monter(
+  options: { reponse?: () => Observable<Comprehension>; voix?: Partial<VoixService>; exemples?: boolean; ville?: string } = {},
+): Promise<Montage> {
   const comprendre = vi.fn(options.reponse ?? (() => of(COMPRIS)));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: LOCALE_ID, useValue: 'fr' },
       { provide: RechercheApi, useValue: { comprendre } },
+      { provide: VilleChoisie, useValue: { slug: signal(options.ville ?? 'yaounde'), choisir: vi.fn() } },
       { provide: VoixService, useValue: { disponible: signal(false), ecouter: () => EMPTY, arreter: vi.fn(), ...options.voix } },
     ],
   });
@@ -84,12 +89,20 @@ describe('ChampRecherche', () => {
     expect(e.querySelector('form')?.getAttribute('role')).toBe('search');
   });
 
+  it('la phrase est comprise dans la ville choisie', async () => {
+    const { fixture, e, comprendre } = await monter({ ville: 'douala' });
+    taper(e, 'studio à Akwa');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(comprendre).toHaveBeenCalledWith('studio à Akwa', 'douala');
+  });
+
   it('comprend la phrase puis ouvre les résultats', async () => {
     const { fixture, e, comprendre, navigate } = await monter();
     taper(e, 'chambre à Melen');
     e.querySelector('form')!.requestSubmit();
     await fixture.whenStable();
-    expect(comprendre).toHaveBeenCalledWith('chambre à Melen');
+    expect(comprendre).toHaveBeenCalledWith('chambre à Melen', 'yaounde');
     expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { q: 'chambre à Melen', periode: 'mois', quartier: 'melen' } });
   });
 
@@ -108,6 +121,24 @@ describe('ChampRecherche', () => {
     await fixture.whenStable();
     expect(comprendre).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { periode: 'mois' } });
+  });
+
+  it('à Douala, une phrase vide ouvre les résultats de Douala', async () => {
+    const { fixture, e, navigate } = await monter({ ville: 'douala' });
+    taper(e, '');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/recherche'], { queryParams: { ville: 'douala', periode: 'mois' } });
+  });
+
+  it("à Douala, sans réponse de l'API, la recherche part quand même à Douala", async () => {
+    const { fixture, e, navigate } = await monter({ ville: 'douala', reponse: () => throwError(() => new ErreurApi(0, 'reseau', 'injoignable')) });
+    taper(e, 'chambre à Akwa');
+    e.querySelector('form')!.requestSubmit();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/recherche'], {
+      queryParams: { ville: 'douala', q: 'chambre à Akwa', periode: 'mois', nc: 'chambre à Akwa' },
+    });
   });
 
   it("pendant l'appel : bouton désactivé, « Recherche… », aria-busy", async () => {
@@ -177,7 +208,7 @@ describe('ChampRecherche', () => {
     bouton(e, 'Appartement à Odza avec forage')!.click();
     await fixture.whenStable();
     expect(e.querySelector('input')!.value).toBe('Appartement à Odza avec forage');
-    expect(comprendre).toHaveBeenCalledWith('Appartement à Odza avec forage');
+    expect(comprendre).toHaveBeenCalledWith('Appartement à Odza avec forage', 'yaounde');
   });
 
   it('sans exemples par défaut', async () => {

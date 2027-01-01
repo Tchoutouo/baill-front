@@ -1,5 +1,5 @@
 import { Comprehension } from '../api/modeles';
-import { FILTRES_VIDES, paramsDepuisRecherche, Recherche, rechercheDepuisComprehension, rechercheDepuisParams } from './filtres-url';
+import { changerVille, FILTRES_VIDES, paramsDepuisRecherche, paramsVille, Recherche, rechercheDepuisComprehension, rechercheDepuisParams } from './filtres-url';
 
 describe('rechercheDepuisParams', () => {
   it('lit une adresse complète', () => {
@@ -15,6 +15,7 @@ describe('rechercheDepuisParams', () => {
       page: '2',
     });
     expect(r.filtres).toEqual({
+      ville: 'yaounde',
       periode: 'mois',
       type: 'chambre',
       meuble: true,
@@ -113,6 +114,7 @@ describe('paramsDepuisRecherche', () => {
   it('toutes les clés, dans l’ordre', () => {
     const r: Recherche = {
       filtres: {
+        ville: 'douala',
         periode: 'nuit',
         type: 'studio',
         meuble: false,
@@ -129,6 +131,7 @@ describe('paramsDepuisRecherche', () => {
     };
     expect(paramsDepuisRecherche(r)).toEqual({
       q: 'studio',
+      ville: 'douala',
       periode: 'nuit',
       type: 'studio',
       meuble: '0',
@@ -141,7 +144,35 @@ describe('paramsDepuisRecherche', () => {
       nc: 'calme',
       page: '3',
     });
-    expect(Object.keys(paramsDepuisRecherche(r))).toEqual(['q', 'periode', 'type', 'meuble', 'quartier', 'min', 'max', 'equipements', 'arrivee', 'depart', 'nc', 'page']);
+    expect(Object.keys(paramsDepuisRecherche(r))).toEqual(['q', 'ville', 'periode', 'type', 'meuble', 'quartier', 'min', 'max', 'equipements', 'arrivee', 'depart', 'nc', 'page']);
+  });
+});
+
+describe('la ville', () => {
+  it("lue dans l'adresse ; absente ou bricolée : Yaoundé", () => {
+    expect(rechercheDepuisParams({ ville: 'douala' }).filtres.ville).toBe('douala');
+    expect(rechercheDepuisParams({}).filtres.ville).toBe('yaounde');
+    expect(rechercheDepuisParams({ ville: '<x>' }).filtres.ville).toBe('yaounde');
+    expect(rechercheDepuisParams({ ville: 'Douala' }).filtres.ville).toBe('yaounde');
+  });
+
+  it("écrite dans l'adresse seulement hors de Yaoundé", () => {
+    const r = rechercheDepuisParams({ periode: 'nuit' });
+    expect(paramsDepuisRecherche(r)).toEqual({ periode: 'nuit' });
+    expect(paramsDepuisRecherche({ ...r, filtres: { ...r.filtres, ville: 'douala' } })).toEqual({ ville: 'douala', periode: 'nuit' });
+  });
+
+  it('changer de ville vide les quartiers et la phrase, garde la période et revient en page 1', () => {
+    const r = rechercheDepuisParams({ q: 'studio à Melen', nc: 'calme', periode: 'nuit', type: 'studio', quartier: 'melen', page: '3' });
+    const c = changerVille(r, 'garoua');
+    expect(c).toEqual({ filtres: { ...r.filtres, ville: 'garoua', quartier: [] }, q: null, nc: null, page: 1 });
+    expect(c.filtres.periode).toBe('nuit');
+    expect(c.filtres.type).toBe('studio');
+  });
+
+  it('paramsVille : rien pour Yaoundé', () => {
+    expect(paramsVille('yaounde')).toEqual({});
+    expect(paramsVille('douala')).toEqual({ ville: 'douala' });
   });
 });
 
@@ -163,6 +194,7 @@ describe('rechercheDepuisComprehension', () => {
     },
     source: 'regles',
     tabs,
+    ville: 'yaounde',
   });
 
   it('depuis « comprendre »', () => {
@@ -187,6 +219,12 @@ describe('rechercheDepuisComprehension', () => {
     expect([avec.filtres.arrivee, avec.filtres.depart]).toEqual(['2027-01-08', '2027-01-11']);
     const sans = rechercheDepuisComprehension(comprehension({ periode: 'nuit', nuits: 3 }), 'studio');
     expect([sans.filtres.arrivee, sans.filtres.depart]).toEqual([null, null]);
+  });
+
+  it('la ville de la réponse', () => {
+    const r = rechercheDepuisComprehension({ ...comprehension({ quartier: [{ slug: 'akwa', name: 'Akwa' }] }), ville: 'douala' }, 'studio à Akwa');
+    expect(r.filtres.ville).toBe('douala');
+    expect(paramsDepuisRecherche(r)).toMatchObject({ ville: 'douala', quartier: 'akwa' });
   });
 
   it('rien de compris en plus : nc vide', () => {

@@ -2,13 +2,17 @@
   <div class="ptop-row">
     <button type="button" class="b" (click)="retour()" aria-label="Retour" i18n-aria-label="@@publier.retour"><bn-icone nom="i-back" /></button>
     <h1 class="t" i18n="@@entete.publier">Publier une annonce</h1>
-    <span class="n" i18n="@@publier.etapeSur">Étape {{ etape() }} sur 5</span>
-  </div>
-  <div class="prog" aria-hidden="true">
-    @for (n of etapes; track n) {
-      <i [class.on]="n <= etape()"></i>
+    @if (auFormulaire()) {
+      <span class="n" i18n="@@publier.etapeSur">Étape {{ numeroEtape() }} sur 5</span>
     }
   </div>
+  @if (auFormulaire()) {
+    <div class="prog" aria-hidden="true">
+      @for (n of etapes; track n) {
+        <i [class.on]="n <= numeroEtape()"></i>
+      }
+    </div>
+  }
 </header>
 
 <form class="pbody" novalidate (submit)="valider($event)">
@@ -19,7 +23,37 @@
     </div>
   }
 
+  <!-- Toujours là, vide hors lecture : un lecteur d'écran annonce ce qui s'y écrit. -->
+  <div class="bandeau" [class.plein]="bandeau() !== null" [class.echec]="bandeauSansCompte()" role="status">
+    @if (bandeau(); as b) {
+      @if (b === 'echec') {
+        <p i18n="@@publier.aideEchec">L'aide n'a pas pu lire vos photos. Vos photos sont gardées&nbsp;: continuez à la main.</p>
+      } @else if (b === 'echecMessage') {
+        <p i18n="@@publier.aideEchecMessage">L'aide n'a pas pu lire votre message. Continuez à la main.</p>
+      } @else if (b === 'rien') {
+        <p i18n="@@publier.aideRien">L'aide n'a rien trouvé de plus à remplir. Continuez à la main.</p>
+      } @else if (b === 'disparues') {
+        <p i18n="@@publier.aideDisparues">L'aide n'a pas pu lire vos photos&nbsp;: remettez à l'étape Photos celles qui sont signalées, ou continuez à la main.</p>
+      } @else {
+        <p i18n="@@publier.aideRemplie">{b.remplis, plural, =1 {Nous avons rempli 1 champ. Vérifiez chaque étape.} other {Nous avons rempli {{ b.remplis }} champs. Vérifiez chaque étape.}}</p>
+      }
+    }
+  </div>
+
   @switch (etape()) {
+    @case (null) {
+      <p class="attente" aria-busy="true" i18n="@@confirmation.chargement">Un instant…</p>
+    }
+    @case (0) {
+      <bn-etape-aide
+        [photos]="photos"
+        [voix]="dispo().voix"
+        [enCours]="lectureEnCours()"
+        (remplir)="remplir()"
+        (annuler)="annulerLecture()"
+        (aLaMain)="aLaMain()"
+      />
+    }
     @case (1) {
       <bn-etape-logement [champs]="f" />
     }
@@ -37,30 +71,32 @@
     }
   }
 
-  <div class="pbar">
-    @if (alerte(); as a) {
-      <div class="alerte" role="alert">
-        <p>{{ a.texte }}</p>
-        @if (a.revoirPhotos) {
-          <button type="button" (click)="revoirPhotos()" i18n="@@publier.revoirPhotos">Revoir les photos</button>
-        }
-      </div>
-    }
-    @if (garde()) {
-      <p class="saved"><bn-icone nom="i-check" /><span i18n="@@publier.garde">Brouillon gardé sur ce téléphone</span></p>
-    }
-    <button type="submit" class="btn-full" [attr.aria-disabled]="f().submitting() ? 'true' : null">
-      @if (etape() < 5) {
-        <ng-container i18n="@@publier.continuer">Continuer</ng-container>
-      } @else if (attentePhotos()) {
-        <ng-container i18n="@@publier.envoiPhotos">Envoi des photos… ({{ photos.tokens().length }} sur {{ photos.elements().length }})</ng-container>
-      } @else if (f().submitting()) {
-        <ng-container i18n="@@publier.envoiEnCours">Envoi de l'annonce…</ng-container>
-      } @else {
-        <ng-container i18n="@@publier.envoyer">Envoyer l'annonce</ng-container>
+  @if (auFormulaire()) {
+    <div class="pbar">
+      @if (alerte(); as a) {
+        <div class="alerte" role="alert">
+          <p>{{ a.texte }}</p>
+          @if (a.revoirPhotos) {
+            <button type="button" (click)="revoirPhotos()" i18n="@@publier.revoirPhotos">Revoir les photos</button>
+          }
+        </div>
       }
-    </button>
-  </div>
+      @if (garde()) {
+        <p class="saved"><bn-icone nom="i-check" /><span i18n="@@publier.garde">Brouillon gardé sur ce téléphone</span></p>
+      }
+      <button type="submit" class="btn-full" [attr.aria-disabled]="f().submitting() ? 'true' : null">
+        @if (numeroEtape() < 5) {
+          <ng-container i18n="@@publier.continuer">Continuer</ng-container>
+        } @else if (attentePhotos()) {
+          <ng-container i18n="@@publier.envoiPhotos">Envoi des photos… ({{ photos.tokens().length }} sur {{ photos.elements().length }})</ng-container>
+        } @else if (f().submitting()) {
+          <ng-container i18n="@@publier.envoiEnCours">Envoi de l'annonce…</ng-container>
+        } @else {
+          <ng-container i18n="@@publier.envoyer">Envoyer l'annonce</ng-container>
+        }
+      </button>
+    </div>
+  }
 </form>
 
 <bn-feuille-connexion />

@@ -5,7 +5,10 @@ import { RouterLink } from '@angular/router';
 import { EquipeApi } from '../../api/equipe.api';
 import { Seo } from '../../commun/seo.service';
 
-/** Le tableau de l'équipe : annonces en ligne, file de relecture, signalements ouverts, contacts de la semaine. */
+/**
+ * Le tableau de l'équipe : annonces en ligne, file de relecture, signalements ouverts, contacts de la semaine,
+ * quartiers proposés par les bailleurs.
+ */
 @Component({
   selector: 'bn-equipe-tableau',
   imports: [RouterLink],
@@ -29,6 +32,9 @@ import { Seo } from '../../commun/seo.service';
           <div class="chiffre carte">
             <b>{{ nombre(t.contacts_semaine) }}</b>&ngsp;<span i18n="@@equipe.tableau.contacts">Contacts cette semaine</span>
           </div>
+          <a class="chiffre carte" routerLink="/equipe/quartiers">
+            <b>{{ nombre(t.quartiers_proposes) }}</b>&ngsp;<span i18n="@@equipe.quartiers.titre">Quartiers proposés</span>
+          </a>
         </div>
       } @else if (tableau.status() === 'error') {
         <div class="alerte" role="alert">
@@ -76,7 +82,7 @@ import { Seo } from '../../commun/seo.service';
     }
     @media (min-width: 900px) {
       .chiffres {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
   `,

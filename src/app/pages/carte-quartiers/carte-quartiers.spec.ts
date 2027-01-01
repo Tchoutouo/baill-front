@@ -10,7 +10,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const RIEN: StatsOnglet = { count: 0, median: null };
 
 function quartier(slug: string, name: string, x: number, y: number, mois: StatsOnglet, nuit: StatsOnglet = RIEN): Quartier {
-  return { slug, name, map: { x, y }, parent: null, neighbors: [], stats: { mois, nuit } };
+  return { slug, name, aliases: [], map: { x, y }, parent: null, neighbors: [], stats: { mois, nuit } };
 }
 
 const QUARTIERS = [

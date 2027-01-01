@@ -4,13 +4,14 @@ import { FieldTree, form } from '@angular/forms/signals';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { annonceEquipe } from '../../testing/equipe';
 import { EQUIPEMENTS } from '../../testing/referentiel';
-import { AnnonceBailleur, Quartier } from '../api/modeles';
+import { AnnonceBailleur, Quartier, Ville } from '../api/modeles';
 import {
   carteApercu,
   champsDepuisModele,
   champsModifies,
   etapeDe,
   ficheApercu,
+  nomDeQuartier,
   MODELE_VIDE,
   ModeleAnnonce,
   modeleDepuisAnnonce,
@@ -51,6 +52,9 @@ function annonce(changements: Partial<AnnonceBailleur> = {}): AnnonceBailleur {
     furnished: true,
     type: 'studio',
     quartier: 'bastos',
+    quartier_propose: null,
+    ville: 'yaounde',
+    quartier_status: 'valide',
     landmark: null,
     price_month: 25000,
     advance_months: 2,
@@ -77,6 +81,7 @@ function annonce(changements: Partial<AnnonceBailleur> = {}): AnnonceBailleur {
     published_at: null,
     confirmed_at: null,
     confirm_before: null,
+    source: 'formulaire',
     ...changements,
   };
 }
@@ -156,6 +161,13 @@ describe('annonce-form', () => {
     expect(titrePropose('chambre', false, 'Melen')).toBe('Room in Melen');
   });
 
+  it('le modèle vide est à Yaoundé, quartier de la liste', () => {
+    expect(MODELE_VIDE.ville).toBe('yaounde');
+    expect(MODELE_VIDE.quartier_propose).toBeNull();
+    expect(etapeDe('ville')).toBe(1);
+    expect(etapeDe('quartier_propose')).toBe(1);
+  });
+
   it("étape d'un champ", () => {
     expect(etapeDe('price_week')).toBe(3);
     expect(etapeDe('photos')).toBe(2);
@@ -184,6 +196,41 @@ describe('annonce-form', () => {
     expect(message(formulaire({ consent: false }).consent)).toBe('Vous devez accepter que vos numéros soient donnés.');
     expect(formulaire({}).call_phone().valid()).toBe(true);
     expect(formulaire({}).landmark().valid()).toBe(true);
+  });
+
+  it('le quartier : choisi dans la liste, ou tapé (2 à 60 caractères, lettres, chiffres et quelques signes)', () => {
+    const REQUIS = 'Choisissez le quartier dans la liste, ou tapez son nom.';
+    expect(message(formulaire({ quartier: null }).quartier)).toBe(REQUIS);
+    // Tapé : le nom est requis, plus le quartier de la liste.
+    expect(formulaire({ quartier: null, quartier_propose: 'Mvog Ada' }).quartier().valid()).toBe(true);
+    expect(message(formulaire({ quartier: null, quartier_propose: '   ' }).quartier_propose)).toBe(REQUIS);
+    expect(message(formulaire({ quartier: null, quartier_propose: 'A' }).quartier_propose)).toBe('Le nom du quartier doit faire de 2 à 60 caractères.');
+    expect(message(formulaire({ quartier: null, quartier_propose: 'A'.repeat(61) }).quartier_propose)).toBe(
+      'Le nom du quartier doit faire de 2 à 60 caractères.',
+    );
+    expect(message(formulaire({ quartier: null, quartier_propose: 'Akwa <b>' }).quartier_propose)).toBe(
+      'Le nom du quartier ne prend que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.',
+    );
+    expect(message(formulaire({ quartier: null, quartier_propose: '-Akwa' }).quartier_propose)).toBe(
+      'Le nom du quartier ne prend que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.',
+    );
+    expect(formulaire({ quartier: null, quartier_propose: '  Mvog   Ada ' }).quartier_propose().valid()).toBe(true);
+    expect(formulaire({ quartier: null, quartier_propose: "Nkol-Eton 2, Mvog-Mbi" }).quartier_propose().valid()).toBe(false);
+    expect(formulaire({ quartier: null, quartier_propose: "Ngoa-Ekellé O'Brien St. 2" }).quartier_propose().valid()).toBe(true);
+    // Choisi dans la liste : le nom tapé n'est pas contrôlé.
+    expect(formulaire({ quartier: 'bastos', quartier_propose: null }).quartier_propose().valid()).toBe(true);
+  });
+
+  it('nomDeQuartier : espaces du bord retirés, espaces en double ramenés à un', () => {
+    expect(nomDeQuartier('  Mvog   Ada ')).toBe('Mvog Ada');
+    expect(nomDeQuartier('Bona\tmoussadi')).toBe('Bona moussadi');
+  });
+
+  it('la ville et le quartier envoyés : tapé, ou de la liste', () => {
+    const tape = champsDepuisModele({ ...nuit, ville: 'garoua', quartier: null, quartier_propose: '  Mvog   Ada ' }, []);
+    expect(tape).toMatchObject({ ville: 'garoua', quartier: null, quartier_propose: 'Mvog Ada' });
+    const liste = champsDepuisModele({ ...nuit, ville: 'douala', quartier: 'akwa', quartier_propose: null }, []);
+    expect(liste).toMatchObject({ ville: 'douala', quartier: 'akwa', quartier_propose: null });
   });
 
   it('« Non » est une réponse : un logement non meublé se loue au mois', () => {
@@ -238,7 +285,9 @@ describe('annonce-form', () => {
       furnished: true,
       location: 'les_deux',
       type: 'studio',
+      ville: 'yaounde',
       quartier: 'bastos',
+      quartier_propose: null,
       landmark: '',
       price_month: 25000,
       advance_months: 2,
@@ -253,6 +302,11 @@ describe('annonce-form', () => {
       whatsapp_phone: '6 99 12 34 56',
       call_phone: '6 77 00 00 00',
       consent: true,
+    });
+    expect(modeleDepuisAnnonce(annonce({ ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré' }))).toMatchObject({
+      ville: 'garoua',
+      quartier: null,
+      quartier_propose: 'Poumpoumré',
     });
     expect(modeleDepuisAnnonce(annonce({ price_month: null, advance_months: null, deposit_months: null })).location).toBe('nuit');
     expect(modeleDepuisAnnonce(annonce({ price_night: null, price_week: null, stay_deposit: null })).location).toBe('mois');
@@ -285,10 +339,12 @@ describe('annonce-form', () => {
 
   it("aperçu de la fiche pour l'équipe", () => {
     const a = annonceEquipe({ equipments: ['forage', 'inconnu'] });
-    const melen: Quartier = { slug: 'melen', name: 'Melen', map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
-    const f = ficheApercu(a, melen, EQUIPEMENTS);
+    const melen: Quartier = { slug: 'melen', name: 'Melen', aliases: [], map: { x: 40, y: 52 }, parent: null, neighbors: [], stats: null };
+    const yaounde: Ville = { slug: 'yaounde', name: 'Yaoundé', has_map: true, country: { code: 'CM', name: 'Cameroun' }, listings: 12 };
+    const f = ficheApercu(a, melen, EQUIPEMENTS, yaounde);
+    expect(f.ville).toEqual({ slug: 'yaounde', name: 'Yaoundé' });
     expect(f.publisher_info).toEqual({ kind: 'proprietaire', first_name: 'Brice', initial: 'T', member_since: '2026-03-10T09:00:00+01:00' });
-    expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', map: { x: 40, y: 52 } });
+    expect(f.quartier).toEqual({ slug: 'melen', name: 'Melen', status: 'valide', map: { x: 40, y: 52 } });
     // Toutes les photos de la version proposée ; la première est la couverture.
     expect(f.photos).toEqual(a.photos);
     expect(f.photo).toEqual(a.photos[0]);
@@ -297,8 +353,15 @@ describe('annonce-form', () => {
     expect(f).toMatchObject({ reference: 'BN-4821', title: 'Chambre moderne', price_month: 25000, entry_total: 75000, commission: null, landmark: 'Derrière la pharmacie' });
 
     // Sans quartier connu ni nom de famille : le slug, pas de carte, pas d'initiale.
-    const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, []);
-    expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', map: null });
+    const g = ficheApercu(annonceEquipe({ owner: { ...a.owner, last_name: '  ' }, photos: [] }), undefined, [], undefined);
+    expect(g.quartier).toEqual({ slug: 'melen', name: 'melen', status: 'valide', map: null });
+    // Sans la liste des villes : Yaoundé par son nom.
+    expect(g.ville).toEqual({ slug: 'yaounde', name: 'Yaoundé' });
+
+    // Un quartier tapé à Garoua, ville encore inconnue : le nom tapé, le statut, le slug de la ville.
+    const h = ficheApercu(annonceEquipe({ ville: 'garoua', quartier: null, quartier_propose: 'Poumpoumré', quartier_status: 'propose' }), undefined, [], undefined);
+    expect(h.quartier).toEqual({ slug: '', name: 'Poumpoumré', status: 'propose', map: null });
+    expect(h.ville).toEqual({ slug: 'garoua', name: 'garoua' });
     expect(g.publisher_info.initial).toBeNull();
     expect(g.photo).toBeNull();
   });

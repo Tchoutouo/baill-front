@@ -33,6 +33,10 @@
   outline-offset: 2px;
 }
 /* Les étiquettes et le bouton des filtres se suivent sur les mêmes lignes. */
+/* La ville de la recherche, sous le champ : la changer vide les quartiers. */
+bn-choix-ville {
+  margin-top: 10px;
+}
 .etiquettes {
   margin-top: 12px;
 }

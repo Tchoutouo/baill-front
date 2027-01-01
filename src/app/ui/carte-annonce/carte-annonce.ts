@@ -20,7 +20,7 @@ import { PrixPipe } from '../prix.pipe';
       <bn-photo [photo]="a.photo" alt="" [sizes]="sizes()" [prioritaire]="prioritaire()" />
       <h3 class="k-title">{{ a.title }}</h3>
       <div class="k-meta">
-        {{ a.quartier.name }}
+        {{ lieu() }}
         @if (a.publisher === 'agent') {
           <span class="who agent" i18n="@@carte.agent">Agent</span>
         } @else {
@@ -181,8 +181,15 @@ export class CarteAnnonce {
   readonly periode = input.required<Periode>();
   readonly dates = input<{ arrivee: string; depart: string } | null>(null);
   readonly prioritaire = input(false);
+  /** Dans une liste qui mélange les villes : « Akwa, Douala » au lieu du quartier seul. */
+  readonly avecVille = input(false);
   /** L'attribut sizes de la photo : la largeur de la carte à l'écran. */
   readonly sizes = input('(min-width: 900px) 320px, 100vw');
+
+  protected readonly lieu = computed(() => {
+    const a = this.annonce();
+    return this.avecVille() ? `${a.quartier.name}, ${a.ville.name}` : a.quartier.name;
+  });
 
   protected readonly favoris = inject(FavorisService);
   protected readonly favori = computed(() => this.favoris.estFavori(this.annonce().reference));

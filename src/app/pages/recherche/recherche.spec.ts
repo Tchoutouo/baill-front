@@ -6,12 +6,13 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { AnnoncesApi } from '../../api/annonces.api';
 import { ErreurApi } from '../../api/erreurs';
-import { Carte, Filtres, PageRecherche, Quartier, StatsOnglet } from '../../api/modeles';
+import { Carte, Filtres, PageRecherche, Quartier, StatsOnglet, Ville } from '../../api/modeles';
 import { RechercheApi } from '../../api/recherche.api';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SITE_URL } from '../../config';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
 import { EcranService } from '../../commun/ecran';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 import { Recherche } from './recherche';
 
@@ -22,6 +23,7 @@ function quartier(slug: string, name: string, n: number): Quartier {
   return {
     slug,
     name,
+    aliases: [],
     map: { x: n, y: n },
     parent: null,
     neighbors: [],
@@ -30,6 +32,13 @@ function quartier(slug: string, name: string, n: number): Quartier {
 }
 
 const QUARTIERS = [quartier('melen', 'Melen', 9), quartier('obili', 'Obili', 5), quartier('bastos', 'Bastos', 7)];
+const DOUALA = [quartier('bonapriso', 'Bonapriso', 1), quartier('akwa', 'Akwa', 3)];
+const CAMEROUN = { code: 'CM', name: 'Cameroun' };
+const VILLES: Ville[] = [
+  { slug: 'yaounde', name: 'Yaoundé', has_map: true, country: CAMEROUN, listings: 14 },
+  { slug: 'douala', name: 'Douala', has_map: false, country: CAMEROUN, listings: 4 },
+  { slug: 'garoua', name: 'Garoua', has_map: false, country: CAMEROUN, listings: 0 },
+];
 
 /** Melen sur la carte, à sa vraie place, avec 14 annonces au mois et une médiane. */
 function melenSurLaCarte(mois: StatsOnglet = { count: 14, median: 38000 }): Quartier {
@@ -44,7 +53,8 @@ function carte(n: number): Carte {
     type: 'chambre',
     furnished: false,
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: 30000,
     entry_total: 90000,
@@ -80,14 +90,25 @@ describe('Recherche', () => {
   let harness: RouterTestingHarness;
   let init: ResponseInit;
   let ecranLarge: ReturnType<typeof signal<boolean>>;
+  let retenue: ReturnType<typeof signal<string>>;
 
   /** large : la largeur que voit EcranService (la fenêtre de jsdom, 1024 px, applique toujours le CSS d'ordinateur). */
-  function configurer(options: { avecReponse?: boolean; large?: boolean; carte?: Quartier[] } = {}): void {
+  let villes: ReturnType<typeof signal<Ville[]>>;
+  let villesVenues: ReturnType<typeof signal<boolean>>;
+
+  function configurer(
+    options: { avecReponse?: boolean; large?: boolean; carte?: Quartier[]; retenue?: string; villesVenues?: boolean } = {},
+  ): void {
     const avecReponse = options.avecReponse ?? false;
     ecranLarge = signal(options.large ?? true);
     rechercher = vi.fn((_f: Filtres, _p: number) => of(resultat([carte(1), carte(2), carte(3)], { total: 14, tabs: { mois: 14, nuit: 2 } })));
     init = {};
     const quartiers = signal(QUARTIERS);
+    const douala = signal(DOUALA);
+    const quartiersDe = (ville: string) => (ville === 'douala' ? douala : quartiers);
+    retenue = signal(options.retenue ?? 'yaounde');
+    villesVenues = signal(options.villesVenues ?? true);
+    villes = signal(villesVenues() ? VILLES : []);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'recherche', component: Recherche }]),
@@ -96,10 +117,15 @@ describe('Recherche', () => {
         {
           provide: ReferentielService,
           useValue: {
-            quartiers,
-            quartiersCarte: signal(options.carte ?? QUARTIERS),
+            villes,
+            villesVenues,
+            ville: (slug: string) => VILLES.find((v) => v.slug === slug),
+            nomVille: (slug: string) => VILLES.find((v) => v.slug === slug)?.name ?? slug,
+            quartiersDe,
+            // Toute ville a ici des quartiers sur la carte : seule `has_map` décide de la montrer.
+            quartiersCarteDe: () => signal(options.carte ?? QUARTIERS),
             equipements: signal([]),
-            nomQuartier: (slug: string) => quartiers().find((q) => q.slug === slug)?.name ?? null,
+            nomQuartier: (ville: string, slug: string) => quartiersDe(ville)().find((q) => q.slug === slug)?.name ?? null,
             libelleEquipement: () => null,
             chargerEquipements: vi.fn(),
           },
@@ -107,6 +133,7 @@ describe('Recherche', () => {
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
         { provide: LOCALE_ID, useValue: 'fr' },
         { provide: EcranService, useValue: { large: ecranLarge } },
+        { provide: VilleChoisie, useValue: { slug: retenue.asReadonly(), choisir: (slug: string) => retenue.set(slug) } },
         ...(avecReponse ? [{ provide: RESPONSE_INIT, useValue: init }] : []),
       ],
     });
@@ -129,6 +156,11 @@ describe('Recherche', () => {
     return [...el.querySelectorAll('button')].find((b) => texte(b) === libelle);
   }
 
+  /** La feuille des filtres (celle du choix de la ville la précède dans la page). */
+  function feuilleFiltres(el: HTMLElement): HTMLDialogElement {
+    return [...el.querySelectorAll('dialog')].find((d) => !d.closest('bn-choix-ville'))!;
+  }
+
   function texte(el: Element): string {
     // Seuls les blancs ordinaires se resserrent : les espaces insécables font partie du texte attendu.
     return el.textContent!.replace(/[ \t\n\r]+/g, ' ').replace(/^ | $/g, '');
@@ -146,6 +178,89 @@ describe('Recherche', () => {
     expect(rechercher).toHaveBeenCalledTimes(1);
     expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, type: 'chambre', quartier: ['melen'], max: null }, 1);
     expect(el.querySelectorAll('bn-carte-annonce').length).toBe(3);
+  });
+
+  it('?ville=douala : la recherche, le sélecteur, les onglets, le titre et la ville retenue', async () => {
+    configurer();
+    const el = await ouvrir('/recherche?ville=douala&periode=mois');
+
+    expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, ville: 'douala' }, 1);
+    expect(texte(el.querySelector('button.ville')!)).toBe('Douala');
+    expect(el.querySelectorAll<HTMLAnchorElement>('nav.onglets a')[1].getAttribute('href')).toBe('/recherche?ville=douala&periode=nuit');
+    expect(TestBed.inject(Title).getTitle()).toBe('Logements au mois à Douala | BailleurNet');
+    expect(retenue()).toBe('douala');
+  });
+
+  it('?ville=douala : le panneau des filtres liste les quartiers de Douala', async () => {
+    configurer();
+    const el = await ouvrir('/recherche?ville=douala');
+    await cliquer(el.querySelector('button.filtres')!);
+    expect([...el.querySelectorAll('bn-panneau-filtres .cases label')].map(texte)).toEqual(['Akwa', 'Bonapriso']);
+  });
+
+  it("l'adresse fait foi : un ancien lien sans ville est à Yaoundé, et Yaoundé devient la ville retenue", async () => {
+    configurer({ retenue: 'douala' });
+    const el = await ouvrir('/recherche?quartier=melen');
+
+    expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, quartier: ['melen'] }, 1);
+    expect(texte(el.querySelector('button.ville')!)).toBe('Yaoundé');
+    expect(retenue()).toBe('yaounde');
+  });
+
+  it("une ville que la liste ne connaît pas (lien ancien, faute de frappe, ville fermée) : Yaoundé, sans erreur de l'API", async () => {
+    configurer({ retenue: 'douala' });
+    const el = await ouvrir('/recherche?ville=libreville&quartier=akwa');
+
+    expect(rechercher).toHaveBeenCalledWith(FILTRES_VIDES, 1);
+    expect(rechercher.mock.calls.some(([f]) => f.ville === 'libreville')).toBe(false);
+    expect(texte(el.querySelector('button.ville')!)).toBe('Yaoundé');
+    expect(retenue()).toBe('yaounde');
+  });
+
+  it("une autre ville que Yaoundé attend la liste des villes avant d'appeler l'API", async () => {
+    configurer({ villesVenues: false });
+    await ouvrir('/recherche?ville=douala');
+    expect(rechercher).not.toHaveBeenCalled();
+    expect(retenue()).toBe('yaounde');
+
+    villes.set(VILLES);
+    villesVenues.set(true);
+    await harness.fixture.whenStable();
+
+    expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, ville: 'douala' }, 1);
+    expect(retenue()).toBe('douala');
+  });
+
+  it('choisir une autre ville : même période, sans quartier, page 1', async () => {
+    configurer();
+    const el = await ouvrir('/recherche?periode=nuit&quartier=melen&page=2');
+
+    await cliquer(el.querySelector('button.ville')!);
+    const garoua = [...el.querySelectorAll<HTMLButtonElement>('bn-choix-ville li button')].find((b) => texte(b).startsWith('Garoua'))!;
+    await cliquer(garoua);
+
+    expect(navigate).toHaveBeenLastCalledWith(['/recherche'], { queryParams: { ville: 'garoua', periode: 'nuit' } });
+  });
+
+  it('une ville sans annonce : « Pas encore d’annonce à Garoua » et « Publier une annonce »', async () => {
+    configurer();
+    rechercher.mockReturnValue(of(resultat([], { total: 0, tabs: { mois: 0, nuit: 0 } })));
+    const el = await ouvrir('/recherche?ville=garoua');
+
+    expect(texte(el.querySelector('.vide .titre-vide')!)).toBe("Pas encore d'annonce à Garoua");
+    const lien = [...el.querySelectorAll('.vide a')].find((a) => texte(a) === 'Publier une annonce')!;
+    expect(lien.getAttribute('href')).toBe('/publier');
+    expect(el.textContent).not.toContain("Aucune annonce ne correspond pour l'instant.");
+  });
+
+  it('une ville sans annonce avec un filtre : le message de la recherche vide, et « Voir toutes les annonces » de la ville', async () => {
+    configurer();
+    rechercher.mockReturnValue(of(resultat([], { total: 0, tabs: { mois: 0, nuit: 0 } })));
+    const el = await ouvrir('/recherche?ville=garoua&type=studio');
+
+    expect(texte(el.querySelector('.vide .titre-vide')!)).toBe("Aucune annonce ne correspond pour l'instant.");
+    const lien = [...el.querySelectorAll('a')].find((a) => texte(a) === 'Voir toutes les annonces')!;
+    expect(lien.getAttribute('href')).toBe('/recherche?ville=garoua&periode=mois');
   });
 
   it('les onglets et leur nombre', async () => {
@@ -285,7 +400,7 @@ describe('Recherche', () => {
   it("le texte d'une étiquette ouvre les filtres sur sa section ; appliquer navigue en page 1", async () => {
     configurer();
     const el = await ouvrir('/recherche?periode=mois&max=40000&page=3');
-    const dialogue = el.querySelector('dialog')!;
+    const dialogue = feuilleFiltres(el);
     expect(dialogue.open).toBe(false);
 
     await cliquer(bouton(el, `40${FINE}000${NBSP}FCFA max`)!);
@@ -310,7 +425,7 @@ describe('Recherche', () => {
 
     expect(texte(el.querySelector('button.filtres')!)).toBe('Filtres 3');
     await cliquer(bouton(el, 'Plus de filtres')!);
-    expect(el.querySelector('dialog')!.open).toBe(true);
+    expect(feuilleFiltres(el).open).toBe(true);
   });
 
   it('les cartes : période de l’onglet, dates de l’adresse, les deux premières prioritaires', async () => {
@@ -373,7 +488,7 @@ describe('Recherche', () => {
     await cliquer(bouton(el, 'Voir les annonces')!);
 
     expect(TestBed.inject(Router).url).toBe('/recherche?periode=mois&type=studio');
-    expect(el.querySelector('dialog')!.open).toBe(false);
+    expect(feuilleFiltres(el).open).toBe(false);
     expect(document.activeElement).toBe(el.querySelector('.plus'));
   });
 
@@ -410,13 +525,21 @@ describe('Recherche', () => {
     expect(navigate).toHaveBeenLastCalledWith(['/recherche'], { queryParams: { periode: 'mois', type: 'chambre' } });
   });
 
+  it('une ville sans carte (has_map faux) : ni carte ni bouton Carte, même avec des quartiers placés', async () => {
+    configurer({ carte: [melenSurLaCarte()] });
+    const el = await ouvrir('/recherche?ville=douala');
+
+    expect(el.querySelector('bn-carte-quartiers')).toBeNull();
+    expect(bouton(el, 'Carte')).toBeUndefined();
+  });
+
   it('ville sans carte : ni carte ni bouton Carte', async () => {
     configurer({ carte: [] });
     const el = await ouvrir('/recherche?periode=mois');
 
     expect(el.querySelector('bn-carte-quartiers')).toBeNull();
     expect(bouton(el, 'Carte')).toBeUndefined();
-    expect(el.querySelector('.corps')!.classList.contains('avec-carte')).toBe(false);
+    expect(el.querySelector(':scope > .corps')!.classList.contains('avec-carte')).toBe(false);
   });
 
   it('téléphone : « Carte » montre la carte, toucher Melen ouvre son panneau, « Voir les 9 à Melen » revient à la liste', async () => {
@@ -424,7 +547,7 @@ describe('Recherche', () => {
     navigate.mockRestore();
     rechercher.mockImplementation(() => of(resultat([carte(1), carte(2)], { total: 9, tabs: { mois: 9, nuit: 0 } })));
     const el = await ouvrir('/recherche?periode=mois');
-    const corps = el.querySelector('.corps')!;
+    const corps = el.querySelector(':scope > .corps')!;
     expect(corps.classList.contains('vue-carte')).toBe(false);
     expect(el.querySelector('.panneau-quartier')).toBeNull();
 
@@ -471,7 +594,7 @@ describe('Recherche', () => {
     expect(panneau.querySelector('bn-carte-annonce')).toBeNull();
     expect(texte(panneau)).toContain("Aucune annonce ne correspond pour l'instant.");
     await cliquer(bouton(el, 'Voir la liste')!);
-    expect(el.querySelector('.corps')!.classList.contains('vue-carte')).toBe(false);
+    expect(el.querySelector(':scope > .corps')!.classList.contains('vue-carte')).toBe(false);
     expect(document.activeElement).toBe(el.querySelector('.titre-vide'));
   });
 

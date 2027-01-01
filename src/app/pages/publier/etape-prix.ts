@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { aLaNuit, auMois, AVANCE_MAX, avecCommission, CAUTION_MAX, ModeleAnnonce } from '../../regles/annonce-form';
 import { calculerEntree } from '../../regles/calcul';
 import { Icone } from '../../ui/icone/icone';
 import { PrixPipe } from '../../ui/prix.pipe';
+import { AVerifier } from './a-verifier';
 import { messageDe } from './choix';
+import { SuiviLecture } from './suivi-lecture';
 
 /**
  * Étape 3 : le prix. Au mois, le loyer, l'avance et la caution en mois, et la commission d'un agent ; à la nuit, le prix
@@ -12,7 +14,7 @@ import { messageDe } from './choix';
  */
 @Component({
   selector: 'bn-etape-prix',
-  imports: [FormField, Icone, PrixPipe],
+  imports: [FormField, Icone, PrixPipe, AVerifier],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = champs();
@@ -22,7 +24,7 @@ import { messageDe } from './choix';
       @if (nuit()) {
         <h3 class="sous-titre" i18n="@@publier.auMois">Au mois</h3>
       }
-      <label for="pub-loyer" i18n="@@publier.loyer">Loyer par mois (FCFA)</label>
+      <label for="pub-loyer"><span i18n="@@publier.loyer">Loyer par mois (FCFA)</span>@if (suivi?.source('price_month'); as s) {<bn-a-verifier [source]="s" />}</label>
       <input
         id="pub-loyer"
         type="number"
@@ -39,7 +41,7 @@ import { messageDe } from './choix';
         @let champ = s.id === 'pub-avance' ? c.advance_months : c.deposit_months;
         <div class="stp" [class.invalide]="message(champ)">
           <div class="stp-texte">
-            <label [for]="s.id">{{ s.libelle }}</label>
+            <label [for]="s.id">{{ s.libelle }}@if (suivi?.source(s.id === 'pub-avance' ? 'advance_months' : 'deposit_months'); as m) {<bn-a-verifier [source]="m" />}</label>
             @if (montant(champ().value()); as m) {
               <small>{{ m | bnPrix }}</small>
             }
@@ -63,7 +65,7 @@ import { messageDe } from './choix';
       }
 
       @if (commission()) {
-        <label for="pub-commission" i18n="@@publier.commission">Votre commission (FCFA)</label>
+        <label for="pub-commission"><span i18n="@@publier.commission">Votre commission (FCFA)</span>@if (suivi?.source('agent_commission'); as s) {<bn-a-verifier [source]="s" />}</label>
         <input
           id="pub-commission"
           type="number"
@@ -87,7 +89,7 @@ import { messageDe } from './choix';
       @if (mois()) {
         <h3 class="sous-titre" i18n="@@publier.aLaNuit">À la nuit</h3>
       }
-      <label for="pub-nuit" i18n="@@publier.prixNuit">Prix par nuit (FCFA)</label>
+      <label for="pub-nuit"><span i18n="@@publier.prixNuit">Prix par nuit (FCFA)</span>@if (suivi?.source('price_night'); as s) {<bn-a-verifier [source]="s" />}</label>
       <input
         id="pub-nuit"
         type="number"
@@ -100,7 +102,7 @@ import { messageDe } from './choix';
         <p class="erreur" id="pub-erreur-nuit">{{ m }}</p>
       }
 
-      <label for="pub-semaine" i18n="@@publier.prixSemaine">Prix à la semaine (facultatif)</label>
+      <label for="pub-semaine"><span i18n="@@publier.prixSemaine">Prix à la semaine (facultatif)</span>@if (suivi?.source('price_week'); as s) {<bn-a-verifier [source]="s" />}</label>
       <input
         id="pub-semaine"
         type="number"
@@ -114,7 +116,7 @@ import { messageDe } from './choix';
         <p class="erreur" id="pub-erreur-semaine">{{ m }}</p>
       }
 
-      <label for="pub-caution-sejour" i18n="@@publier.cautionSejour">Caution du séjour (facultatif)</label>
+      <label for="pub-caution-sejour"><span i18n="@@publier.cautionSejour">Caution du séjour (facultatif)</span>@if (suivi?.source('stay_deposit'); as s) {<bn-a-verifier [source]="s" />}</label>
       <input
         id="pub-caution-sejour"
         type="number"
@@ -220,6 +222,8 @@ export class EtapePrix {
   protected readonly nuit = computed(() => aLaNuit(this.modele()));
   protected readonly commission = computed(() => avecCommission(this.modele()));
 
+  /** Absent hors de la page Publier (modification d'une annonce) : pas de marques. */
+  protected readonly suivi = inject(SuiviLecture, { optional: true });
   protected readonly steppers = [
     stepper('pub-avance', $localize`:@@publier.avance:Avance (en mois)`, AVANCE_MAX),
     stepper('pub-caution', $localize`:@@publier.caution:Caution (en mois)`, CAUTION_MAX),

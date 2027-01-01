@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { SessionService } from '../../commun/session.service';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { urlCourante } from '../../commun/url-courante';
+import { paramsVille } from '../../regles/filtres-url';
 import { estAnglais, urlAutreLangue } from '../../regles/langue';
 import { Icone } from '../icone/icone';
 
@@ -20,9 +22,9 @@ const ONGLET: IsActiveMatchOptions = { paths: 'exact', queryParams: 'subset', fr
     <nav class="en-tete" aria-label="Navigation principale" i18n-aria-label="@@entete.navigation">
       <a class="brand" routerLink="/"><span class="brand-mark"><bn-icone nom="i-key" /></span>BailleurNet</a>
       <div class="liens">
-        <a routerLink="/recherche" [queryParams]="{ periode: 'nuit' }" routerLinkActive="actif" [routerLinkActiveOptions]="onglet"
+        <a routerLink="/recherche" [queryParams]="paramsNuit()" routerLinkActive="actif" [routerLinkActiveOptions]="onglet"
           ariaCurrentWhenActive="page" i18n="@@entete.meubles">Meublés</a>
-        <a routerLink="/recherche" [queryParams]="{ periode: 'mois' }" routerLinkActive="actif" [routerLinkActiveOptions]="onglet"
+        <a routerLink="/recherche" [queryParams]="paramsMois()" routerLinkActive="actif" [routerLinkActiveOptions]="onglet"
           ariaCurrentWhenActive="page" i18n="@@entete.logements">Logements</a>
         <a routerLink="/favoris" routerLinkActive="actif" ariaCurrentWhenActive="page" i18n="@@entete.favoris">Favoris</a>
       </div>
@@ -123,6 +125,10 @@ export class EnTete {
   protected readonly utilisateur = inject(SessionService).utilisateur;
 
   protected readonly onglet = ONGLET;
+  private readonly villeChoisie = inject(VilleChoisie);
+  /** La ville retenue dans les liens du menu (rien pour Yaoundé). */
+  protected readonly paramsNuit = computed(() => ({ ...paramsVille(this.villeChoisie.slug()), periode: 'nuit' }));
+  protected readonly paramsMois = computed(() => ({ ...paramsVille(this.villeChoisie.slug()), periode: 'mois' }));
   protected readonly langue = estAnglais(this.locale)
     ? { code: 'fr', sigle: 'FR', nom: 'Français' }
     : { code: 'en', sigle: 'EN', nom: 'English' };

@@ -54,11 +54,22 @@ describe('Pages simples', () => {
     expect(texte(el.querySelector('h1'))).toBe("Conditions d'utilisation");
     expect(texte(el.querySelector('.provisoire'))).toBe(PROVISOIRE);
     const tout = texte(el);
+    expect(tout).toContain('BailleurNet aide à trouver un logement à louer au Cameroun, au mois ou à la nuit');
     expect(tout).toContain('Chaque annonce est relue par notre équipe avant sa mise en ligne.');
     expect(tout).toContain("Il est interdit de demander de l'argent pour une visite.");
     expect(tout).toContain('Un seul compte par numéro de téléphone, vérifié par SMS.');
     expect(tout).toContain('Notre équipe peut masquer ou retirer une annonce, et bloquer un compte');
     expect(seo()).toEqual({ titre: "Conditions d'utilisation | BailleurNet", robots: null, canonical: 'https://bailleurnet.com/conditions' });
+  });
+
+  it("la confidentialité nomme le service d'IA", () => {
+    const el = monter(Confidentialite);
+    const titres = [...el.querySelectorAll('h2')].map((h) => texte(h));
+    expect(titres.indexOf("L'aide à la publication")).toBe(titres.indexOf('La dictée') + 1);
+    const tout = texte(el);
+    expect(tout).toContain('vos photos et votre message sont envoyés à OpenAI');
+    expect(tout).toContain('OpenAI ne se sert pas de ces données pour entraîner ses modèles.');
+    expect(tout).toContain('Nos journaux ne gardent ni votre message, ni l\'enregistrement, ni sa transcription.');
   });
 
   it('la confidentialité parle de la dictée', () => {

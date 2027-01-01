@@ -23,18 +23,21 @@ import { signalerPanne } from '../../commun/panne-serveur';
 import { Carte, FiltreRetirable, Filtres, PageRecherche, Periode } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { EcranService } from '../../commun/ecran';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 import { Seo } from '../../commun/seo.service';
-import { cleEtiquette, Etiquette, etiquettes, sansEtiquette, sansFiltre, titreRecherche } from '../../regles/etiquettes';
-import { Recherche as Criteres, paramsDepuisRecherche, rechercheDepuisParams } from '../../regles/filtres-url';
+import { cleEtiquette, Etiquette, etiquettes, NomsReferentiel, sansEtiquette, sansFiltre, titreRecherche } from '../../regles/etiquettes';
+import { changerVille, Recherche as Criteres, paramsDepuisRecherche, paramsVille, rechercheDepuisParams } from '../../regles/filtres-url';
 import { nombre } from '../../regles/prix';
 import { quartiersPopulaires } from '../../regles/quartiers';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
+import { ChoixVille } from '../../ui/choix-ville/choix-ville';
 import { CarteQuartiers } from '../carte-quartiers/carte-quartiers';
 import { Feuille } from '../../ui/feuille/feuille';
 import { Icone } from '../../ui/icone/icone';
 import { Pagination } from '../../ui/pagination/pagination';
 import { ChampRecherche } from './champ-recherche';
 import { PanneauFiltres, SectionFiltres } from './panneau-filtres';
+import { VILLE_PAR_DEFAUT } from '../../regles/villes';
 
 interface PanneauQuartier {
   nom: string;
@@ -53,7 +56,7 @@ const RETIRABLES: readonly FiltreRetirable[] = ['type', 'meuble', 'quartier', 'm
  */
 @Component({
   selector: 'bn-recherche',
-  imports: [RouterLink, ChampRecherche, CarteAnnonce, CarteQuartiers, Pagination, Feuille, PanneauFiltres, Icone],
+  imports: [RouterLink, ChampRecherche, ChoixVille, CarteAnnonce, CarteQuartiers, Pagination, Feuille, PanneauFiltres, Icone],
   templateUrl: './recherche.html',
   styleUrl: './recherche.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,17 +70,37 @@ export class Recherche {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly ecran = inject(EcranService);
+  private readonly villeChoisie = inject(VilleChoisie);
   /** Fourni seulement par le serveur de rendu. */
   private readonly reponse = inject(RESPONSE_INIT, { optional: true });
 
   private readonly parametres = toSignal(inject(ActivatedRoute).queryParams, { requireSync: true });
-  protected readonly recherche = computed(() => rechercheDepuisParams(this.parametres()));
-  protected readonly periode = computed(() => this.recherche().filtres.periode);
-
-  /** Ce que l'API reçoit : une nouvelle phrase ou une partie non comprise retirée ne relancent pas la recherche. */
-  private readonly criteres = computed(() => ({ filtres: this.recherche().filtres, page: this.recherche().page }), {
-    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  private readonly rechercheDeLAdresse = computed(() => rechercheDepuisParams(this.parametres()));
+  /** Une ville de l'adresse que la liste ne connaît pas (lien ancien, faute de frappe, ville fermée) : la recherche de Yaoundé. */
+  private readonly villeInconnue = computed(() => {
+    const ville = this.rechercheDeLAdresse().filtres.ville;
+    const villes = this.referentiel.villes();
+    return villes.length > 0 && !villes.some((v) => v.slug === ville);
   });
+  protected readonly recherche = computed(() =>
+    this.villeInconnue() ? changerVille(this.rechercheDeLAdresse(), VILLE_PAR_DEFAUT) : this.rechercheDeLAdresse(),
+  );
+  protected readonly periode = computed(() => this.recherche().filtres.periode);
+  /** La ville de l'adresse : elle fait foi, la ville retenue la suit. */
+  protected readonly ville = computed(() => this.recherche().filtres.ville);
+  protected readonly nomVille = computed(() => this.referentiel.nomVille(this.ville()));
+
+  /**
+   * Ce que l'API reçoit : une nouvelle phrase ou une partie non comprise retirée ne relancent pas la recherche.
+   * Une autre ville que Yaoundé attend la liste des villes, qui dira si elle existe (sinon l'API répondrait 422).
+   */
+  private readonly criteres = computed(
+    () => {
+      const r = this.recherche();
+      return r.filtres.ville !== VILLE_PAR_DEFAUT && !this.referentiel.villesVenues() ? undefined : { filtres: r.filtres, page: r.page };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   protected readonly resultats = rxResource({
     params: this.criteres,
@@ -91,20 +114,37 @@ export class Recherche {
   });
   protected readonly enPanne = computed(() => this.resultats.status() === 'error');
 
-  protected readonly etiquettes = computed(() => etiquettes(this.recherche(), this.referentiel, this.locale));
+  /** Les noms des quartiers de la ville de la recherche et des équipements, pour les étiquettes. */
+  private readonly noms: NomsReferentiel = {
+    nomQuartier: (slug) => this.referentiel.nomQuartier(this.ville(), slug),
+    libelleEquipement: (code) => this.referentiel.libelleEquipement(code),
+  };
+
+  protected readonly etiquettes = computed(() => etiquettes(this.recherche(), this.noms, this.locale));
   protected readonly nombreFiltres = computed(() => this.etiquettes().filter((e) => e.cle !== 'nc').length);
-  protected readonly titre = computed(() => titreRecherche(this.recherche(), (slug) => this.referentiel.nomQuartier(slug)));
+  protected readonly titre = computed(() =>
+    titreRecherche(this.recherche(), (slug) => this.referentiel.nomQuartier(this.ville(), slug), this.nomVille()),
+  );
 
   /** Une partie de la phrase n'a pas été comprise et aucun quartier n'est choisi : les quartiers les plus fournis. */
   protected readonly raccourcis = computed(() => {
     const r = this.recherche();
-    return r.nc !== null && r.filtres.quartier.length === 0 ? quartiersPopulaires(this.referentiel.quartiers()) : [];
+    return r.nc !== null && r.filtres.quartier.length === 0 ? quartiersPopulaires(this.referentiel.quartiersDe(this.ville())()) : [];
   });
 
   protected readonly dates = computed(() => {
     const f = this.recherche().filtres;
     return f.periode === 'nuit' && f.arrivee !== null && f.depart !== null ? { arrivee: f.arrivee, depart: f.depart } : null;
   });
+
+  /** Aucune annonce dans la ville, quelle que soit la période, et aucun filtre posé : la ville n'en a pas encore. */
+  protected readonly villeSansAnnonce = computed(() => {
+    const p = this.page();
+    return p !== undefined && p.meta.total === 0 && p.meta.tabs.mois === 0 && p.meta.tabs.nuit === 0 && this.nombreFiltres() === 0;
+  });
+
+  /** « Voir toutes les annonces » : celles de l'onglet, dans la ville. */
+  protected readonly lienTout = computed(() => ({ ...paramsVille(this.ville()), periode: this.periode() }));
 
   /** Recherche vide : un bouton par filtre dont le retrait donnerait des annonces. */
   protected readonly sansFiltres = computed(() => {
@@ -128,7 +168,10 @@ export class Recherche {
   });
 
   /** Les quartiers qui ont une place sur la carte ; aucun dans une ville sans carte. */
-  protected readonly quartiersCarte = this.referentiel.quartiersCarte;
+  protected readonly quartiersCarte = computed(() => {
+    const ville = this.ville();
+    return this.referentiel.ville(ville)?.has_map === true ? this.referentiel.quartiersCarteDe(ville)() : [];
+  });
 
   /** Au téléphone, la liste ou la carte ; sur ordinateur les deux sont côte à côte. */
   protected readonly vue = signal<'liste' | 'carte'>('liste');
@@ -148,7 +191,7 @@ export class Recherche {
     if (slug === null || this.vue() !== 'carte' || this.enPanne()) {
       return null;
     }
-    const nom = this.referentiel.nomQuartier(slug) ?? slug;
+    const nom = this.referentiel.nomQuartier(this.ville(), slug) ?? slug;
     if (this.resultats.isLoading() || !this.resultats.hasValue()) {
       return { nom, chargement: true, total: 0, nombre: '', premiere: null };
     }
@@ -166,6 +209,13 @@ export class Recherche {
   constructor() {
     const seo = inject(Seo);
     effect(() => seo.definir({ titre: this.titre(), chemin: '/recherche', indexer: false }));
+    // La ville affichée devient la ville retenue : l'accueil, le pied de page et la publication la reprendront.
+    effect(() => {
+      const ville = this.ville();
+      if (ville === VILLE_PAR_DEFAUT || this.referentiel.villesVenues()) {
+        untracked(() => this.villeChoisie.choisir(ville));
+      }
+    });
     // Les noms des équipements, pour leurs étiquettes : demandés seulement si l'adresse en filtre.
     effect(() => {
       if (this.recherche().filtres.equipements.length > 0) {
@@ -211,6 +261,13 @@ export class Recherche {
 
   protected retirerFiltre(cle: FiltreRetirable): void {
     this.aller(sansFiltre(this.recherche(), cle));
+  }
+
+  /** Une autre ville : même période, sans quartier ni phrase, page 1. */
+  protected changerDeVille(slug: string): void {
+    if (slug !== this.ville()) {
+      this.aller(changerVille(this.recherche(), slug));
+    }
   }
 
   protected ajouterQuartier(slug: string): void {

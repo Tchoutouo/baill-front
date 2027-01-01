@@ -5,6 +5,7 @@ function quartier(slug: string, name: string, mois: number, nuit: number, modif:
   return {
     slug,
     name,
+    aliases: [],
     map: { x: 50, y: 50 },
     parent: null,
     neighbors: [],

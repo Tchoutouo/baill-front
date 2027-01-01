@@ -6,6 +6,8 @@
     <bn-champ-recherche compact [phrase]="recherche().q ?? ''" />
   </div>
 
+  <bn-choix-ville [ville]="ville()" (choisie)="changerDeVille($event)" />
+
   <div class="etiquettes">
     @if (etiquettes().length > 0) {
       <span class="compris" i18n="@@recherche.compris">Compris&nbsp;:</span>
@@ -77,6 +79,11 @@
             }
           </ul>
           <bn-pagination [page]="recherche().page" [derniere]="p.meta.last_page" />
+        } @else if (villeSansAnnonce()) {
+          <div class="vide" aria-live="polite">
+            <p class="titre-vide" tabindex="-1" i18n="@@recherche.villeVide">Pas encore d'annonce à {{ nomVille() }}</p>
+            <a class="tout" routerLink="/publier" i18n="@@entete.publier">Publier une annonce</a>
+          </div>
         } @else {
           <div class="vide" aria-live="polite">
             <p class="titre-vide" tabindex="-1" i18n="@@recherche.vide">Aucune annonce ne correspond pour l'instant.</p>
@@ -100,7 +107,7 @@
                 }
               </ul>
             } @else {
-              <a class="tout" routerLink="/recherche" [queryParams]="{ periode: periode() }" i18n="@@recherche.toutVoir">Voir toutes les annonces</a>
+              <a class="tout" routerLink="/recherche" [queryParams]="lienTout()" i18n="@@recherche.toutVoir">Voir toutes les annonces</a>
             }
           </div>
         }

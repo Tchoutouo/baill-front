@@ -68,6 +68,19 @@ describe('PageAnnonceEquipe', () => {
     expect(actionsEquipe(annonceEquipe({ status: 'retiree' }))).toEqual([]);
   });
 
+  it("l'en-tête dit d'où vient l'annonce", async () => {
+    const tete = () => propre(el.querySelector('.tete-equipe')?.textContent);
+    await ouvrir(annonceEquipe({ source: 'assistant' }));
+    expect(tete()).toContain("Remplie avec l'aide de l'IA");
+    TestBed.resetTestingModule();
+    await ouvrir(annonceEquipe({ source: 'whatsapp' }));
+    expect(tete()).toContain('Venue de WhatsApp');
+    TestBed.resetTestingModule();
+    await ouvrir(annonceEquipe({ source: 'formulaire' }));
+    expect(tete()).not.toContain("Remplie avec l'aide de l'IA");
+    expect(tete()).not.toContain('Venue de WhatsApp');
+  });
+
   it('accepter', async () => {
     await ouvrir();
     bouton(el, 'Accepter').click();
@@ -194,6 +207,18 @@ describe('PageAnnonceEquipe', () => {
     // Un seul titre principal : celui de la page ; l'aperçu commence au niveau 2.
     expect(el.querySelectorAll('h1').length).toBe(1);
     expect(el.querySelector('bn-fiche-corps h2.titre')).not.toBeNull();
+  });
+
+  it("l'aperçu dit la ville, et le quartier tapé à Douala, sans lien ni mini-carte", async () => {
+    await ouvrir(annonceEquipe({ ville: 'douala', quartier: null, quartier_propose: 'Bonamoussadi', quartier_status: 'propose' }));
+    expect(propre(el.querySelector('bn-fiche-corps .lieu')?.textContent)).toBe('Bonamoussadi, Douala, Derrière la pharmacie');
+    expect(el.querySelector('bn-fiche-corps .lieu a')).toBeNull();
+    expect(el.querySelector('bn-fiche-corps bn-mini-carte')).toBeNull();
+  });
+
+  it("l'aperçu à Yaoundé : « Melen, Yaoundé »", async () => {
+    await ouvrir();
+    expect(propre(el.querySelector('bn-fiche-corps .lieu')?.textContent)).toBe('Melen, Yaoundé, Derrière la pharmacie');
   });
 
   it('masquer avec une note interne, et rester sur la page', async () => {

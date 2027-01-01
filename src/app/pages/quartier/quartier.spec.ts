@@ -1,4 +1,4 @@
-import { Component, LOCALE_ID, RESPONSE_INIT } from '@angular/core';
+import { Component, LOCALE_ID, RESPONSE_INIT, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Meta, Title } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -10,6 +10,7 @@ import { Carte, Filtres, PageRecherche, Quartier } from '../../api/modeles';
 import { ReferentielService } from '../../api/referentiel.service';
 import { SITE_URL } from '../../config';
 import { FILTRES_VIDES } from '../../regles/filtres-url';
+import { villeQuartierMatcher } from '../../regles/villes';
 import { QuartierPage } from './quartier';
 
 @Component({ template: '' })
@@ -23,7 +24,8 @@ function carte(n: number): Carte {
     type: 'chambre',
     furnished: false,
     publisher: 'proprietaire',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: null,
     price_month: 30000,
     entry_total: 90000,
@@ -41,6 +43,7 @@ function melen(champs: Partial<Quartier> = {}): Quartier {
   return {
     slug: 'melen',
     name: 'Melen',
+    aliases: [],
     map: { x: 180, y: 304 },
     parent: null,
     neighbors: [
@@ -52,7 +55,17 @@ function melen(champs: Partial<Quartier> = {}): Quartier {
   };
 }
 
-const obili: Quartier = { slug: 'obili', name: 'Obili', map: null, parent: 'melen', neighbors: [{ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé' }], stats: null };
+const akwa: Quartier = {
+  slug: 'akwa',
+  name: 'Akwa',
+  aliases: [],
+  map: null,
+  parent: null,
+  neighbors: [{ slug: 'bonapriso', name: 'Bonapriso' }],
+  stats: { mois: { count: 3, median: null }, nuit: { count: 0, median: null } },
+};
+
+const obili: Quartier = { slug: 'obili', name: 'Obili', aliases: [], map: null, parent: 'melen', neighbors: [{ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé' }], stats: null };
 
 function resultats(cartes: Carte[], meta: Partial<PageRecherche['meta']> = {}): PageRecherche {
   return {
@@ -70,7 +83,7 @@ const tic = () => new Promise((r) => setTimeout(r));
 const texte = (el: Element | null | undefined) => el?.textContent?.replace(/[ \t\n\r]+/g, ' ').trim() ?? '';
 
 describe('QuartierPage', () => {
-  let quartierApi: ReturnType<typeof vi.fn<(slug: string) => Observable<Quartier>>>;
+  let quartierApi: ReturnType<typeof vi.fn<(ville: string, slug: string) => Observable<Quartier>>>;
   let rechercher: ReturnType<typeof vi.fn<(f: Filtres, page: number) => Observable<PageRecherche>>>;
   let init: ResponseInit;
   let harness: RouterTestingHarness | undefined;
@@ -85,11 +98,12 @@ describe('QuartierPage', () => {
     } = {},
   ): void {
     const quartiers = options.quartiers ?? { melen: melen() };
-    quartierApi = vi.fn((slug: string) => {
+    quartierApi = vi.fn((ville: string, slug: string) => {
       if (options.erreur) {
         return throwError(() => options.erreur);
       }
-      const q = quartiers[slug];
+      // Les quartiers de Yaoundé par leur slug, ceux des autres villes par « ville/slug ».
+      const q = quartiers[ville === 'yaounde' ? slug : `${ville}/${slug}`];
       return q ? of(q) : throwError(() => new ErreurApi(404, null, 'Quartier introuvable.'));
     });
     rechercher = vi.fn((_f: Filtres, _page: number) =>
@@ -101,13 +115,21 @@ describe('QuartierPage', () => {
       providers: [
         provideRouter(
           [
-            { path: 'yaounde/:quartier', component: QuartierPage },
+            { matcher: villeQuartierMatcher, component: QuartierPage },
             { path: 'recherche', component: Vide },
           ],
           withComponentInputBinding(),
         ),
         { provide: AnnoncesApi, useValue: { quartier: quartierApi, rechercher } },
-        { provide: ReferentielService, useValue: { nomQuartier: (slug: string) => noms[slug] ?? null } },
+        {
+          provide: ReferentielService,
+          useValue: {
+            nomQuartier: (_ville: string, slug: string) => noms[slug] ?? null,
+            nomVille: (slug: string) => ({ yaounde: 'Yaoundé', douala: 'Douala' })[slug] ?? slug,
+            // Lue par VilleChoisie, pour le lien « Voir les annonces » de la page introuvable.
+            villes: signal([]),
+          },
+        },
         { provide: SITE_URL, useValue: 'https://bailleurnet.com' },
         { provide: LOCALE_ID, useValue: 'fr' },
         { provide: RESPONSE_INIT, useValue: init },
@@ -133,6 +155,7 @@ describe('QuartierPage', () => {
   it('titre, texte et annonces du quartier', async () => {
     configurer();
     const el = await ouvrir('/yaounde/melen');
+    expect(quartierApi).toHaveBeenCalledWith('yaounde', 'melen');
     expect(texte(el.querySelector('h1'))).toBe('Logements à louer à Melen, Yaoundé');
     const intro = texte(el.querySelector('.intro'));
     expect(intro).toContain('Chambres, studios, appartements et meublés à louer à Melen.');
@@ -257,6 +280,35 @@ describe('QuartierPage', () => {
     const el = await ouvrir('/yaounde/tsinga');
     expect(texte(el.querySelector('h1'))).toBe('Logements à louer à Tsinga, Yaoundé');
     expect(rechercher).toHaveBeenLastCalledWith({ ...FILTRES_VIDES, periode: 'mois', quartier: ['tsinga'] }, 1);
+  });
+
+  it('/douala/akwa : le quartier et les annonces de Douala, ses liens, son titre et sa canonical', async () => {
+    configurer({ quartiers: { 'douala/akwa': akwa } });
+    const el = await ouvrir('/douala/akwa');
+
+    expect(quartierApi).toHaveBeenCalledWith('douala', 'akwa');
+    expect(texte(el.querySelector('h1'))).toBe('Logements à louer à Akwa, Douala');
+    expect(rechercher).toHaveBeenCalledWith({ ...FILTRES_VIDES, ville: 'douala', quartier: ['akwa'] }, 1);
+    expect(el.querySelectorAll('.onglets a')[1].getAttribute('href')).toBe('/douala/akwa?periode=nuit');
+    expect(el.querySelector('.chercher')?.getAttribute('href')).toBe('/recherche?ville=douala&periode=mois&quartier=akwa');
+    expect([...el.querySelectorAll('.voisins a')].map((a) => a.getAttribute('href'))).toEqual(['/douala/bonapriso']);
+    expect(TestBed.inject(Title).getTitle()).toBe('Logements à louer à Akwa, Douala | BailleurNet');
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://bailleurnet.com/douala/akwa');
+  });
+
+  it('un quartier sans voisins : pas de section des voisins', async () => {
+    configurer({ quartiers: { 'douala/akwa': { ...akwa, neighbors: [] } } });
+    const el = await ouvrir('/douala/akwa');
+    expect(texte(el.querySelector('h1'))).toBe('Logements à louer à Akwa, Douala');
+    expect(el.querySelector('.voisins')).toBeNull();
+  });
+
+  it('un quartier inconnu dans une autre ville : 404', async () => {
+    configurer();
+    const el = await ouvrir('/douala/inconnu');
+    expect(quartierApi).toHaveBeenCalledWith('douala', 'inconnu');
+    expect(texte(el.querySelector('h1'))).toBe("Cette page n'existe pas");
+    expect(init.status).toBe(404);
   });
 
   it('indexée, avec sa canonical', async () => {

@@ -4,11 +4,13 @@ import { firstValueFrom } from 'rxjs';
 import { ActionBailleur, BailleurApi } from '../../api/bailleur.api';
 import { ErreurApi, erreurDepuis, estIndisponible } from '../../api/erreurs';
 import { AnnonceBailleur } from '../../api/modeles';
+import { ReferentielService } from '../../api/referentiel.service';
 import { MessagesService } from '../../commun/messages.service';
 import { Seo } from '../../commun/seo.service';
 import { SessionService } from '../../commun/session.service';
 import { AIDE_WHATSAPP } from '../../config';
 import { dateCourte, dateLongue } from '../../regles/dates';
+import { lieuAnnonce } from '../../regles/etiquettes';
 import { estAnglais } from '../../regles/langue';
 import { lienAide } from '../../regles/whatsapp';
 import { FeuilleConnexion, identifiantDe } from '../../ui/connexion/feuille-connexion';
@@ -72,6 +74,7 @@ export class MesAnnonces {
   private readonly injector = inject(Injector);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly locale = inject(LOCALE_ID);
+  private readonly referentiel = inject(ReferentielService);
 
   /** null pendant le premier chargement. */
   protected readonly annonces = signal<AnnonceBailleur[] | null>(null);
@@ -168,6 +171,11 @@ export class MesAnnonces {
   }
 
   /** « 20 décembre 2026 ». */
+  /** « Akwa, Douala » : ses annonces peuvent être dans plusieurs villes. */
+  protected lieu(a: AnnonceBailleur): string {
+    return lieuAnnonce(a, this.referentiel);
+  }
+
   protected jour(iso: string): string {
     return dateLongue(iso, this.locale);
   }

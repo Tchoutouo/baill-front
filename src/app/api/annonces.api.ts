@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
 import { API_BASE } from '../config';
 import { Carte, Fiche, Filtres, Motif, PageRecherche, Periode, Quartier } from './modeles';
+import { VILLE_PAR_DEFAUT } from '../regles/villes';
 
 /** Au plus 50 références par appel à /annonces/lot. */
 const LOT_MAX = 50;
@@ -14,7 +15,11 @@ export class AnnoncesApi {
 
   /** N'envoie que les filtres remplis. */
   rechercher(f: Filtres, page: number, parPage = 20): Observable<PageRecherche> {
-    let params = new HttpParams().set('periode', f.periode);
+    let params = new HttpParams();
+    if (f.ville !== VILLE_PAR_DEFAUT) {
+      params = params.set('ville', f.ville);
+    }
+    params = params.set('periode', f.periode);
     if (f.type) {
       params = params.set('type', f.type);
     }
@@ -53,8 +58,8 @@ export class AnnoncesApi {
   }
 
   /** Un quartier de Yaoundé, ses voisins et ses chiffres. */
-  quartier(slug: string): Observable<Quartier> {
-    return this.http.get<Quartier>(`${this.base}/villes/yaounde/quartiers/${encodeURIComponent(slug)}`);
+  quartier(ville: string, slug: string): Observable<Quartier> {
+    return this.http.get<Quartier>(`${this.base}/villes/${encodeURIComponent(ville)}/quartiers/${encodeURIComponent(slug)}`);
   }
 
   fiche(ref: string, dates?: { arrivee: string; depart: string }): Observable<Fiche> {

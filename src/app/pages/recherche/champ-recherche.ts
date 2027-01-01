@@ -4,8 +4,9 @@ import { Router } from '@angular/router';
 import { catchError, finalize, map, of } from 'rxjs';
 import { RechercheApi } from '../../api/recherche.api';
 import { VoixService } from '../../commun/voix.service';
-import { paramsDepuisRecherche, rechercheDepuisComprehension, rechercheDepuisParams } from '../../regles/filtres-url';
+import { paramsDepuisRecherche, paramsVille, rechercheDepuisComprehension, rechercheDepuisParams } from '../../regles/filtres-url';
 import { Icone } from '../../ui/icone/icone';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
 
 const TEXTE_MAX = 200;
 
@@ -329,6 +330,7 @@ export class ChampRecherche {
 
   protected readonly voix = inject(VoixService);
   private readonly api = inject(RechercheApi);
+  private readonly villeChoisie = inject(VilleChoisie);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -380,8 +382,9 @@ export class ChampRecherche {
       return;
     }
     const phrase = Array.from(brute.trim()).slice(0, TEXTE_MAX).join('').trim();
+    const ville = this.villeChoisie.slug();
     if (phrase === '') {
-      void this.router.navigate(['/recherche'], { queryParams: { periode: 'mois' } });
+      void this.router.navigate(['/recherche'], { queryParams: { ...paramsVille(ville), periode: 'mois' } });
       return;
     }
     if (this.ecoute()) {
@@ -389,11 +392,11 @@ export class ChampRecherche {
     }
     this.enCours.set(true);
     this.api
-      .comprendre(phrase)
+      .comprendre(phrase, ville)
       .pipe(
         map((c) => rechercheDepuisComprehension(c, phrase)),
         // Sans réponse de l'API, la recherche part quand même : la phrase entière comme texte non compris.
-        catchError(() => of(rechercheDepuisParams({ q: phrase, periode: 'mois', nc: phrase }))),
+        catchError(() => of(rechercheDepuisParams({ ...paramsVille(ville), q: phrase, periode: 'mois', nc: phrase }))),
         finalize(() => this.enCours.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )

@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, LOCALE_ID, untracked } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { ReferentielService } from '../../api/referentiel.service';
-import { DESCRIPTION_MAX, ModeleAnnonce, titrePropose } from '../../regles/annonce-form';
+import { DESCRIPTION_MAX, ModeleAnnonce, nomQuartierDuModele, titrePropose } from '../../regles/annonce-form';
 import { estAnglais } from '../../regles/langue';
+import { AVerifier } from './a-verifier';
 import { messageDe } from './choix';
+import { SuiviLecture } from './suivi-lecture';
 
 /**
  * Le titre proposé (type, meublé, quartier) remplit le titre tant que la personne n'y a pas touché : à chaque nouvelle
@@ -12,8 +14,8 @@ import { messageDe } from './choix';
 export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
   const referentiel = inject(ReferentielService);
   const proposition = computed(() => {
-    const quartier = champs.quartier().value();
-    return titrePropose(champs.type().value(), champs.furnished().value(), quartier === null ? null : referentiel.nomQuartier(quartier));
+    const lieu = { ville: champs.ville().value(), quartier: champs.quartier().value(), quartier_propose: champs.quartier_propose().value() };
+    return titrePropose(champs.type().value(), champs.furnished().value(), nomQuartierDuModele(lieu, (v, s) => referentiel.nomQuartier(v, s)));
   });
   let precedente: string | null = null;
   effect(() => {
@@ -35,7 +37,7 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
 /** Étape 4 : les équipements à cocher, le titre (déjà proposé) et la description. */
 @Component({
   selector: 'bn-etape-details',
-  imports: [FormField],
+  imports: [FormField, AVerifier],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = champs();
@@ -49,6 +51,9 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
             <label class="puce">
               <input type="checkbox" [checked]="coche(e.code)" (change)="basculer(e.code)" />
               <span>{{ anglais ? e.label_en : e.label_fr }}</span>
+              @if (coche(e.code) && suivi?.sourceEquipement(e.code); as s) {
+                <bn-a-verifier [source]="s" />
+              }
             </label>
           }
         </div>
@@ -57,7 +62,7 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
       }
     </fieldset>
 
-    <label for="pub-titre" i18n="@@publier.titre">Titre</label>
+    <label for="pub-titre"><span i18n="@@publier.titre">Titre</span>@if (suivi?.source('title'); as s) {<bn-a-verifier [source]="s" />}</label>
     <input
       id="pub-titre"
       type="text"
@@ -70,7 +75,7 @@ export function suivreTitre(champs: FieldTree<ModeleAnnonce>): void {
       <p class="erreur" id="pub-erreur-titre">{{ m }}</p>
     }
 
-    <label for="pub-description" i18n="@@publier.description">Description</label>
+    <label for="pub-description"><span i18n="@@publier.description">Description</span>@if (suivi?.source('description'); as s) {<bn-a-verifier [source]="s" />}</label>
     <textarea
       id="pub-description"
       rows="6"
@@ -104,6 +109,8 @@ export class EtapeDetails {
   protected readonly referentiel = inject(ReferentielService);
   protected readonly anglais = estAnglais(inject(LOCALE_ID));
   protected readonly max = DESCRIPTION_MAX;
+  /** Absent hors de la page Publier (modification d'une annonce) : pas de marques. */
+  protected readonly suivi = inject(SuiviLecture, { optional: true });
 
   constructor() {
     this.referentiel.chargerEquipements();

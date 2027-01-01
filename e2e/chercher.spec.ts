@@ -43,6 +43,22 @@ test('chercher, ouvrir une fiche et WhatsApp', async ({ page, context }, testInf
   expect(whatsapp.url()).toContain('text=Bonjour');
 });
 
+test("choisir Douala sur l'accueil, chercher, puis ouvrir un de ses quartiers", async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Changer de ville, actuellement Yaoundé' }).click();
+  await page.getByRole('dialog', { name: 'Choisir une ville' }).getByRole('button', { name: /^Douala\b/ }).click();
+  await expect(page.getByRole('button', { name: 'Changer de ville, actuellement Douala' })).toBeVisible();
+
+  // La phrase se lit dans la ville choisie, et l'adresse de la recherche la garde.
+  await page.getByLabel(champ).fill('un studio meublé');
+  await page.getByLabel(champ).press('Enter');
+  await page.waitForURL(/\/recherche\?(.*&)?ville=douala(&|$)/);
+
+  const reponse = await page.goto('/douala/akwa');
+  expect(reponse?.status()).toBe(200);
+  await expect(page.locator('h1')).toHaveText('Logements à louer à Akwa, Douala');
+});
+
 test('le même parcours en 3G simulée (téléphone)', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'telephone', 'Le réseau lent se simule sur téléphone.');
   const cdp = await context.newCDPSession(page);

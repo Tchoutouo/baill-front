@@ -8,6 +8,13 @@ export type RaisonMasquage = 'disponibilite' | 'equipe';
 export type Motif = 'frais_de_visite' | 'deja_loue' | 'prix_faux' | 'photos_fausses' | 'arnaque' | 'autre';
 export type Role = 'super_admin' | 'admin' | 'annonceur';
 export type StatutCompte = 'actif' | 'bloque';
+/** D'où vient une annonce : le formulaire, le formulaire rempli avec l'aide, ou WhatsApp (projet 2). */
+export type SourceAnnonce = 'formulaire' | 'assistant' | 'whatsapp';
+/** D'où vient la valeur d'un champ lu : dite dans le message, vue sur les photos, ou proposée par l'aide. */
+export type SourceChamp = 'dit' | 'vu' | 'propose';
+export type MotifAlerte = 'numero_maison' | 'plaque' | 'personne' | 'document' | 'floue' | 'sombre';
+/** Un quartier de la liste, tapé par un bailleur en attente de l'équipe, ou refusé par elle. */
+export type StatutQuartier = 'valide' | 'propose' | 'refuse';
 export type Decision =
   | 'accepte'
   | 'refuse'
@@ -40,6 +47,20 @@ export interface QuartierCourt {
   name: string;
 }
 
+export interface VilleCourte {
+  slug: string;
+  name: string;
+}
+
+/** Une ville ouverte (GET /villes), avec le nombre de ses annonces en ligne. */
+export interface Ville {
+  slug: string;
+  name: string;
+  has_map: boolean;
+  country: { code: string; name: string };
+  listings: number;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -52,7 +73,9 @@ export interface Carte {
   type: TypeLogement;
   furnished: boolean;
   publisher: Publieur;
-  quartier: QuartierCourt;
+  ville: VilleCourte;
+  /** Un quartier proposé ou refusé n'a ni page, ni chiffres, ni place sur la carte. */
+  quartier: QuartierCourt & { status: StatutQuartier };
   /** La couverture. */
   photo: PhotoCarte | null;
   price_month: number | null;
@@ -89,7 +112,7 @@ export interface Entree extends EntreeCalculee {
 
 export interface Fiche extends Omit<Carte, 'quartier' | 'stay'> {
   /** map : position du quartier ou de son quartier de rattachement. */
-  quartier: QuartierCourt & { map: Point | null };
+  quartier: QuartierCourt & { status: StatutQuartier; map: Point | null };
   description: string;
   landmark: string | null;
   photos: PhotoCarte[];
@@ -109,6 +132,8 @@ export interface StatsOnglet {
 export interface Quartier {
   slug: string;
   name: string;
+  /** Les autres façons d'écrire le nom, en minuscules. */
+  aliases: string[];
   map: Point | null;
   /** Slug du quartier de rattachement. */
   parent: string | null;
@@ -144,6 +169,8 @@ export interface PageRecherche {
 
 /** Les filtres de la recherche, tels que l'adresse de la page les porte (tâche 7). */
 export interface Filtres {
+  /** Le slug de la ville ; `yaounde` quand l'adresse n'en dit rien. */
+  ville: string;
   periode: Periode;
   type: TypeLogement | null;
   meuble: boolean | null;
@@ -174,6 +201,8 @@ export interface Comprehension {
   filters: FiltresCompris;
   source: 'regles' | 'regles+ia';
   tabs: { mois: number; nuit: number };
+  /** La ville utilisée : celle nommée dans la phrase, sinon celle demandée. */
+  ville: string;
 }
 
 export interface User {
@@ -199,8 +228,12 @@ export interface ChampsAnnonce {
   publisher: Publieur;
   furnished: boolean;
   type: TypeLogement;
-  /** Slug du quartier. */
-  quartier: string;
+  /** Slug d'un quartier de la liste ; null quand le quartier est tapé. */
+  quartier: string | null;
+  /** Le nom d'un quartier hors de la liste, tapé par le bailleur ; null pour un quartier de la liste. */
+  quartier_propose: string | null;
+  /** À la création : la ville du quartier (Yaoundé sans ville). Une annonce ne change pas de ville. */
+  ville?: string;
   landmark: string | null;
   /** Jetons des photos, dans l'ordre. */
   photos: string[];
@@ -217,10 +250,17 @@ export interface ChampsAnnonce {
   description: string;
   whatsapp_phone: string | null;
   call_phone: string | null;
+  /** À la création seulement : `assistant` si l'aide a rempli au moins un champ. */
+  source?: 'formulaire' | 'assistant';
 }
 
-export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos'> {
+export interface AnnonceBailleur extends Omit<ChampsAnnonce, 'photos' | 'source' | 'ville'> {
   photos: Photo[];
+  /** Le slug de la ville de l'annonce. */
+  ville: string;
+  /** L'état du quartier de la version proposée. */
+  quartier_status: StatutQuartier;
+  source: SourceAnnonce;
   reference: string;
   slug: string;
   status: StatutAnnonce;
@@ -272,6 +312,17 @@ export interface Tableau {
   en_attente: number;
   signalements_ouverts: number;
   contacts_semaine: number;
+  quartiers_proposes: number;
+}
+
+/** Un quartier tapé par un bailleur, en attente de l'équipe (GET equipe/quartiers-proposes). */
+export interface QuartierPropose {
+  id: number;
+  name: string;
+  ville: { slug: string; name: string };
+  /** Les annonces qui portent ce nom. */
+  listings: number;
+  since: string;
 }
 
 export interface MotifRefus {
@@ -292,4 +343,59 @@ export interface LienConfirmation {
 export interface PlanDuSite {
   quartiers: { ville: string; slug: string }[];
   annonces: { reference: string; slug: string; ville: string; quartier: string; updated_at: string | null }[];
+}
+
+/** Ce que l'aide à la publication peut faire en ce moment (GET publication/aide). */
+export interface AideIa {
+  lecture: boolean;
+  voix: boolean;
+  whatsapp: string | null;
+}
+
+export interface ChampLu<T> {
+  valeur: T;
+  source: SourceChamp;
+}
+
+/** La liste des équipements lus : `source` vaut pour la liste, `sources` code par code (cité ou vu). */
+export interface EquipementsLus extends ChampLu<string[]> {
+  sources?: Partial<Record<string, SourceChamp>>;
+}
+
+/** Les champs que la lecture a pu remplir ; un champ absent n'a pas été trouvé. */
+export interface ChampsLus {
+  publisher?: ChampLu<Publieur>;
+  furnished?: ChampLu<boolean>;
+  location?: ChampLu<'mois' | 'nuit' | 'les_deux'>;
+  type?: ChampLu<TypeLogement>;
+  quartier?: ChampLu<string>;
+  /** La ville, quand le message en nomme une. */
+  ville?: ChampLu<string>;
+  landmark?: ChampLu<string>;
+  price_month?: ChampLu<number>;
+  advance_months?: ChampLu<number>;
+  deposit_months?: ChampLu<number>;
+  agent_commission?: ChampLu<number>;
+  price_night?: ChampLu<number>;
+  price_week?: ChampLu<number>;
+  stay_deposit?: ChampLu<number>;
+  equipments?: EquipementsLus;
+  title?: ChampLu<string>;
+  description?: ChampLu<string>;
+}
+
+export interface AlertePhoto {
+  /** Jeton de la photo. */
+  photo: string;
+  motif: MotifAlerte;
+}
+
+/** La lecture des photos et du message (POST publication/lecture). */
+export interface Lecture {
+  champs: ChampsLus;
+  /** Jeton de la photo proposée en couverture. */
+  couverture: string | null;
+  alertes: AlertePhoto[];
+  /** Faux quand seules les règles ont lu le message (IA indisponible). */
+  ia: boolean;
 }

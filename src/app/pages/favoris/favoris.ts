@@ -6,6 +6,8 @@ import { AnnoncesApi } from '../../api/annonces.api';
 import { Carte, Periode } from '../../api/modeles';
 import { FavorisService } from '../../commun/favoris.service';
 import { Seo } from '../../commun/seo.service';
+import { VilleChoisie } from '../../commun/ville-choisie.service';
+import { paramsVille } from '../../regles/filtres-url';
 import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 
 /**
@@ -26,7 +28,7 @@ import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
         <div class="aucune">
           <p class="titre-vide" i18n="@@favoris.vide">Vous n'avez pas encore de favori.</p>
           <p i18n="@@favoris.astuce">Touchez le cœur d'une annonce pour la retrouver ici.</p>
-          <a class="voir" routerLink="/recherche" i18n="@@introuvable.annonces">Voir les annonces</a>
+          <a class="voir" routerLink="/recherche" [queryParams]="lienAnnonces()" i18n="@@introuvable.annonces">Voir les annonces</a>
         </div>
       } @else if (annonces.status() === 'error') {
         <div class="panne" role="alert">
@@ -36,7 +38,7 @@ import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
       } @else if (annonces.hasValue()) {
         <ul class="cartes">
           @for (a of annonces.value(); track a.reference) {
-            <li><bn-carte-annonce [annonce]="a" [periode]="periodeDe(a)" /></li>
+            <li><bn-carte-annonce [annonce]="a" [periode]="periodeDe(a)" [avecVille]="true" /></li>
           }
         </ul>
       } @else {
@@ -143,6 +145,10 @@ import { CarteAnnonce } from '../../ui/carte-annonce/carte-annonce';
 export class Favoris {
   private readonly api = inject(AnnoncesApi);
   protected readonly favoris = inject(FavorisService);
+  private readonly villeChoisie = inject(VilleChoisie);
+
+  /** « Voir les annonces » : celles de la ville retenue. */
+  protected readonly lienAnnonces = computed(() => paramsVille(this.villeChoisie.slug()));
 
   /** Le nombre d'annonces retirées de la liste à la dernière lecture. */
   protected readonly retirees = signal(0);

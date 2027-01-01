@@ -24,7 +24,8 @@ function carte(modif: Partial<Carte> = {}): Carte {
     type: 'chambre',
     furnished: false,
     publisher: 'agent',
-    quartier: { slug: 'melen', name: 'Melen' },
+    ville: { slug: 'yaounde', name: 'Yaoundé' },
+    quartier: { slug: 'melen', name: 'Melen', status: 'valide' },
     photo: PHOTO,
     price_month: 25000,
     entry_total: 100000,
@@ -75,6 +76,13 @@ describe('CarteAnnonce', () => {
     expect(texte(e, '.k-note')).toBe("dont 25\u202f000\u00a0FCFA de commission d'agent");
     expect(lien(e).pathname).toBe('/annonce/BN-4821/chambre-moderne');
     expect(lien(e).search).toBe('');
+  });
+
+  it('avecVille : « Quartier, Ville » ; sans, le quartier seul', async () => {
+    const douala = carte({ ville: { slug: 'douala', name: 'Douala' }, quartier: { slug: 'akwa', name: 'Akwa', status: 'valide' } });
+    expect(texte((await monter(douala, { avecVille: true })).nativeElement, '.k-meta')).toBe('Akwa, Douala Agent');
+    TestBed.resetTestingModule();
+    expect(texte((await monter(douala)).nativeElement, '.k-meta')).toBe('Akwa Agent');
   });
 
   it('propriétaire : pas de commission', async () => {

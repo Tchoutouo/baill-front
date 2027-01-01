@@ -12,7 +12,7 @@ function monter() {
   return { api: TestBed.inject(AnnoncesApi), ctrl: TestBed.inject(HttpTestingController) };
 }
 
-const vides: Filtres = { periode: 'mois', type: null, meuble: null, quartier: [], min: null, max: null, equipements: [], arrivee: null, depart: null };
+const vides: Filtres = { ville: 'yaounde', periode: 'mois', type: null, meuble: null, quartier: [], min: null, max: null, equipements: [], arrivee: null, depart: null };
 
 describe('AnnoncesApi', () => {
   it("n'envoie que les filtres remplis", () => {
@@ -33,10 +33,18 @@ describe('AnnoncesApi', () => {
     expect(requete.request.urlWithParams).toBe(`${BASE}/annonces?periode=nuit&meuble=0&min=0&arrivee=2027-01-10&depart=2027-01-12&page=1&par_page=50`);
   });
 
+  it('la ville part hors de Yaoundé seulement', () => {
+    const { api, ctrl } = monter();
+    api.rechercher({ ...vides, ville: 'douala' }, 1).subscribe();
+    expect(ctrl.expectOne((r) => r.url === `${BASE}/annonces`).request.urlWithParams).toBe(`${BASE}/annonces?ville=douala&periode=mois&page=1&par_page=20`);
+    api.rechercher({ ...vides, ville: 'yaounde' }, 1).subscribe();
+    expect(ctrl.expectOne((r) => r.url === `${BASE}/annonces`).request.urlWithParams).toBe(`${BASE}/annonces?periode=mois&page=1&par_page=20`);
+  });
+
   it('quartier : GET /villes/yaounde/quartiers/{slug}', () => {
     const { api, ctrl } = monter();
     let nom = '';
-    api.quartier('ngoa-ekelle').subscribe((q) => (nom = q.name));
+    api.quartier('yaounde', 'ngoa-ekelle').subscribe((q) => (nom = q.name));
     const requete = ctrl.expectOne(`${BASE}/villes/yaounde/quartiers/ngoa-ekelle`);
     expect(requete.request.method).toBe('GET');
     requete.flush({ slug: 'ngoa-ekelle', name: 'Ngoa-Ekellé', map: null, parent: null, neighbors: [], stats: null });
