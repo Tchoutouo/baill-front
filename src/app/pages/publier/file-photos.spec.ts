@@ -154,6 +154,74 @@ describe('FilePhotos', () => {
     expect(file.enErreur()).toBe(true);
   });
 
+  describe('une photo encore en traitement sur le serveur (file du worker, en production)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('après son envoi, elle est relue toutes les 2 s, jusqu’à ce qu’elle soit prête', async () => {
+      file.ajouter([fichier('a.jpg')]);
+      await attendre();
+      vi.useFakeTimers();
+      finir(0, photo('t1', 'en_cours'));
+      expect(file.elements()[0]).toMatchObject({ etat: 'traitement' });
+      expect(lectures).toHaveLength(0);
+
+      vi.advanceTimersByTime(2000);
+      expect(lectures.map((l) => l.token)).toEqual(['t1']);
+      lectures[0].sujet.next(photo('t1', 'en_cours'));
+      lectures[0].sujet.complete();
+      expect(file.elements()[0]).toMatchObject({ etat: 'traitement' });
+
+      vi.advanceTimersByTime(2000);
+      expect(lectures).toHaveLength(2);
+      lectures[1].sujet.next(photo('t1'));
+      lectures[1].sujet.complete();
+      expect(file.elements()[0]).toMatchObject({ etat: 'prete', photo: photo('t1') });
+
+      vi.advanceTimersByTime(10_000);
+      expect(lectures).toHaveLength(2);
+    });
+
+    it('30 relectures au plus : ensuite elle garde son état, et l’envoi de l’annonce attendra le serveur', async () => {
+      file.ajouter([fichier('a.jpg')]);
+      await attendre();
+      vi.useFakeTimers();
+      finir(0, photo('t1', 'en_cours'));
+      for (let i = 0; i < 40; i++) {
+        vi.advanceTimersByTime(2000);
+        const derniere = lectures.at(-1);
+        if (derniere && !derniere.sujet.closed) {
+          derniere.sujet.next(photo('t1', 'en_cours'));
+          derniere.sujet.complete();
+        }
+      }
+      expect(lectures).toHaveLength(30);
+      expect(file.elements()[0]).toMatchObject({ etat: 'traitement' });
+    });
+
+    it('un brouillon rouvert : une photo relue encore en traitement continue d’être suivie', () => {
+      file.restaurer([photo('p1', 'en_cours')], Date.now() - HEURE);
+      vi.useFakeTimers();
+      lectures[0].sujet.next(photo('p1', 'en_cours'));
+      lectures[0].sujet.complete();
+
+      vi.advanceTimersByTime(2000);
+      expect(lectures).toHaveLength(2);
+      lectures[1].sujet.next(photo('p1'));
+      expect(file.elements()[0]).toMatchObject({ etat: 'prete' });
+    });
+
+    it('retirée pendant son traitement : plus de relecture', async () => {
+      file.ajouter([fichier('a.jpg')]);
+      await attendre();
+      vi.useFakeTimers();
+      finir(0, photo('t1', 'en_cours'));
+      file.retirer(file.elements()[0].id);
+
+      vi.advanceTimersByTime(10_000);
+      expect(lectures).toHaveLength(0);
+    });
+  });
+
   it('coupure réseau : réessayer', async () => {
     file.ajouter([fichier()]);
     await attendre();

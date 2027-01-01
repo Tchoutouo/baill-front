@@ -28,6 +28,13 @@ const ENVOIS_SIMULTANES = 2;
 /** Le back efface au bout de 24 heures les photos jamais rattachées à une annonce. */
 const RELIRE_APRES = 24 * 60 * 60 * 1000;
 const NOM_FICHIER = 'photo.jpg';
+/**
+ * Une photo encore en traitement (le worker la prépare, en production) : relue toutes les 2 s, 30 fois au plus (une
+ * minute), pour que l'aperçu et la couverture la montrent dès qu'elle est prête. Au-delà, l'envoi de l'annonce attend
+ * le serveur (409).
+ */
+const SUIVI_MS = 2000;
+const SUIVI_MAX = 30;
 
 const tropDePhotos = () => $localize`:@@photos.trop:12 photos au maximum.`;
 const formatRefuse = () =>
@@ -81,6 +88,7 @@ export class FilePhotos implements OnDestroy {
   private readonly internes = new Map<string, Interne>();
   private readonly envois = new Map<string, Subscription>();
   private readonly lectures = new Map<string, Subscription>();
+  private readonly suivis = new Map<string, ReturnType<typeof setTimeout>>();
   private aReduire: string[] = [];
   private aEnvoyer: string[] = [];
   private reductionEnCours = false;
@@ -277,6 +285,9 @@ export class FilePhotos implements OnDestroy {
           this.modifier(id, { pourcentage: envoi.pourcentage });
         } else {
           this.modifier(id, { ...selonStatut(envoi.photo), photo: envoi.photo, recue: Date.now(), pourcentage: 100 });
+          if (envoi.photo.status === 'en_cours') {
+            this.suivre(id, envoi.photo.token, 1);
+          }
           finir();
         }
       },
@@ -291,11 +302,29 @@ export class FilePhotos implements OnDestroy {
     }
   }
 
-  private relire(id: string, token: string): void {
+  /** Relit la photo dans SUIVI_MS ; `essai` est le numéro de cette relecture. */
+  private suivre(id: string, token: string, essai: number): void {
+    if (essai > SUIVI_MAX) {
+      return;
+    }
+    this.suivis.set(
+      id,
+      setTimeout(() => {
+        this.suivis.delete(id);
+        this.relire(id, token, essai);
+      }, SUIVI_MS),
+    );
+  }
+
+  /** `essai` : le numéro de la relecture quand elle suit un traitement en cours (0 : relecture d'un brouillon). */
+  private relire(id: string, token: string, essai = 0): void {
     const abonnement = this.api.lire(token).subscribe({
       next: (photo) => {
         const apercu = this.liste().find((e) => e.id === id)?.apercu || (plusPetite(photo.sizes) ?? '');
         this.modifier(id, { ...selonStatut(photo), photo, apercu });
+        if (photo.status === 'en_cours') {
+          this.suivre(id, token, essai + 1);
+        }
       },
       error: (e: unknown) => {
         this.lectures.delete(id);
@@ -312,6 +341,8 @@ export class FilePhotos implements OnDestroy {
   }
 
   private annuler(id: string): void {
+    clearTimeout(this.suivis.get(id));
+    this.suivis.delete(id);
     this.envois.get(id)?.unsubscribe();
     this.envois.delete(id);
     this.lectures.get(id)?.unsubscribe();
@@ -326,7 +357,7 @@ export class FilePhotos implements OnDestroy {
   }
 
   private annulerTout(): void {
-    for (const id of new Set([...this.internes.keys(), ...this.envois.keys(), ...this.lectures.keys()])) {
+    for (const id of new Set([...this.internes.keys(), ...this.envois.keys(), ...this.lectures.keys(), ...this.suivis.keys()])) {
       this.annuler(id);
     }
     this.aReduire = [];
