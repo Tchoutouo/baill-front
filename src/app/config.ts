@@ -5,7 +5,7 @@ const PRODUCTION = {
   api: 'https://api.bailleurnet.com/api/v1',
   site: 'https://bailleurnet.com',
   aideWhatsapp: '',
-  googleClientId: '',
+  googleClientId: '990431540249-3f13r1pt34sut8kkghtqtj53afeksocq.apps.googleusercontent.com',
 };
 
 /** Adresse de l'API, « …/api/v1 » sans « / » final. Le serveur de rendu la remplace par l'adresse interne. */

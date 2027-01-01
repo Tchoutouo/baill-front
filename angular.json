@@ -65,7 +65,7 @@
                 "BN_API_URL": "'https://api.bailleurnet.com/api/v1'",
                 "BN_SITE_URL": "'https://bailleurnet.com'",
                 "BN_AIDE_WHATSAPP": "''",
-                "BN_GOOGLE_CLIENT_ID": "''"
+                "BN_GOOGLE_CLIENT_ID": "'990431540249-3f13r1pt34sut8kkghtqtj53afeksocq.apps.googleusercontent.com'"
               },
               "serviceWorker": "ngsw-config.json"
             },
